@@ -14,3 +14,13 @@
 - In React 19 state updates (`updateSettings`), never read a mutable variable assigned inside a `setState` updater callback because automatic batching may defer updater execution — maintain a synced `useRef` when sending the next state immediately to `chrome.runtime.sendMessage`.
 - Enforce zero React imports outside `src/ui/` in `.dependency-cruiser.cjs` and keep Vite Pass 2 (`content-overlay.ts`) plugin-free so extension UIs can use React 19 + Tailwind v4 while injected content scripts remain tiny pure IIFEs (~8 kB).
 - Keep `[hidden] { display: none !important; }` in both Shadow DOM (`overlay-styles.ts`) and extension stylesheets (`tokens.css`) and use conditional JSX rendering so mutually exclusive icons can never overlap.
+
+## 2026-12-31 · m5-ux-reliability
+
+- Phần tử gắn vào trong `<video>`, iframe hoặc host của Shadow DOM không được vẽ. Khung phụ đề phải nằm ở lớp trên cùng (Popover API) và mở lại mỗi lần fullscreen đổi.
+- Chrome chỉ nhận chuột bên trong phần tử fullscreen, nên ưu tiên đặt khung trong đó và chỉ đưa ra `body` khi nó không được vẽ.
+- Một số trình phát chỉ phát `webkitfullscreenchange`, nên phải nghe cả hai sự kiện.
+- Stream ID của tabCapture hết hạn sau vài giây: phải mở âm thanh ngay, trước khi tải tài nguyên, nếu không lần tải đầu trên mạng chậm sẽ lỗi.
+- Service worker có thể ngủ khi video im lặng lâu, nên offscreen phải nhắn định kỳ cho nó khi phiên đang chạy.
+- State của một tab trong Side Panel mất khi component bị gỡ. Việc chạy lâu phải giữ component và chỉ ẩn đi.
+- Chrome chạy ẩn không gửi được phím tắt của extension, nên phần này luôn cần người bấm thử.

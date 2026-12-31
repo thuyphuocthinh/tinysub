@@ -38,7 +38,7 @@ Given TinyASR emits streaming `commit` / `replace` / `partial` events in `offscr
 When `background.ts` receives committed text chunks for an active tab
 Then:
 - `src/domain/cue-builder.ts` merges short consecutive non-terminal fragments into readable sentence cues (≤ 110 chars) while preserving the earliest `startSec` and updated `endSec`.
-- `background.ts` queries the active tab's `<video>`/`<audio>` `currentTime` via `OVERLAY_GET_VIDEO_TIME` (falling back gracefully to session elapsed time with `seekable: false` when no media element exists) and persists the session transcript in `chrome.storage.session` so Side Panel updates reactively via `chrome.storage.onChanged` and survives Service Worker sleep.
+- `background.ts` queries the active tab's `<video>`/`<audio>` `currentTime` via `OVERLAY_GET_VIDEO_TIME` (falling back gracefully to session elapsed time with `seekable: false` when no media element exists) and persists the session transcript in `chrome.storage.session` so Side Panel updates reactively via `chrome.storage.onChanged` and survives Service Worker sleep. Restarting subtitles resumes or archives the previous session instead of erasing it (see `m5-ux-reliability` AC-1).
 
 ### AC-3: Click-to-Seek & `Alt+B` Bookmark Shortcut With Visual Confirmation
 Given committed cues exist in the active session
@@ -74,7 +74,7 @@ Then:
 
 - On-device bilingual translation (`window.Translator`) and `tinylid` auto language detection (deferred to M3).
 - Drag-and-drop offline audio/video file transcription Studio (deferred to M4).
-- Long-term IndexedDB transcript library across closed browser sessions (out of M2 scope; session cues persist in `chrome.storage.session`).
+- Long-term IndexedDB transcript library across closed browser sessions (out of M2 scope; recent sessions are covered by `m5-ux-reliability` AC-1).
 
 ## Open Questions
 
@@ -82,3 +82,4 @@ Then:
 
 <!-- Lines are appended by `speckit-ai done`. Do not edit by hand. -->
 - 2026-12-31 · m2-sidepanel-seek-bookmarks · Live subtitles disappear once spoken. Viewers watching long lectures, talks, or meetings need a persistent Side Panel... · review: code, test · chi tiết: .history/2026-12-31-m2-sidepanel-seek-bookmarks
+- 2026-12-31 · m5-ux-reliability · Rà soát giao diện ngày 2026-12-31 (chụp 9 trạng thái Popup/Side Panel, đo Overlay bằng dữ liệu giả lập, đọc code) cho... · review: code, test · chi tiết: .history/2026-12-31-m5-ux-reliability

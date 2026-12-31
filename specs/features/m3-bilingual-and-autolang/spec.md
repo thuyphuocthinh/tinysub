@@ -58,7 +58,7 @@ Given bilingual subtitles are active (`translatedLine` / `translatedText` popula
 When rendering on the video page, Side Panel, or exporting files
 Then:
 - `content-overlay.ts` renders original and translated lines according to `displayMode` (`'both'`: original + `.ts-translated` beneath; `'original'`: original only; `'translated'`: translated promoted to primary white text while hiding original; `'hidden'`: hides the subtitle box while background capture and Side Panel transcript continue uninterrupted), re-rendering the current line immediately on `OVERLAY_STYLE` updates while staying anchored to the active `<video>` box.
-- `CueCard` and `LivePreviewBubble` in Side Panel respect `displayMode` (`'original'` hides translated lines; `'translated'` highlights translated lines with muted original fallback if untranslated; `'both'` and `'hidden'` display full bilingual history), and Side Panel shows a one-click `"Tải gói dịch"` action if `translationState === 'needs_download'` (e.g. after `Auto` detects a new language).
+- `CueCard` and `LivePreviewBubble` in Side Panel always show the original and translated lines; `displayMode` only affects the video overlay (see `m5-ux-reliability` AC-13), and Side Panel shows a one-click `"Tải gói dịch"` action if `translationState === 'needs_download'` (e.g. after `Auto` detects a new language).
 - `subtitle-exporter.ts` includes `translatedText` cleanly in `.md` notes and optionally in `.srt` / `.vtt` while preserving valid timestamps and clean line wrapping.
 
 ### AC-5: Strict Shared UI Library, Clean Code Hygiene & Full Verification
@@ -92,3 +92,4 @@ Then:
 - 2026-12-31 · m3-gemini-nano-translation · Qua kiểm thử thực tế trên TED Talk: · review: code, test · chi tiết: .history/2026-12-31-m3-gemini-nano-translation
 - 2026-12-31 · m3-translation-mode-and-fast-start · Qua trải nghiệm thực tế sau khi tích hợp Chrome Built-in LanguageModel (Gemini Nano): · review: code, test · chi tiết: .history/2026-12-31-m3-translation-mode-and-fast-start
 - 2026-12-31 · m3-subtitle-display-visibility · Khi xem video song ngữ hoặc luyện nghe ngoại ngữ, người dùng cần linh hoạt ẩn/hiện từng lớp phụ đề trực tiếp trên vid... · review: code, test · chi tiết: .history/2026-12-31-m3-subtitle-display-visibility
+- 2026-12-31 · m5-ux-reliability · Rà soát giao diện ngày 2026-12-31 (chụp 9 trạng thái Popup/Side Panel, đo Overlay bằng dữ liệu giả lập, đọc code) cho... · review: code, test · chi tiết: .history/2026-12-31-m5-ux-reliability

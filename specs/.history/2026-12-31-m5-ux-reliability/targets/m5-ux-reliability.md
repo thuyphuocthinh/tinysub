@@ -69,7 +69,7 @@ Then Popup và Side Panel hiện "Phụ đề đang ẩn trên video, lịch s�
 ### AC-8: Báo khi đang chạy ở tab khác (Đợt 2)
 Given phụ đề đang chạy ở tab A
 When người dùng mở Popup ở tab B
-Then Popup hiện "Đang chạy ở: <tên tab A>" với nút "Tới tab đó", và nút chính đổi thành "Chuyển phụ đề sang tab này"; khi chuyển, lịch sử tab A được giữ theo AC-1.
+Then Popup hiện "Đang chạy ở:" kèm tên của tab A, với nút "Tới tab đó", và nút chính đổi thành "Chuyển phụ đề sang tab này"; khi chuyển, lịch sử tab A được giữ theo AC-1.
 
 ### AC-9: Nhanh và AI dễ hiểu, dễ bấm (Đợt 2)
 Given người dùng đã chọn ngôn ngữ dịch

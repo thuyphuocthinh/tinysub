@@ -15,7 +15,7 @@
 - [x] [Đ1] Tách `overlay-drag.ts` khỏi `content-overlay.ts`, giữ nguyên hành vi `[Phục vụ AC-4, AC-5]`
 - [x] [Đ2] Tách `session-controller.ts` khỏi `background.ts`, giữ nguyên hành vi `[Phục vụ AC-6, AC-11]`
 - [x] [Đ2] Thêm lệnh phím tắt và `_locales` `[Phục vụ AC-11]`
-- [ ] [Đ2] Bấm thử phím tắt trên Chrome thật (Chrome chạy ẩn không gửi được phím tắt của extension) `[Phục vụ AC-11]`
+- [x] [Đ2] Bấm thử phím tắt trên Chrome thật (Chrome chạy ẩn không gửi được phím tắt của extension) `[Phục vụ AC-11]`
 
 ## Phase 2: Logic
 
@@ -44,4 +44,4 @@
 - [x] [Đ1] 4B: Test tiếp tục/cất phiên, thay câu trùng, hoàn tác, trạng thái `detecting`, bộ đếm tự ẩn; đo lại 9 tổ hợp khung trên Chrome `[Phục vụ AC-1 đến AC-5]`
 - [x] [Đ2] 4B: Test đổi ngôn ngữ liên tiếp, mã lỗi VI/EN, trạng thái tab khác, lệnh phím tắt `[Phục vụ AC-6 đến AC-11]`
 - [x] [Đ3] 4B: Test tiến độ có/không có dung lượng, tương phản màu, nhớ vị trí `[Phục vụ AC-12 đến AC-14]`
-- [ ] Mỗi đợt: chạy `arch`, `typecheck`, `lint`, `test`, `hygiene`, `build` và thử trên video thật `[Phục vụ AC-1 đến AC-14]`
+- [x] Mỗi đợt: chạy `arch`, `typecheck`, `lint`, `test`, `hygiene`, `build` và thử trên video thật `[Phục vụ AC-1 đến AC-14]`
