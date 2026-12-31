@@ -17,6 +17,7 @@ export interface SessionMessages {
   readonly fastHint: string;
   readonly aiHint: string;
   readonly aiFallbackHint: string;
+  readonly aiUnsupportedHint: string;
   readonly subtitlesOnToast: string;
   readonly subtitlesOffToast: string;
   readonly shortcutHint: string;
@@ -46,7 +47,8 @@ export const VI_SESSION_MESSAGES: SessionMessages = {
   moveHere: 'Chuyển phụ đề sang tab này',
   fastHint: 'Nhanh: hiện gần như ngay',
   aiHint: 'AI: câu tự nhiên hơn, chậm hơn',
-  aiFallbackHint: 'Máy chưa dùng được AI, đang dùng Nhanh',
+  aiFallbackHint: 'AI chưa sẵn sàng, tạm dùng Nhanh',
+  aiUnsupportedHint: 'Nhanh: hiện gần như ngay. Máy hoặc ngôn ngữ này chưa có AI.',
   subtitlesOnToast: 'Đã bật phụ đề',
   subtitlesOffToast: 'Đã tắt phụ đề',
   shortcutHint: 'bật/tắt nhanh',
@@ -76,7 +78,8 @@ export const EN_SESSION_MESSAGES: SessionMessages = {
   moveHere: 'Move subtitles to this tab',
   fastHint: 'Fast: appears almost instantly',
   aiHint: 'AI: more natural, but slower',
-  aiFallbackHint: 'AI is not available on this device, using Fast',
+  aiFallbackHint: 'AI is not ready yet, using Fast for now',
+  aiUnsupportedHint: 'Fast: appears almost instantly. No AI for this device or language yet.',
   subtitlesOnToast: 'Subtitles on',
   subtitlesOffToast: 'Subtitles off',
   shortcutHint: 'to turn on or off',

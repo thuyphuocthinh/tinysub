@@ -31,7 +31,7 @@ import {
   sendToSidePanel,
   syncOverlayStyle,
 } from './tab-bridge';
-import { followVideoChange, openTranscript, recordCommittedChunk } from './transcript-recorder';
+import { followVideoChange, openTranscript, recordCommittedChunks } from './transcript-recorder';
 
 export interface StartTabOptions {
   readonly tabId: number;
@@ -259,7 +259,7 @@ export async function handleOffscreenStatus(
 export async function handleOffscreenSubtitle(
   message: Extract<RuntimeMessage, { type: 'OFFSCREEN_SUBTITLE' }>,
 ): Promise<void> {
-  const { tabId, payload, committedChunk } = message;
+  const { tabId, payload, committedChunks = [] } = message;
   if (activeTabId !== tabId) return;
   await sendToOverlay(tabId, { target: 'overlay', type: 'OVERLAY_UPDATE', payload });
   void sendToSidePanel({
@@ -270,9 +270,10 @@ export async function handleOffscreenSubtitle(
     translatedLine: payload.translatedLine,
   });
 
-  if (!committedChunk) return;
-  const cue = await recordCommittedChunk(tabId, detectedLang ?? currentLang, committedChunk);
-  if (cue && translationState === 'ready') {
+  if (committedChunks.length === 0) return;
+  const cues = await recordCommittedChunks(tabId, detectedLang ?? currentLang, committedChunks);
+  if (translationState !== 'ready') return;
+  for (const cue of cues) {
     const translated = await requestOffscreenTranslation(cue.text);
     if (translated) await updateSessionCueTranslation(cue.id, translated);
   }

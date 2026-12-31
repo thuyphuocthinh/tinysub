@@ -1,4 +1,5 @@
-import { extractCommittedChunk } from '../domain/cue-builder';
+import { CaptionPipeline } from '../domain/caption-pipeline';
+import { extractCommittedChunks } from '../domain/cue-builder';
 import { scaleDownload, type DownloadListener } from '../domain/download-progress';
 import { SessionError, toSessionErrorCode, type SessionErrorCode } from '../domain/session-error';
 import {
@@ -14,12 +15,6 @@ import {
   type TranslationState,
   type TranslationTargetLanguage,
 } from '../domain/tinyasr.types';
-import {
-  applyStreamEvents,
-  buildSubtitleDisplay,
-  EMPTY_LIVE_TRANSCRIPT,
-  type LiveTranscriptState,
-} from '../domain/transcript.store';
 import { LID_CANDIDATES_CSV } from '../domain/translation-policy';
 import { LiveSubtitleTranslator } from './live-translator';
 import { openTabAudioCapture, type ActiveTabAudioCapture } from './offscreen-audio';
@@ -56,7 +51,7 @@ export class OffscreenSubtitleRunner {
   private run: AbortController | null = null;
   private phase: RunPhase = 'loading';
   private download: DownloadProgress | null = null;
-  private transcript: LiveTranscriptState = EMPTY_LIVE_TRANSCRIPT;
+  private readonly captions = new CaptionPipeline();
   private activeTabId: number | null = null;
   private inputLang: TinyAsrInputLanguage = DEFAULT_SETTINGS.lang;
   private concreteLang: TinyAsrLanguageCode | null = null;
@@ -134,7 +129,7 @@ export class OffscreenSubtitleRunner {
     this.concreteLang = null;
     this.phase = 'loading';
     this.download = null;
-    this.transcript = EMPTY_LIVE_TRANSCRIPT;
+    this.captions.reset();
     this.workerClient.post({ type: 'stop' });
   }
 
@@ -145,7 +140,7 @@ export class OffscreenSubtitleRunner {
     this.run = run;
     this.workerClient.post({ type: 'stop' });
     this.translator.dispose();
-    this.transcript = EMPTY_LIVE_TRANSCRIPT;
+    this.captions.reset();
     this.concreteLang = lang === 'auto' ? null : lang;
     this.download = null;
     this.enterPhase('loading');
@@ -187,6 +182,7 @@ export class OffscreenSubtitleRunner {
     replayBuffered: boolean,
   ): Promise<void> {
     const pack = getLanguagePack(lang);
+    this.captions.setLanguage(lang);
     await this.workerClient.ensureModel(lang, signal, this.trackDownload(signal, 1));
     if (signal.aborted || !this.capture) return;
     this.workerClient.post({
@@ -211,7 +207,7 @@ export class OffscreenSubtitleRunner {
         if (signal.aborted || this.translateTo !== target || this.translationMode !== mode) return;
         this.enterPhase('listening', state);
         if (state === 'ready') {
-          this.translator.syncToTranscript(this.transcript, (line) => this.pushTranslation(line));
+          this.translator.syncToTranscript(this.captions.transcript, (line) => this.pushTranslation(line));
         }
       })
       .catch((error: unknown) => {
@@ -225,20 +221,19 @@ export class OffscreenSubtitleRunner {
       target: 'background',
       type: 'OFFSCREEN_SUBTITLE',
       tabId: this.activeTabId,
-      payload: { ...buildSubtitleDisplay(this.transcript), translatedLine },
+      payload: { ...this.captions.display, translatedLine },
     });
   }
 
   private handleAsrEvents(tabId: number, events: readonly TinyAsrStreamEvent[]): void {
-    this.transcript = applyStreamEvents(this.transcript, events);
-    const display = buildSubtitleDisplay(this.transcript);
-    this.translator.processTranscript(this.transcript, (line) => this.pushTranslation(line));
+    this.captions.push(events);
+    this.translator.processTranscript(this.captions.transcript, (line) => this.pushTranslation(line));
     this.sendRuntime({
       target: 'background',
       type: 'OFFSCREEN_SUBTITLE',
       tabId,
-      payload: { ...display, translatedLine: this.translator.getLatestTranslation() },
-      committedChunk: extractCommittedChunk(events),
+      payload: { ...this.captions.display, translatedLine: this.translator.getLatestTranslation() },
+      committedChunks: extractCommittedChunks(events, this.concreteLang ?? 'en'),
     });
   }
 

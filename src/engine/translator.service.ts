@@ -62,6 +62,20 @@ export async function prepareTranslationPack(
   return 'unavailable';
 }
 
+/** Máy yếu, trình duyệt không kèm AI hoặc ngôn ngữ chưa hỗ trợ thì không nên mời chọn AI. */
+export async function canUseAiTranslation(
+  source: TinyAsrLanguageCode | null,
+  target: TranslationTargetLanguage,
+  scope: unknown = globalThis,
+): Promise<boolean> {
+  const api = getChromeLanguageModelApi(scope);
+  if (!api || target === 'off') return false;
+  if (source !== null && !isNanoSupportedSource(source)) return false;
+  const options = buildNanoLanguageOptions(target, source ?? undefined);
+  const status = await api.availability(options).catch(() => 'unavailable' as const);
+  return isNanoAvailableStatus(status) || isNanoDownloadableStatus(status);
+}
+
 export async function inspectTranslationState(
   source: TinyAsrLanguageCode | null,
   target: TranslationTargetLanguage,

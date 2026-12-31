@@ -70,13 +70,9 @@ export const OVERLAY_STYLES = `
 .ts-text {
   max-height: 2lh;
 }
-.ts-committed {
+.ts-caption {
   color: #f8fafc;
   font-weight: 500;
-}
-.ts-live {
-  color: #cbd5e1;
-  font-weight: 400;
 }
 .ts-translated {
   margin-top: 4px;
@@ -84,7 +80,7 @@ export const OVERLAY_STYLES = `
   font-size: 0.88em;
   font-weight: 500;
   line-height: 1.4;
-  max-height: 3lh;
+  max-height: 2lh;
 }
 .ts-box[data-translated-primary='true'] .ts-translated {
   margin-top: 0;

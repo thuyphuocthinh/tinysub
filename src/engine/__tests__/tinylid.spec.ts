@@ -92,7 +92,7 @@ describe('engine/tinylid-wasm.bridge & worker auto-detect', () => {
     expect(failing.allocations.size).toBe(0);
 
     const events: WorkerEvent[] = [];
-    const autoMock = createMockWasmWithLid({ status: 1, lang: 'en', prob: 0.88 });
+    const autoMock = createMockWasmWithLid({ status: 1, lang: 'en', prob: 0.93 });
     const controller = new TinyAsrWorkerController(
       (ev) => events.push(ev),
       () => autoMock.exportsObj,
@@ -123,8 +123,8 @@ describe('engine/tinylid-wasm.bridge & worker auto-detect', () => {
     const buffer = new LidAudioBuffer('en,vi,ja,zh');
     buffer.push(new Float32Array(32_000)); // 2s
     expect(buffer.shouldProbe()).toBe(true);
-    expect(buffer.isConfidentEnough(0.55)).toBe(false);
-    expect(buffer.isConfidentEnough(0.78)).toBe(true);
+    expect(buffer.isConfidentEnough(0.88)).toBe(false);
+    expect(buffer.isConfidentEnough(0.92)).toBe(true);
 
     buffer.push(new Float32Array(32_000)); // 4s
     expect(buffer.isConfidentEnough(0.55)).toBe(false);

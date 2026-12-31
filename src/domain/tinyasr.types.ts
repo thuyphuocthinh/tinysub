@@ -73,6 +73,8 @@ export interface SubtitleDisplayPayload {
 export interface CommittedSpeechChunk {
   readonly text: string;
   readonly durationSec: number;
+  /** Khoảng từ lúc câu này nói xong tới hết lô vừa chốt (lô có thể gồm nhiều câu). */
+  readonly trailSec: number;
 }
 
 export interface VideoTimeSnapshot {
@@ -249,8 +251,7 @@ export type RuntimeMessage =
       readonly type: 'OFFSCREEN_SUBTITLE';
       readonly tabId: number;
       readonly payload: SubtitleDisplayPayload;
-      readonly committedChunk?: CommittedSpeechChunk | null;
-      readonly translatedCueText?: string;
+      readonly committedChunks?: readonly CommittedSpeechChunk[];
     }
   | { readonly target: 'overlay'; readonly type: 'OVERLAY_UPDATE'; readonly payload: SubtitleDisplayPayload }
   | { readonly target: 'overlay'; readonly type: 'OVERLAY_STATUS'; readonly status: SubtitleSessionStatus }

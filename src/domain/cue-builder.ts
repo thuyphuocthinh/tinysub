@@ -4,6 +4,7 @@ import type {
   TinyAsrWord,
   TranscriptCue,
 } from './tinyasr.types';
+import { isSentenceEnd, joinTokens, toCaptionTokens } from './caption-tokens';
 import { joinWords } from './transcript.store';
 
 const MAX_MERGED_CUE_CHARS = 110;
@@ -48,18 +49,47 @@ function estimateDurationSec(words: readonly TinyAsrWord[], text: string): numbe
   return Math.max(1.2, Math.min(8, text.length * FALLBACK_SEC_PER_CHAR));
 }
 
-export function extractCommittedChunk(
-  events: readonly TinyAsrStreamEvent[],
-): CommittedSpeechChunk | null {
-  const committedWords: TinyAsrWord[] = [];
-  for (const event of events) {
-    if (event.type === 'commit') committedWords.push(...event.words);
+function splitSentences(
+  words: readonly TinyAsrWord[],
+  lang: string,
+): readonly (readonly TinyAsrWord[])[] {
+  const sentences: TinyAsrWord[][] = [];
+  let current: TinyAsrWord[] = [];
+  for (const token of toCaptionTokens(words, lang)) {
+    current.push(token);
+    if (!isSentenceEnd(token)) continue;
+    sentences.push(current);
+    current = [];
   }
-  if (committedWords.length === 0) return null;
+  return current.length > 0 ? [...sentences, current] : sentences;
+}
 
-  const text = joinWords(committedWords);
-  if (!text) return null;
-  return { text, durationSec: estimateDurationSec(committedWords, text) };
+/** Mỗi câu thành một mục riêng; tiếng viết liền không có mốc từng từ nên chia giờ theo độ dài. */
+export function extractCommittedChunks(
+  events: readonly TinyAsrStreamEvent[],
+  lang: string,
+): readonly CommittedSpeechChunk[] {
+  const words = events.flatMap((event) => (event.type === 'commit' ? event.words : []));
+  const totalSec = estimateDurationSec(words, joinWords(words));
+  const batchEnd = words.at(-1)?.end;
+  const sentences = splitSentences(words, lang).map((tokens) => {
+    const text = joinTokens(tokens);
+    return { tokens, text, end: tokens.at(-1)?.end };
+  });
+  const totalChars = Math.max(1, sentences.reduce((sum, item) => sum + item.text.length, 0));
+
+  let charsAfter = totalChars;
+  return sentences.flatMap(({ tokens, text, end }) => {
+    if (!text) return [];
+    charsAfter -= text.length;
+    if (sentences.length === 1) return [{ text, durationSec: totalSec, trailSec: 0 }];
+    if (end !== undefined && batchEnd !== undefined) {
+      const trailSec = Math.max(0, batchEnd - end);
+      return [{ text, durationSec: estimateDurationSec(tokens, text), trailSec }];
+    }
+    const secPerChar = totalSec / totalChars;
+    return [{ text, durationSec: text.length * secPerChar, trailSec: charsAfter * secPerChar }];
+  });
 }
 
 function canMergeWithPrevious(last: TranscriptCue, incoming: IncomingCueInput): boolean {

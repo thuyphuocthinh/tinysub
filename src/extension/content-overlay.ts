@@ -207,9 +207,8 @@ class SubtitleOverlayController {
     this.dom.box.dataset.translatedPrimary = vis.translatedPrimary ? 'true' : 'false';
     this.dom.statusEl.hidden = true;
     this.dom.textWrap.hidden = !vis.showOriginal;
-    this.dom.committedEl.textContent = vis.showOriginal ? payload.committedLine : '';
-    const spacer = payload.committedLine && payload.liveLine ? ' ' : '';
-    this.dom.liveEl.textContent = vis.showOriginal ? `${spacer}${payload.liveLine}` : '';
+    const caption = payload.liveLine || payload.committedLine;
+    this.dom.captionEl.textContent = vis.showOriginal ? caption : '';
     this.dom.translatedEl.textContent = vis.showTranslated ? cleanTrans : '';
     this.dom.translatedEl.hidden = !vis.showTranslated;
     if (vis.hideBox) this.dom.box.hidden = true;

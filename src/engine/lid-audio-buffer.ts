@@ -4,7 +4,8 @@ const PROBE_INTERVAL_SAMPLES = TINYASR_TARGET_SAMPLE_RATE * 2;
 const MID_BUFFER_SAMPLES = TINYASR_TARGET_SAMPLE_RATE * 4;
 const RELAXED_ACCEPT_SAMPLES = TINYASR_TARGET_SAMPLE_RATE * 6;
 const MAX_BUFFER_SAMPLES = TINYASR_TARGET_SAMPLE_RATE * 8;
-const HIGH_CONFIDENCE = 0.75;
+/** Hai giây đầu dễ nhầm các ngôn ngữ gần giống nhau nên phải chắc hơn hẳn mới chốt. */
+const EARLY_CONFIDENCE = 0.9;
 const MID_CONFIDENCE = 0.6;
 const MIN_FALLBACK_CONFIDENCE = 0.4;
 
@@ -33,7 +34,7 @@ export class LidAudioBuffer {
   }
 
   isConfidentEnough(confidence: number): boolean {
-    if (confidence >= HIGH_CONFIDENCE) return true;
+    if (confidence >= EARLY_CONFIDENCE) return true;
     if (this.bufferedSamples >= MID_BUFFER_SAMPLES && confidence >= MID_CONFIDENCE) return true;
     if (this.bufferedSamples >= RELAXED_ACCEPT_SAMPLES && confidence >= MIN_FALLBACK_CONFIDENCE) {
       return true;

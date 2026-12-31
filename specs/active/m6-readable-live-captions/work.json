@@ -1,0 +1,9 @@
+{
+  "targets": {
+    "m1-live-tab-subtitles": "2be048bb0df71f5a993457e168dbc1a57879b6d56646372d4afef7b6fb77677b",
+    "m2-sidepanel-seek-bookmarks": "87aae310d0cec38a49b4f0a8133e49eba5a34cdb1687765b6dd597c90c1f1883",
+    "m3-bilingual-and-autolang": "7701fd942ff209bd2e0a55b949bdac58ea9a232afb61f83e41bc246dcfdc7bb9",
+    "m6-readable-live-captions": null,
+    "m5-ux-reliability": "f10637aa4327f1d483c9fcbbee8b3daae0f5648bfdd72e759772d1749959bf51"
+  }
+}

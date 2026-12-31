@@ -61,11 +61,12 @@ export async function followVideoChange(
   await openSession(tabId, lang, '', { title: '', videoKey, isPrivate: current.isPrivate });
 }
 
-export async function recordCommittedChunk(
+/** Trả về các mục đã ghi; hai mảnh gộp thành một mục thì chỉ trả bản mới nhất. */
+export async function recordCommittedChunks(
   tabId: number,
   lang: TinyAsrInputLanguage,
-  chunk: CommittedSpeechChunk,
-): Promise<TranscriptCue | null> {
+  chunks: readonly CommittedSpeechChunk[],
+): Promise<readonly TranscriptCue[]> {
   const [videoTime, current] = await Promise.all([
     queryTabVideoTime(tabId),
     readSessionTranscript(),
@@ -73,14 +74,11 @@ export async function recordCommittedChunk(
   const now = Date.now();
   const elapsedSec = clockStartedAt > 0 ? Math.max(0, (now - clockStartedAt) / 1_000) : 0;
   const fallbackTitle = current.title ? undefined : (await describeTab(tabId)).title;
-  const { cue } = await appendSessionCue({
-    tabId,
-    lang,
-    chunk,
-    videoTime,
-    elapsedSec,
-    now,
-    fallbackTitle,
-  });
-  return cue;
+  const recorded = new Map<string, TranscriptCue>();
+  for (const chunk of chunks) {
+    const base = { tabId, lang, videoTime, elapsedSec, now, fallbackTitle };
+    const { cue } = await appendSessionCue({ ...base, chunk });
+    if (cue) recorded.set(cue.id, cue);
+  }
+  return [...recorded.values()];
 }

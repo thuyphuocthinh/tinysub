@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ChromeLanguageModelSession } from '../gemini-nano-translator';
 import {
+  canUseAiTranslation,
   getChromeTranslatorApi,
   inspectTranslationState,
   OnDeviceTranslatorService,
@@ -220,6 +221,18 @@ describe('engine/translator.service', () => {
       'Cảm ơn anh Sato đã dành thời gian hôm nay.',
     );
     service.dispose();
+  });
+
+  it('offers AI only when this device and language can use it', async () => {
+    const withStatus = (status: string) => ({
+      LanguageModel: { availability: vi.fn(async () => status), create: vi.fn() },
+    });
+    expect(await canUseAiTranslation('en', 'vi', withStatus('available'))).toBe(true);
+    expect(await canUseAiTranslation(null, 'vi', withStatus('downloadable'))).toBe(true);
+    expect(await canUseAiTranslation('en', 'vi', withStatus('unavailable'))).toBe(false);
+    expect(await canUseAiTranslation('vi', 'en', withStatus('available'))).toBe(false);
+    expect(await canUseAiTranslation('en', 'off', withStatus('available'))).toBe(false);
+    expect(await canUseAiTranslation('en', 'vi', {})).toBe(false);
   });
 
   it('keeps AI mode when Chrome rejects the steadiest sampling value', async () => {

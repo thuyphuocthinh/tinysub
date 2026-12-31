@@ -6,7 +6,8 @@ import {
 import type { DetectedLanguageResult, TinyLidWasmBridge } from './tinylid-wasm.bridge';
 import { isTinyAsrWord, type TinyAsrWasmBridge } from './tinyasr-wasm.bridge';
 
-const FILE_BEAM_WIDTH = 1;
+/** Tìm kỹ hơn để ít sai chữ hơn; phụ đề trực tiếp không dùng vì sẽ bị trễ. */
+const FILE_BEAM_WIDTH = 4;
 const FILE_PUSH_CHUNK_SAMPLES = 80_000;
 const LID_WINDOW_SAMPLES = 160_000;
 const MAX_LID_PROBE_WINDOWS = 4;

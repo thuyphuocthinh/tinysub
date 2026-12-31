@@ -5,6 +5,7 @@ export interface SegmentedOption<T extends string | number> {
   readonly value: T;
   readonly label: string;
   readonly title?: string;
+  readonly disabled?: boolean;
 }
 
 export interface SegmentedGroupProps<T extends string | number> {
@@ -157,7 +158,7 @@ export function InlineSegmentedSwitch<T extends string>({
             type="button"
             role="radio"
             aria-checked={selected}
-            disabled={disabled}
+            disabled={disabled || option.disabled === true}
             title={option.title}
             onClick={() => onChange(option.value)}
             className={cn(

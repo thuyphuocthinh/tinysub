@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   bookmarkLatestCue,
-  extractCommittedChunk,
+  extractCommittedChunks,
   mergeCommittedCue,
   toggleCueBookmark,
 } from '../cue-builder';
@@ -15,36 +15,42 @@ import {
   splitCueForSubtitleFormat,
   wrapSubtitleLines,
 } from '../subtitle-exporter';
-import type { TranscriptCue } from '../tinyasr.types';
+import type { TinyAsrWord, TranscriptCue } from '../tinyasr.types';
 
 describe('domain/cue-builder', () => {
-  it('extracts committed speech chunks with word timing and ignores partials (TC-01, TC-02)', () => {
-    expect(
-      extractCommittedChunk([
-        { type: 'partial', open: [{ text: 'ignored' }], tail: [{ text: 'tail' }] },
-      ]),
-    ).toBeNull();
+  it('turns each committed sentence into its own timed line and ignores partials (TC-01, TC-02)', () => {
+    const extract = (words: readonly TinyAsrWord[], lang = 'vi') =>
+      extractCommittedChunks([{ type: 'commit', words }], lang);
+    const partial = { type: 'partial', open: [{ text: 'ignored' }], tail: [] } as const;
+    expect(extractCommittedChunks([partial], 'vi')).toEqual([]);
 
-    const timed = extractCommittedChunk([
-      {
-        type: 'commit',
-        words: [
-          { text: 'Xin', start: 10.2, end: 10.6 },
-          { text: 'chào', start: 10.6, end: 11.4 },
-          { text: ',', join: true },
-          { text: 'mọi', start: 11.5, end: 12.1 },
-          { text: 'người.', start: 12.1, end: 13.0 },
-        ],
-      },
+    const [single, ...none] = extract([
+      { text: 'Xin', start: 10.2, end: 10.6 },
+      { text: 'chào', start: 10.6, end: 11.4 },
+      { text: ',', join: true },
+      { text: 'mọi', start: 11.5, end: 12.1 },
+      { text: 'người.', start: 12.1, end: 13.0 },
     ]);
-    expect(timed?.text).toBe('Xin chào, mọi người.');
-    expect(timed?.durationSec).toBeCloseTo(2.8, 3);
+    expect(none).toEqual([]);
+    expect(single?.text).toBe('Xin chào, mọi người.');
+    expect(single?.durationSec).toBeCloseTo(2.8, 3);
 
-    const fallback = extractCommittedChunk([
-      { type: 'commit', words: [{ text: 'Hello' }, { text: 'world' }] },
-    ]);
-    expect(fallback?.text).toBe('Hello world');
-    expect(fallback?.durationSec).toBeGreaterThanOrEqual(1.2);
+    const dialogue = extract(
+      [
+        { text: 'Mr.', start: 1, end: 1.2 },
+        { text: 'Lee?', start: 1.2, end: 2 },
+        { text: 'Yes,', start: 3, end: 3.5 },
+        { text: 'here.', start: 3.5, end: 4 },
+      ],
+      'en',
+    );
+    expect(dialogue.map((item) => item.text)).toEqual(['Mr. Lee?', 'Yes, here.']);
+    expect(dialogue.map((item) => item.trailSec)).toEqual([2, 0]);
+
+    const japanese = extract([{ text: '公用語です。半数が好みます。.', start: 0, end: 7 }], 'ja');
+    expect(japanese.map((item) => item.text)).toEqual(['公用語です。', '半数が好みます。']);
+    expect(japanese[0]?.trailSec).toBeCloseTo(japanese[1]?.durationSec ?? 0, 3);
+    expect(extract([{ text: 'Hello' }])[0]?.durationSec).toBeGreaterThanOrEqual(1.2);
   });
 
   it('merges non-terminal fragments and starts new cues on boundaries or backward seek (TC-03, TC-04)', () => {

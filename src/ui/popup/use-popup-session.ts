@@ -14,7 +14,7 @@ import {
   type TranslationState,
   type TranslationTargetLanguage,
 } from '../../domain/tinyasr.types';
-import { prepareTranslationPack } from '../../engine/translator.service';
+import { canUseAiTranslation, prepareTranslationPack } from '../../engine/translator.service';
 import {
   EMPTY_TAB_META,
   focusTab,
@@ -128,6 +128,8 @@ export interface PopupSessionState {
   readonly otherTabTitle: string;
   /** Chọn AI nhưng máy phải dùng bộ dịch thường. */
   readonly aiFallback: boolean;
+  /** Máy và ngôn ngữ này có dùng được AI không; không thì chỉ mời chọn Nhanh. */
+  readonly aiSupported: boolean;
   readonly busy: boolean;
   readonly updateSettings: (patch: Partial<TinySubSettings>) => Promise<void>;
   readonly toggleSubtitles: () => Promise<void>;
@@ -205,6 +207,24 @@ function usePopupActions(params: PopupActionsParams) {
   return { busy, updateSettings, toggleSubtitles, downloadTranslationPack };
 }
 
+function useAiSupport(
+  source: TinyAsrLanguageCode | null,
+  target: TranslationTargetLanguage,
+): boolean {
+  const [supported, setSupported] = useState(true);
+  useEffect(() => {
+    if (target === 'off') return;
+    let stale = false;
+    void canUseAiTranslation(source, target).then((next) => {
+      if (!stale) setSupported(next);
+    });
+    return () => {
+      stale = true;
+    };
+  }, [source, target]);
+  return supported;
+}
+
 export function usePopupSession(): PopupSessionState {
   const [tabMeta, setTabMeta] = useState<ActiveTabMeta>(EMPTY_TAB_META);
   const [settings, setSettings] = useState<TinySubSettings>(DEFAULT_SETTINGS);
@@ -227,6 +247,9 @@ export function usePopupSession(): PopupSessionState {
   const goToRunningTab = useCallback(async (): Promise<void> => {
     if (snapshot.tabId !== null) await focusTab(snapshot.tabId);
   }, [snapshot.tabId]);
+  const spokenLang = runningHere ? snapshot.detectedLang : null;
+  const sourceLang = settings.lang === 'auto' ? spokenLang : settings.lang;
+  const aiSupported = useAiSupport(sourceLang, settings.translateTo);
   const displayStatus = resolveDisplayStatus(snapshot, runningHere);
   const actions = usePopupActions({
     tabMeta,
@@ -255,6 +278,7 @@ export function usePopupSession(): PopupSessionState {
     otherTabTitle: snapshot.tabTitle,
     aiFallback:
       runningHere && snapshot.translationState === 'ready' && snapshot.translationEngine !== 'nano',
+    aiSupported,
     goToRunningTab,
     ...actions,
   };

@@ -119,7 +119,8 @@ export interface AppendCueResult {
 export function appendSessionCue(params: AppendCueParams): Promise<AppendCueResult> {
   return enqueue(async () => {
     const current = await readSessionTranscript();
-    const endSec = params.videoTime.seekable ? params.videoTime.currentTime : params.elapsedSec;
+    const nowSec = params.videoTime.seekable ? params.videoTime.currentTime : params.elapsedSec;
+    const endSec = Math.max(0, nowSec - params.chunk.trailSec);
     const startSec = Math.max(0, endSec - params.chunk.durationSec);
     const merged = mergeCommittedCue(current.cues, {
       text: params.chunk.text,

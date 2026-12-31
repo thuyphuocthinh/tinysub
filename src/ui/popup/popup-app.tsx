@@ -52,11 +52,12 @@ interface PopupSettingsCardProps {
   readonly settings: TinySubSettings;
   readonly copy: AppMessages['popup'];
   readonly aiFallback: boolean;
+  readonly aiSupported: boolean;
   readonly detectedLang: TinyAsrLanguageCode | null;
   readonly onUpdate: (patch: Partial<TinySubSettings>) => void;
 }
 
-function buildPopupOptions(copy: AppMessages['popup']) {
+function buildPopupOptions(copy: AppMessages['popup'], aiSupported: boolean) {
   const languageOptions: readonly SelectOption<TinyAsrInputLanguage>[] = [
     { value: 'auto', label: copy.autoLangLabel, badge: 'AUTO' },
     ...LANGUAGE_PACKS.map((pack) => ({ value: pack.code, label: pack.label, badge: pack.badge })),
@@ -67,7 +68,12 @@ function buildPopupOptions(copy: AppMessages['popup']) {
   ];
   const translationModeOptions: readonly SegmentedOption<TranslationMode>[] = [
     { value: 'fast', label: copy.translationModeFastShort, title: copy.translationModeFast },
-    { value: 'ai', label: copy.translationModeAiShort, title: copy.translationModeAi },
+    {
+      value: 'ai',
+      label: copy.translationModeAiShort,
+      title: copy.translationModeAi,
+      disabled: !aiSupported,
+    },
   ];
   const fontSizeOptions: readonly SegmentedOption<number>[] = [
     { value: 16, label: copy.fontSmall },
@@ -124,22 +130,24 @@ function renderTranslationModePill(
   );
 }
 
-function resolveModeHint(settings: TinySubSettings, aiFallback: boolean): string {
+function resolveModeHint(props: PopupSettingsCardProps): string {
+  const { settings, aiFallback, aiSupported } = props;
   const copy = getMessages(settings.locale).session;
+  if (!aiSupported) return copy.aiUnsupportedHint;
   if (settings.translationMode === 'fast') return copy.fastHint;
   return aiFallback ? copy.aiFallbackHint : copy.aiHint;
 }
 
 function PopupSettingsCard(props: PopupSettingsCardProps): ReactElement {
-  const { settings, copy, aiFallback, detectedLang, onUpdate } = props;
-  const opts = useMemo(() => buildPopupOptions(copy), [copy]);
+  const { settings, copy, aiSupported, detectedLang, onUpdate } = props;
+  const opts = useMemo(() => buildPopupOptions(copy, aiSupported), [copy, aiSupported]);
   const bilingual = settings.translateTo !== 'off';
   const detectedBadge = renderDetectedBadge(settings.lang, detectedLang);
   const modePill = renderTranslationModePill(
     bilingual,
     copy,
     opts.translationModeOptions,
-    settings.translationMode,
+    aiSupported ? settings.translationMode : 'fast',
     (translationMode) => onUpdate({ translationMode }),
   );
 
@@ -168,7 +176,7 @@ function PopupSettingsCard(props: PopupSettingsCardProps): ReactElement {
       />
       {bilingual && (
         <p aria-live="polite" className="-mt-1.5 mb-0 text-[11px] leading-4 text-ink-secondary">
-          {resolveModeHint(settings, aiFallback)}
+          {resolveModeHint(props)}
         </p>
       )}
       <DisplayModeControl
@@ -210,6 +218,7 @@ export function PopupApp(): ReactElement {
         settings={session.settings}
         copy={copy}
         aiFallback={session.aiFallback}
+        aiSupported={session.aiSupported}
         detectedLang={session.runningHere ? session.detectedLang : null}
         onUpdate={(patch) => void session.updateSettings(patch)}
       />

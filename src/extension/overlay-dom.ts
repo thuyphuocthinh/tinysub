@@ -9,8 +9,7 @@ export interface OverlayDomRefs {
   readonly box: HTMLDivElement;
   readonly textWrap: HTMLDivElement;
   readonly statusEl: HTMLSpanElement;
-  readonly committedEl: HTMLSpanElement;
-  readonly liveEl: HTMLSpanElement;
+  readonly captionEl: HTMLSpanElement;
   readonly translatedEl: HTMLDivElement;
   readonly toastEl: HTMLDivElement;
   readonly resetBtn: HTMLButtonElement;
@@ -76,8 +75,7 @@ export function keepOverlayOnTop(host: HTMLElement): void {
 }
 
 export function clearOverlayText(dom: OverlayDomRefs): void {
-  dom.committedEl.textContent = '';
-  dom.liveEl.textContent = '';
+  dom.captionEl.textContent = '';
   dom.translatedEl.textContent = '';
   dom.translatedEl.hidden = true;
 }
@@ -109,13 +107,11 @@ export function mountOverlayShadowDom(options: MountOverlayOptions): OverlayDomR
   statusEl.className = 'ts-status';
   // Chữ phụ đề đổi liên tục nên không được đọc lên; chỉ trạng thái và thông báo ngắn mới đọc.
   statusEl.setAttribute('role', 'status');
-  const committedEl = document.createElement('span');
-  committedEl.className = 'ts-committed';
-  const liveEl = document.createElement('span');
-  liveEl.className = 'ts-live';
+  const captionEl = document.createElement('span');
+  captionEl.className = 'ts-caption';
   // Khung cha neo nội dung xuống đáy: thiếu chỗ thì dòng cũ nhất bị che, chữ mới nhất luôn hiện.
   const textFlow = document.createElement('div');
-  textFlow.append(statusEl, committedEl, liveEl);
+  textFlow.append(statusEl, captionEl);
   textWrap.append(textFlow);
 
   const translatedEl = document.createElement('div');
@@ -132,5 +128,5 @@ export function mountOverlayShadowDom(options: MountOverlayOptions): OverlayDomR
   box.append(textWrap, translatedEl, resetBtn);
   shadow.append(style, toastEl, box);
 
-  return { host, box, textWrap, statusEl, committedEl, liveEl, translatedEl, toastEl, resetBtn };
+  return { host, box, textWrap, statusEl, captionEl, translatedEl, toastEl, resetBtn };
 }

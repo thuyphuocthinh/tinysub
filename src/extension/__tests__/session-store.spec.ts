@@ -35,7 +35,7 @@ describe('extension/session-store', () => {
     store.appendSessionCue({
       tabId: 1,
       lang: 'en',
-      chunk: { text, durationSec: 3 },
+      chunk: { text, durationSec: 3, trailSec: 0 },
       videoTime: { currentTime: at, seekable: true },
       elapsedSec: 0,
       now: at * 1_000,
@@ -54,6 +54,18 @@ describe('extension/session-store', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it('spaces out sentences that were finished in the same batch', async () => {
+    await store.beginSessionTranscript(VIDEO_A);
+    const base = { tabId: 1, lang: 'en', videoTime: { currentTime: 20, seekable: true } } as const;
+    const chunks = [
+      { text: 'Are you coming?', durationSec: 2, trailSec: 3 },
+      { text: 'Yes, right now.', durationSec: 2, trailSec: 0 },
+    ];
+    for (const chunk of chunks) await store.appendSessionCue({ ...base, chunk, elapsedSec: 0, now: 1 });
+    const { cues } = await store.readSessionTranscript();
+    expect(cues.map((cue) => [cue.startSec, cue.endSec])).toEqual([[15, 17], [18, 20]]);
   });
 
   it('keeps lines and pins when subtitles restart, even after the browser closes', async () => {
