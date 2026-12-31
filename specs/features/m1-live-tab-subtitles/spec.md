@@ -43,7 +43,7 @@ Then `offscreen.ts` captures tab audio, connects `MediaStreamAudioSourceNode` di
 Given live subtitle events arrive at `content-overlay.ts`
 When the page contains an active `<video>` (normal or fullscreen) or audio-only content
 Then:
-- `buildSubtitleDisplay` prefers trimming at the nearest sentence boundary (`.`, `?`, `!`) rather than clipping mid-sentence when possible, keeping the display compact (max 2 lines).
+- The overlay shows one sentence (or one page of a long sentence) at a time, max 2 lines, as defined in `m6-readable-live-captions`.
 - The Shadow DOM overlay anchors horizontally to the active `<video>` bounding-box center and clamps `max-width` within the video frame (updating via `ResizeObserver`, `scroll`, `resize`, and `fullscreenchange`, with viewport fallback when no `<video>` exists).
 - The overlay supports 3 backdrop styles (`glass`, `solid`, `outline`), pointer dragging with a subtle hover reset-position button, `aria-live="polite"` on status text only (never on streaming subtitles), WCAG >= 4.5:1 contrast, and clean hiding on `OVERLAY_HIDE`.
 
@@ -75,3 +75,4 @@ Then:
 - 2026-12-31 · m1-live-tab-subtitles · Người xem video, bài giảng hoặc cuộc họp trực tuyến trên Chrome/Edge cần phụ đề tự động theo thời gian thực chạy cục bộ hoàn toàn trên thiết bị (miễn phí, không gửi âm thanh lên đám mây, nhẹ RAM/CPU không cần WebGPU) và hoạt động ổn định cả ở chế độ toàn màn hình. · review: code, test · chi tiết: .history/2026-12-31-m1-live-tab-subtitles
 - 2026-12-31 · m1-ui-polish-and-video-anchor · Qua kiểm thử thực tế trên YouTube, bản M1 đầu tiên gặp 4 vấn đề UI/UX rõ rệt: · review: code, test · chi tiết: .history/2026-12-31-m1-ui-polish-and-video-anchor
 - 2026-12-31 · m5-ux-reliability · Rà soát giao diện ngày 2026-12-31 (chụp 9 trạng thái Popup/Side Panel, đo Overlay bằng dữ liệu giả lập, đọc code) cho... · review: code, test · chi tiết: .history/2026-12-31-m5-ux-reliability
+- 2026-12-31 · m6-readable-live-captions · Người dùng thử ngày 2026-12-31 góp ý: các câu thoại dính vào nhau, chữ đang hiện bị sửa liên tục, câu cũ và câu mới đ... · review: code, test · chi tiết: .history/2026-12-31-m6-readable-live-captions

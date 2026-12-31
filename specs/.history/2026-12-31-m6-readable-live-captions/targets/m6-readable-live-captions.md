@@ -1,7 +1,7 @@
 # Spec: m6-readable-live-captions
 
-> **Decisions**: Không bật chế độ nhiều luồng. Chế độ này đòi cách ly trang của extension, và khi cách ly thì phiên do background mở (phím tắt) không thu được âm của tab.
-> **Contracts**: `SubtitleDisplayPayload` chỉ có một dòng có chữ mỗi lúc; `OFFSCREEN_SUBTITLE.committedChunks` là danh sách câu.
+> **Decisions**:
+> **Contracts**:
 
 ## Overview
 
@@ -62,6 +62,8 @@ Then dùng chế độ tìm kỹ (beam 4); phụ đề trực tiếp vẫn dùng
 
 - Phần chọn chữ để hiện nằm trong `src/domain`, không phụ thuộc trình duyệt và có test riêng.
 - Không thêm quyền mới trong manifest.
+- Không bật chế độ nhiều luồng: chế độ này đòi cách ly trang của extension, và khi cách ly thì phiên do background mở (phím tắt) không thu được âm của tab.
+- `SubtitleDisplayPayload` chỉ có một dòng có chữ mỗi lúc; `OFFSCREEN_SUBTITLE.committedChunks` là danh sách câu.
 
 ## Out of Scope
 

@@ -48,7 +48,7 @@ Then Popup, Side Panel và Overlay hiện "Đang chờ tiếng nói…" thay cho
 
 ### AC-4: Chữ mới nhất luôn nhìn thấy (Đợt 1)
 Given video rộng 420, 640 hoặc 1100px và cỡ chữ 16, 20 hoặc 28px
-When phụ đề dài tối đa (112 ký tự đã chốt + 56 ký tự đang nghe)
+When phụ đề dài tối đa (một trang phụ đề như `m6-readable-live-captions` quy định)
 Then từ cuối cùng của câu gốc và của bản dịch nằm trọn trong khung ở cả 9 tổ hợp; khi thiếu chỗ thì dòng cũ nhất bị ẩn; khung được rộng tới 760px nội dung nếu video đủ rộng.
 
 ### AC-5: Tự ẩn khi im lặng (Đợt 1)
@@ -74,7 +74,7 @@ Then Popup hiện "Đang chạy ở:" kèm tên của tab A, với nút "Tới t
 ### AC-9: Nhanh và AI dễ hiểu, dễ bấm (Đợt 2)
 Given người dùng đã chọn ngôn ngữ dịch
 When xem mục chọn chế độ dịch
-Then mỗi lựa chọn cao ít nhất 28px và có một dòng giải thích cho lựa chọn hiện tại ("Nhanh: hiện gần như ngay" / "AI: câu tự nhiên hơn, chậm hơn"); nếu chọn AI nhưng máy phải dùng bộ dịch thường thì ghi "Máy chưa dùng được AI, đang dùng Nhanh".
+Then mỗi lựa chọn cao ít nhất 28px và có một dòng giải thích cho lựa chọn hiện tại ("Nhanh: hiện gần như ngay" / "AI: câu tự nhiên hơn, chậm hơn"); nếu chọn AI nhưng máy phải dùng bộ dịch thường thì ghi "AI chưa sẵn sàng, tạm dùng Nhanh"; nếu máy, trình duyệt hoặc ngôn ngữ không có AI thì Nhanh được chọn, AI không bấm được và có dòng giải thích.
 
 ### AC-10: Lỗi đúng ngôn ngữ và có cách xử lý (Đợt 2)
 Given giao diện là tiếng Việt hoặc tiếng Anh
@@ -128,3 +128,4 @@ Then:
 
 <!-- Lines are appended by `speckit-ai done`. Do not edit by hand. -->
 - 2026-12-31 · m5-ux-reliability · Rà soát giao diện ngày 2026-12-31 (chụp 9 trạng thái Popup/Side Panel, đo Overlay bằng dữ liệu giả lập, đọc code) cho... · review: code, test · chi tiết: .history/2026-12-31-m5-ux-reliability
+- 2026-12-31 · m6-readable-live-captions · Người dùng thử ngày 2026-12-31 góp ý: các câu thoại dính vào nhau, chữ đang hiện bị sửa liên tục, câu cũ và câu mới đ... · review: code, test · chi tiết: .history/2026-12-31-m6-readable-live-captions

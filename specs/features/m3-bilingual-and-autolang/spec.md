@@ -47,7 +47,7 @@ Given the user selects a target language (`translateTo !== 'off'`) and a `transl
 When clicking Start or switching translation mode/target in Popup / Side Panel and streaming subtitles in `offscreen.ts`
 Then:
 - `offscreen.ts` starts TinyASR capture and enters `'listening'` immediately once the ASR model is loaded without awaiting Gemini Nano / Translator warm-up; translator configuration runs asynchronously in the background and begins translating committed lines as soon as ready.
-- `buildOverlayTranslationSource` translates finalized `committedLine` text only (never unstable tentative `liveLine` words) to prevent ASR homophone mistranslations.
+- The live translator only receives committed text and the open words that `CaptionPipeline` has already settled (never raw last guesses) to prevent ASR homophone mistranslations.
 - When `translationMode === 'fast'`, `OnDeviceTranslatorService` and `prepareTranslationPack` use Chrome Built-in `Translator` exclusively and never invoke or retain a `LanguageModel` (Gemini Nano) session.
 - When `translationMode === 'ai'`, `src/engine/gemini-nano-translator.ts` wraps standard `globalThis.LanguageModel` (Gemini Nano) using `initialPrompts`, low temperature, per-request `clone()` + `destroy()` to prevent context overflow, an abortable timeout, and stale-config sequence cancellation (`configSeq`) so any late session created after `dispose()` or mode switch is destroyed immediately.
 - `src/engine/translator.service.ts` automatically falls back to Chrome Built-in `Translator` (`engine: 'translator'`) whenever `LanguageModel` is unavailable, fails, echoes source text, or times out, with LRU caching and clean `destroy()` teardown.
@@ -93,3 +93,4 @@ Then:
 - 2026-12-31 · m3-translation-mode-and-fast-start · Qua trải nghiệm thực tế sau khi tích hợp Chrome Built-in LanguageModel (Gemini Nano): · review: code, test · chi tiết: .history/2026-12-31-m3-translation-mode-and-fast-start
 - 2026-12-31 · m3-subtitle-display-visibility · Khi xem video song ngữ hoặc luyện nghe ngoại ngữ, người dùng cần linh hoạt ẩn/hiện từng lớp phụ đề trực tiếp trên vid... · review: code, test · chi tiết: .history/2026-12-31-m3-subtitle-display-visibility
 - 2026-12-31 · m5-ux-reliability · Rà soát giao diện ngày 2026-12-31 (chụp 9 trạng thái Popup/Side Panel, đo Overlay bằng dữ liệu giả lập, đọc code) cho... · review: code, test · chi tiết: .history/2026-12-31-m5-ux-reliability
+- 2026-12-31 · m6-readable-live-captions · Người dùng thử ngày 2026-12-31 góp ý: các câu thoại dính vào nhau, chữ đang hiện bị sửa liên tục, câu cũ và câu mới đ... · review: code, test · chi tiết: .history/2026-12-31-m6-readable-live-captions
