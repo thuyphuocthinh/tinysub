@@ -1,18 +1,12 @@
-import {
-  Captions,
-  ChevronDown,
-  Download,
-  PanelRightOpen,
-  Play,
-  SlidersHorizontal,
-  Square,
-} from 'lucide-react';
-import { useMemo, useState, type ReactElement } from 'react';
+import { Captions, Download, FileText, PanelRightOpen, Play, Square } from 'lucide-react';
+import { useMemo, type ReactElement } from 'react';
 import { getMessages, type AppMessages } from '../../domain/i18n';
 import {
   getLanguagePack,
   LANGUAGE_PACKS,
+  SIDE_PANEL_WORKSPACE_KEY,
   type AppLocale,
+  type SidePanelWorkspace,
   type SubtitleBackdropStyle,
   type SubtitleSessionStatus,
   type TinyAsrInputLanguage,
@@ -26,14 +20,10 @@ import { Button } from '../components/button';
 import { DisplayModeControl } from '../components/display-mode-control';
 import { InlineAlert } from '../components/inline-alert';
 import { LocaleToggle } from '../components/locale-toggle';
-import {
-  InlineSegmentedSwitch,
-  SegmentedGroup,
-  type SegmentedOption,
-} from '../components/segmented-group';
+import { InlineSegmentedSwitch, type SegmentedOption } from '../components/segmented-group';
 import { Select, type SelectOption } from '../components/select';
 import { StatusPill } from '../components/status-pill';
-import { cn } from '../lib/cn';
+import { PopupAppearanceAccordion } from './popup-appearance';
 import { usePopupSession } from './use-popup-session';
 
 function PopupHeader(props: {
@@ -97,69 +87,6 @@ function buildPopupOptions(copy: AppMessages['popup']) {
     fontSizeOptions,
     backdropOptions,
   };
-}
-
-function resolveBackdropLabel(backdrop: SubtitleBackdropStyle, copy: AppMessages['popup']): string {
-  if (backdrop === 'solid') return copy.backdropSolid;
-  if (backdrop === 'outline') return copy.backdropOutline;
-  return copy.backdropGlass;
-}
-
-function PopupAppearanceAccordion(props: {
-  readonly settings: TinySubSettings;
-  readonly copy: AppMessages['popup'];
-  readonly fontSizeOptions: readonly SegmentedOption<number>[];
-  readonly backdropOptions: readonly SegmentedOption<SubtitleBackdropStyle>[];
-  readonly onUpdate: (patch: Partial<TinySubSettings>) => void;
-}): ReactElement {
-  const [open, setOpen] = useState(false);
-  const summary = `${props.settings.fontSizePx}px · ${resolveBackdropLabel(props.settings.backdrop, props.copy)}`;
-
-  return (
-    <div className="border-t border-border-subtle pt-2.5">
-      <Button
-        variant="plain"
-        size="none"
-        fullWidth
-        aria-expanded={open}
-        onClick={() => setOpen((prev) => !prev)}
-        className="justify-between rounded-lg px-2 py-1.5 text-xs text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary"
-      >
-        <span className="inline-flex items-center gap-1.5 font-medium">
-          <SlidersHorizontal className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
-          <span>{props.copy.appearanceLabel}</span>
-        </span>
-        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-ink-muted tabular-nums">
-          <span>{summary}</span>
-          <ChevronDown
-            className={cn(
-              'h-3.5 w-3.5 transition-transform duration-150 ease-out',
-              open ? 'rotate-180' : '',
-            )}
-            aria-hidden="true"
-          />
-        </span>
-      </Button>
-
-      {open && (
-        <div className="mt-2.5 flex flex-col gap-2.5">
-          <SegmentedGroup
-            label={props.copy.fontSizeLabel}
-            valueLabel={`${props.settings.fontSizePx}px`}
-            options={props.fontSizeOptions}
-            value={props.settings.fontSizePx}
-            onChange={(fontSizePx) => props.onUpdate({ fontSizePx })}
-          />
-          <SegmentedGroup
-            label={props.copy.backdropLabel}
-            options={props.backdropOptions}
-            value={props.settings.backdrop}
-            onChange={(backdrop) => props.onUpdate({ backdrop })}
-          />
-        </div>
-      )}
-    </div>
-  );
 }
 
 function PopupSettingsCard({ settings, copy, lockLanguage, onUpdate }: PopupSettingsCardProps): ReactElement {
@@ -240,9 +167,17 @@ function PopupNotices(props: {
   }
   if (props.translationState === 'needs_download' && props.detectedLang) {
     return (
-      <Button variant="soft" size="sm" fullWidth onClick={props.onDownloadPack}>
-        <Download className="h-3.5 w-3.5" aria-hidden="true" />
-        <span>{props.copy.downloadPackFor(getLanguagePack(props.detectedLang).label)}</span>
+      <Button
+        variant="soft"
+        size="sm"
+        fullWidth
+        className="h-auto min-h-9 shrink-0 px-3.5 py-2 text-left leading-snug whitespace-normal"
+        onClick={props.onDownloadPack}
+      >
+        <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <span className="min-w-0 flex-1">
+          {props.copy.downloadPackFor(getLanguagePack(props.detectedLang).label)}
+        </span>
       </Button>
     );
   }
@@ -269,12 +204,57 @@ function ActionButtonContent(props: {
   );
 }
 
+function PopupFooterActions(props: {
+  readonly copy: AppMessages['popup'];
+  readonly runningHere: boolean;
+  readonly startDisabled: boolean;
+  readonly sidePanelDisabled: boolean;
+  readonly onToggleSubtitles: () => void;
+  readonly onOpenWorkspace: (workspace: SidePanelWorkspace) => void;
+}): ReactElement {
+  return (
+    <div className="flex flex-col gap-2">
+      <Button
+        variant={props.runningHere ? 'danger' : 'primary'}
+        fullWidth
+        disabled={props.startDisabled}
+        onClick={props.onToggleSubtitles}
+      >
+        <ActionButtonContent runningHere={props.runningHere} copy={props.copy} />
+      </Button>
+      <div className="grid grid-cols-2 gap-2">
+        <Button
+          variant="secondary"
+          size="sm"
+          className="h-9"
+          disabled={props.sidePanelDisabled}
+          onClick={() => props.onOpenWorkspace('live')}
+        >
+          <PanelRightOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>{props.copy.openHistoryButton}</span>
+        </Button>
+        <Button
+          variant="secondary"
+          size="sm"
+          className="h-9"
+          disabled={props.sidePanelDisabled}
+          onClick={() => props.onOpenWorkspace('studio')}
+        >
+          <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>{props.copy.openStudioButton}</span>
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export function PopupApp(): ReactElement {
   const session = usePopupSession();
   const copy = getMessages(session.settings.locale).popup;
 
-  const openSidePanel = (): void => {
+  const openSidePanel = (workspace: SidePanelWorkspace): void => {
     if (session.activeWindowId === null) return;
+    void chrome.storage.session.set({ [SIDE_PANEL_WORKSPACE_KEY]: workspace });
     void chrome.sidePanel.open({ windowId: session.activeWindowId });
   };
 
@@ -285,17 +265,8 @@ export function PopupApp(): ReactElement {
 
   return (
     <main className="flex w-[340px] flex-col gap-3 bg-surface-page p-4 text-ink-primary">
-      <PopupHeader
-        status={session.displayStatus}
-        locale={session.settings.locale}
-        onToggleLocale={toggleLocale}
-      />
-      <PopupSettingsCard
-        settings={session.settings}
-        copy={copy}
-        lockLanguage={session.runningHere}
-        onUpdate={(patch) => void session.updateSettings(patch)}
-      />
+      <PopupHeader status={session.displayStatus} locale={session.settings.locale} onToggleLocale={toggleLocale} />
+      <PopupSettingsCard settings={session.settings} copy={copy} lockLanguage={session.runningHere} onUpdate={(patch) => void session.updateSettings(patch)} />
       <PopupNotices
         copy={copy}
         displayStatus={session.displayStatus}
@@ -306,25 +277,14 @@ export function PopupApp(): ReactElement {
         detectedLang={session.detectedLang}
         onDownloadPack={() => void session.downloadTranslationPack()}
       />
-      <div className="flex flex-col gap-2">
-        <Button
-          variant={session.runningHere ? 'danger' : 'primary'}
-          fullWidth
-          disabled={session.busy || session.activeTabId === null}
-          onClick={() => void session.toggleSubtitles()}
-        >
-          <ActionButtonContent runningHere={session.runningHere} copy={copy} />
-        </Button>
-        <Button
-          variant="secondary"
-          fullWidth
-          disabled={session.activeWindowId === null}
-          onClick={openSidePanel}
-        >
-          <PanelRightOpen className="h-4 w-4" aria-hidden="true" />
-          <span>{copy.openSidePanelButton}</span>
-        </Button>
-      </div>
+      <PopupFooterActions
+        copy={copy}
+        runningHere={session.runningHere}
+        startDisabled={session.busy || session.activeTabId === null}
+        sidePanelDisabled={session.activeWindowId === null}
+        onToggleSubtitles={() => void session.toggleSubtitles()}
+        onOpenWorkspace={openSidePanel}
+      />
     </main>
   );
 }

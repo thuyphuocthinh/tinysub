@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { WorkerEvent } from '../../domain/tinyasr.types';
 import type { ChromeLanguageModelSession } from '../gemini-nano-translator';
-import { TinyAsrWorkerController, type TinyAsrWasmExports } from '../tinyasr-wasm.bridge';
+import type { TinyAsrWasmExports } from '../tinyasr-wasm.bridge';
+import { TinyAsrWorkerController } from '../tinyasr-worker.controller';
 import { TinyLidWasmBridge, type TinyLidWasmExports } from '../tinylid-wasm.bridge';
 import {
   getChromeTranslatorApi,
@@ -285,6 +286,58 @@ describe('engine/translator.service', () => {
     expect(service.getActiveEngine()).toBe('translator');
     expect(await service.translate('Zero leak')).toBe('FAST:Zero leak');
 
+    service.dispose();
+  });
+
+  it('bridges non-English pairs via English pivot (ja -> en -> vi) when direct pair is unavailable', async () => {
+    const destroyA = vi.fn();
+    const destroyB = vi.fn();
+    const mockScope = {
+      Translator: {
+        availability: vi.fn(async (pair: { sourceLanguage: string; targetLanguage: string }) => {
+          if (pair.sourceLanguage === 'ja' && pair.targetLanguage === 'vi') return 'unavailable' as const;
+          return 'available' as const;
+        }),
+        create: vi.fn(async (pair: { sourceLanguage: string; targetLanguage: string }) => {
+          if (pair.sourceLanguage === 'ja' && pair.targetLanguage === 'en') {
+            return { translate: vi.fn(async () => 'Thank you very much.'), destroy: destroyA };
+          }
+          return { translate: vi.fn(async (en: string) => `VI(${en})`), destroy: destroyB };
+        }),
+      },
+    };
+
+    expect(await inspectTranslationState('ja', 'vi', { mode: 'fast', scope: mockScope })).toBe('ready');
+    const service = new OnDeviceTranslatorService(mockScope);
+    expect(await service.configure('ja', 'vi', 'fast')).toBe('ready');
+    expect(service.getActiveEngine()).toBe('translator');
+    expect(await service.translate('ありがとうございます。')).toBe('VI(Thank you very much.)');
+
+    service.dispose();
+    expect(destroyA).toHaveBeenCalledTimes(1);
+    expect(destroyB).toHaveBeenCalledTimes(1);
+  });
+
+  it('attests Japanese source language to Chrome LanguageModel for ja -> vi AI translation', async () => {
+    const nanoAvail = vi.fn(async () => 'available' as const);
+    const nanoCreate = vi.fn(async () => ({
+      prompt: vi.fn(async () => 'Cảm ơn anh Sato đã dành thời gian hôm nay.'),
+      destroy: vi.fn(),
+    }));
+    const mockScope = {
+      LanguageModel: { availability: nanoAvail, create: nanoCreate },
+    };
+
+    const service = new OnDeviceTranslatorService(mockScope);
+    expect(await service.configure('ja', 'vi', 'ai')).toBe('ready');
+    expect(service.getActiveEngine()).toBe('nano');
+    expect(nanoAvail).toHaveBeenCalledWith({
+      expectedInputs: [{ type: 'text', languages: ['ja'] }],
+      expectedOutputs: [{ type: 'text', languages: ['en'] }],
+    });
+    expect(await service.translate('佐藤様、本日はありがとうございます。')).toBe(
+      'Cảm ơn anh Sato đã dành thời gian hôm nay.',
+    );
     service.dispose();
   });
 });

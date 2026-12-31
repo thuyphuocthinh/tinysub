@@ -1,5 +1,5 @@
 import type { WorkerCommand, WorkerEvent } from '../domain/tinyasr.types';
-import { TinyAsrWorkerController } from './tinyasr-wasm.bridge';
+import { TinyAsrWorkerController } from './tinyasr-worker.controller';
 
 interface WorkerScopeLike {
   postMessage: (message: WorkerEvent) => void;

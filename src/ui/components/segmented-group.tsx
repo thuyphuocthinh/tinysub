@@ -40,7 +40,7 @@ function SegmentedItem<T extends string | number>({
   onKeyDown,
 }: SegmentedItemProps<T>): ReactElement {
   const activeStyle = isSelected
-    ? 'bg-surface-elevated text-ink-primary shadow-xs border border-border-strong font-semibold'
+    ? 'bg-surface-elevated text-ink-primary shadow-xs border border-border-strong hover:border-accent-ring/50 font-semibold'
     : 'border border-transparent text-ink-muted hover:bg-surface-hover/75 hover:text-ink-primary';
 
   return (
@@ -123,6 +123,7 @@ export interface InlineSegmentedSwitchProps<T extends string> {
   readonly ariaLabel: string;
   readonly options: readonly SegmentedOption<T>[];
   readonly value: T;
+  readonly disabled?: boolean;
   readonly onChange: (value: T) => void;
 }
 
@@ -130,18 +131,19 @@ export function InlineSegmentedSwitch<T extends string>({
   ariaLabel,
   options,
   value,
+  disabled = false,
   onChange,
 }: InlineSegmentedSwitchProps<T>): ReactElement {
   return (
     <div
       role="radiogroup"
       aria-label={ariaLabel}
-      className="inline-flex items-center gap-0.5 rounded-lg border border-border-subtle bg-surface-subtle p-0.5"
+      className="inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-border-subtle bg-surface-subtle p-0.5"
     >
       {options.map((option) => {
         const selected = option.value === value;
         const tone = selected
-          ? 'bg-surface-elevated text-accent-ink shadow-xs font-semibold'
+          ? 'bg-surface-elevated text-accent-ink shadow-xs hover:bg-surface-card font-semibold'
           : 'text-ink-muted hover:bg-surface-hover/80 hover:text-ink-primary font-medium';
         return (
           <button
@@ -149,12 +151,14 @@ export function InlineSegmentedSwitch<T extends string>({
             type="button"
             role="radio"
             aria-checked={selected}
+            disabled={disabled}
             title={option.title}
             onClick={() => onChange(option.value)}
             className={cn(
               'h-5 rounded-md px-2 text-[10.5px] leading-none whitespace-nowrap cursor-pointer select-none',
               'transition-[background-color,color,box-shadow] duration-150 ease-out',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring',
+              'disabled:opacity-50 disabled:cursor-not-allowed',
               tone,
             )}
           >

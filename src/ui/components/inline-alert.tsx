@@ -47,7 +47,7 @@ export function InlineAlert({ tone, children, className }: InlineAlertProps): Re
       role={visual.role}
       aria-live={visual.role === 'alert' ? 'assertive' : 'polite'}
       className={cn(
-        'flex items-start gap-2 rounded-xl border px-3 py-2 text-xs leading-relaxed font-medium',
+        'flex shrink-0 items-start gap-2 rounded-xl border px-3 py-2 text-xs leading-relaxed font-medium',
         visual.containerClass,
         className,
       )}

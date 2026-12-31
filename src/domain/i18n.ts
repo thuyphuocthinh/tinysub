@@ -1,3 +1,8 @@
+import {
+  EN_STUDIO_MESSAGES,
+  VI_STUDIO_MESSAGES,
+  type StudioMessages,
+} from './i18n-studio';
 import type { AppLocale, SubtitleSessionStatus } from './tinyasr.types';
 
 export interface AppMessages {
@@ -40,11 +45,15 @@ export interface AppMessages {
     readonly startButton: string;
     readonly stopButton: string;
     readonly openSidePanelButton: string;
+    readonly openHistoryButton: string;
+    readonly openStudioButton: string;
     readonly loadingCopy: string;
     readonly downloadPackFor: (langLabel: string) => string;
     readonly translationUnavailable: string;
   };
   readonly sidepanel: {
+    readonly modeLive: string;
+    readonly modeStudio: string;
     readonly clearTranscriptLabel: string;
     readonly searchPlaceholder: string;
     readonly clearSearchLabel: string;
@@ -68,6 +77,7 @@ export interface AppMessages {
     readonly shortcutSuffix: string;
     readonly cueCount: (count: number) => string;
   };
+  readonly studio: StudioMessages;
   readonly overlay: {
     readonly regionAriaLabel: string;
     readonly loading: string;
@@ -129,11 +139,15 @@ const VI_MESSAGES: AppMessages = {
     startButton: 'Bật phụ đề trực tiếp',
     stopButton: 'Dừng phụ đề',
     openSidePanelButton: 'Mở lịch sử & ghi chú',
+    openHistoryButton: 'Lịch sử',
+    openStudioButton: 'Tệp → SRT',
     loadingCopy: 'Đang tải…',
     downloadPackFor: (langLabel) => `Tải gói dịch cho ${langLabel}`,
     translationUnavailable: 'Trình duyệt hiện chưa hỗ trợ dịch ngoại tuyến cho cặp ngôn ngữ này.',
   },
   sidepanel: {
+    modeLive: 'Trực tiếp',
+    modeStudio: 'Tệp → SRT',
     clearTranscriptLabel: 'Xóa lịch sử phụ đề',
     searchPlaceholder: 'Tìm trong lịch sử phụ đề…',
     clearSearchLabel: 'Xóa từ khóa tìm kiếm',
@@ -157,6 +171,7 @@ const VI_MESSAGES: AppMessages = {
     shortcutSuffix: 'để ghim nhanh',
     cueCount: (count) => `${count} câu`,
   },
+  studio: VI_STUDIO_MESSAGES,
   overlay: {
     regionAriaLabel: 'Phụ đề trực tiếp',
     loading: 'Đang tải…',
@@ -218,11 +233,15 @@ const EN_MESSAGES: AppMessages = {
     startButton: 'Start live subtitles',
     stopButton: 'Stop subtitles',
     openSidePanelButton: 'Open transcript & notes',
+    openHistoryButton: 'Transcript',
+    openStudioButton: 'File → SRT',
     loadingCopy: 'Loading…',
     downloadPackFor: (langLabel) => `Download translation pack for ${langLabel}`,
     translationUnavailable: 'Offline translation for this language pair is not supported here.',
   },
   sidepanel: {
+    modeLive: 'Live',
+    modeStudio: 'File → SRT',
     clearTranscriptLabel: 'Clear transcript history',
     searchPlaceholder: 'Search transcript…',
     clearSearchLabel: 'Clear search query',
@@ -246,6 +265,7 @@ const EN_MESSAGES: AppMessages = {
     shortcutSuffix: 'to quick bookmark',
     cueCount: (count) => `${count} cues`,
   },
+  studio: EN_STUDIO_MESSAGES,
   overlay: {
     regionAriaLabel: 'Live subtitles',
     loading: 'Loading…',

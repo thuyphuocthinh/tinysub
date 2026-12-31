@@ -44,17 +44,19 @@ export interface ChromeLanguageModelStatic {
   ) => Promise<ChromeLanguageModelSession>;
 }
 
-const PROMPT_TIMEOUT_MS = 4_500;
+const PROMPT_TIMEOUT_MS = 8_000;
 const NANO_TEMPERATURE = 0.2;
 const NANO_TOP_K = 3;
-const NANO_OFFICIAL_OUTPUT_LANGUAGES = new Set<string>(['de', 'en', 'es', 'fr', 'ja']);
+const NANO_OFFICIAL_LANGUAGES = new Set<string>(['de', 'en', 'es', 'fr', 'ja']);
 
 export function buildNanoLanguageOptions(
   target: TinyAsrLanguageCode,
+  source?: TinyAsrLanguageCode,
 ): ChromeLanguageModelBaseOptions {
-  const outputLang = NANO_OFFICIAL_OUTPUT_LANGUAGES.has(target) ? target : 'en';
+  const inputLang = source && NANO_OFFICIAL_LANGUAGES.has(source) ? source : 'en';
+  const outputLang = NANO_OFFICIAL_LANGUAGES.has(target) ? target : 'en';
   return {
-    expectedInputs: [{ type: 'text', languages: ['en'] }],
+    expectedInputs: [{ type: 'text', languages: [inputLang] }],
     expectedOutputs: [{ type: 'text', languages: [outputLang] }],
   };
 }
@@ -87,9 +89,10 @@ function buildSubtitleSystemPrompt(
   const sourceName = getLanguagePack(source).label;
   const targetName = getLanguagePack(target).label;
   return [
-    `You translate live video subtitles from ${sourceName} into natural, idiomatic ${targetName}.`,
-    'Write concise, fluent spoken-style subtitles that sound natural to native speakers.',
-    'Silently infer intended meaning if a spoken word has an obvious speech-to-text homophone typo.',
+    `Translate the user's ${sourceName} subtitle strictly into natural, idiomatic ${targetName}.`,
+    `Always output ONLY in ${targetName}.`,
+    'Match natural spoken phrasing, appropriate pronouns, and politeness level instead of stiff word-for-word translation.',
+    'Silently smooth out obvious speech-to-text typos or duplicated words from context.',
     'Return ONLY the translated subtitle line with no quotes, labels, notes, or explanations.',
   ].join(' ');
 }
@@ -100,7 +103,7 @@ function sanitizeTranslationOutput(raw: string, original: string): string {
     .map((line) => line.trim())
     .find((line) => line.length > 0);
   if (!firstLine) return '';
-  const cleaned = firstLine.replace(/^["'“”「」]+|["'“”「」]+$/g, '').trim();
+  const cleaned = firstLine.replace(/^["'“”「」『』]+|["'“”「」『』]+$/g, '').trim();
   if (!cleaned) return '';
   if (cleaned.toLowerCase() === original.trim().toLowerCase()) return '';
   return cleaned;
@@ -123,10 +126,11 @@ async function promptWithTimeout(
 export async function prepareGeminiNanoModel(
   target: TinyAsrLanguageCode,
   scope: unknown = globalThis,
+  source?: TinyAsrLanguageCode,
 ): Promise<boolean> {
   const api = getChromeLanguageModelApi(scope);
   if (!api) return false;
-  const langOpts = buildNanoLanguageOptions(target);
+  const langOpts = buildNanoLanguageOptions(target, source);
   try {
     const status = await api.availability(langOpts);
     if (isNanoAvailableStatus(status)) return true;
@@ -168,7 +172,7 @@ export class GeminiNanoTranslator {
     const seq = this.configSeq;
     const api = getChromeLanguageModelApi(this.scope);
     if (!api) return 'unavailable';
-    const langOpts = buildNanoLanguageOptions(target);
+    const langOpts = buildNanoLanguageOptions(target, source);
 
     try {
       const status = await api.availability(langOpts);

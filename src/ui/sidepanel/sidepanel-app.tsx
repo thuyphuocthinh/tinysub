@@ -1,4 +1,4 @@
-import { ArrowDown, Bookmark, Captions, Download, Search, Trash2, X } from 'lucide-react';
+import { ArrowDown, Bookmark, Captions, Download, Search, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { getMessages, type AppMessages } from '../../domain/i18n';
 import {
@@ -17,12 +17,12 @@ import { Button } from '../components/button';
 import { DisplayModeControl } from '../components/display-mode-control';
 import { EmptyState } from '../components/empty-state';
 import { InlineAlert } from '../components/inline-alert';
-import { LocaleToggle } from '../components/locale-toggle';
 import { SearchInput } from '../components/search-input';
 import { SegmentedGroup, type SegmentedOption } from '../components/segmented-group';
-import { StatusPill } from '../components/status-pill';
 import { CueCard, LivePreviewBubble } from './cue-card';
 import { ExportBar } from './export-bar';
+import { SidePanelHeader, useSyncedWorkspace } from './sidepanel-header';
+import { StudioPanel } from './studio/studio-panel';
 import { useSidePanelTranscript } from './use-sidepanel-transcript';
 
 type FilterTab = 'all' | 'bookmarks';
@@ -71,52 +71,6 @@ function formatLanguageChip(
   return engine === 'nano' ? `${pairLabel} · AI` : pairLabel;
 }
 
-function SidePanelHeader(props: {
-  readonly locale: AppLocale;
-  readonly status: SubtitleSessionStatus;
-  readonly languageChip: string | null;
-  readonly hasCues: boolean;
-  readonly onToggleLocale: () => void;
-  readonly onClear: () => void;
-}): ReactElement {
-  const clearLabel = getMessages(props.locale).sidepanel.clearTranscriptLabel;
-  return (
-    <header className="flex items-center justify-between gap-2 border-b border-border-subtle bg-surface-card px-3.5 py-2.5">
-      <div className="flex items-center gap-1.5">
-        <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-accent-border bg-accent-soft text-accent-ink">
-          <Captions className="h-4 w-4" aria-hidden="true" />
-        </span>
-        <h1 translate="no" className="m-0 text-sm font-bold tracking-tight text-ink-primary">
-          TinySub
-        </h1>
-        {props.languageChip && (
-          <span
-            translate="no"
-            className="rounded-md border border-border-subtle bg-surface-subtle px-1.5 py-0.5 text-[10px] font-bold text-ink-secondary"
-          >
-            {props.languageChip}
-          </span>
-        )}
-      </div>
-
-      <div className="flex items-center gap-1">
-        <LocaleToggle locale={props.locale} onToggle={props.onToggleLocale} />
-        <StatusPill status={props.status} locale={props.locale} />
-        <Button
-          variant="ghost"
-          size="icon"
-          disabled={!props.hasCues}
-          onClick={props.onClear}
-          aria-label={clearLabel}
-          title={clearLabel}
-        >
-          <Trash2 className="h-4 w-4" aria-hidden="true" />
-        </Button>
-      </div>
-    </header>
-  );
-}
-
 function SidePanelFilters(props: {
   readonly locale: AppLocale;
   readonly copy: AppMessages['sidepanel'];
@@ -137,26 +91,9 @@ function SidePanelFilters(props: {
 
   return (
     <div className="flex flex-col gap-2.5 border-b border-border-subtle bg-surface-page px-3.5 py-2.5">
-      <SearchInput
-        name="transcript-search"
-        value={props.query}
-        onChange={props.onQueryChange}
-        placeholder={props.copy.searchPlaceholder}
-        clearLabel={props.copy.clearSearchLabel}
-      />
-      <SegmentedGroup
-        label={props.copy.filterLabel}
-        options={options}
-        value={props.tab}
-        onChange={props.onTabChange}
-      />
-      <DisplayModeControl
-        locale={props.locale}
-        value={props.displayMode}
-        bilingual={props.bilingual}
-        compact
-        onChange={props.onDisplayModeChange}
-      />
+      <SearchInput name="transcript-search" value={props.query} onChange={props.onQueryChange} placeholder={props.copy.searchPlaceholder} clearLabel={props.copy.clearSearchLabel} />
+      <SegmentedGroup label={props.copy.filterLabel} options={options} value={props.tab} onChange={props.onTabChange} />
+      <DisplayModeControl locale={props.locale} value={props.displayMode} bilingual={props.bilingual} compact onChange={props.onDisplayModeChange} />
     </div>
   );
 }
@@ -173,9 +110,17 @@ function TranslationBanner(props: {
   }
   if (props.state === 'needs_download' && props.detectedLang) {
     return (
-      <Button variant="soft" size="sm" fullWidth onClick={props.onDownload}>
-        <Download className="h-3.5 w-3.5" aria-hidden="true" />
-        <span>{props.copy.downloadPackFor(getLanguagePack(props.detectedLang).label)}</span>
+      <Button
+        variant="soft"
+        size="sm"
+        fullWidth
+        className="h-auto min-h-9 shrink-0 px-3.5 py-2 text-left leading-snug whitespace-normal"
+        onClick={props.onDownload}
+      >
+        <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <span className="min-w-0 flex-1">
+          {props.copy.downloadPackFor(getLanguagePack(props.detectedLang).label)}
+        </span>
       </Button>
     );
   }
@@ -192,9 +137,7 @@ function ErrorBanner(props: {
 }): ReactElement {
   return (
     <div className="flex items-center gap-1.5">
-      <InlineAlert tone="error" className="flex-1">
-        {props.message}
-      </InlineAlert>
+      <InlineAlert tone="error" className="flex-1">{props.message}</InlineAlert>
       <Button variant="ghost" size="icon" aria-label={props.dismissLabel} onClick={props.onClose}>
         <X className="h-3.5 w-3.5" aria-hidden="true" />
       </Button>
@@ -269,8 +212,10 @@ function TranscriptViewport(props: TranscriptViewportProps): ReactElement {
   );
 }
 
-export function SidePanelApp(): ReactElement {
-  const session = useSidePanelTranscript();
+function LiveWorkspaceBody(props: {
+  readonly session: ReturnType<typeof useSidePanelTranscript>;
+}): ReactElement {
+  const { session } = props;
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState<FilterTab>('all');
   const cues = session.record.cues;
@@ -280,18 +225,9 @@ export function SidePanelApp(): ReactElement {
   const effectiveDisplayMode = resolveEffectiveDisplayMode(session.displayMode, session.translateTo);
   const bookmarkCount = useMemo(() => cues.filter((cue) => cue.bookmarked).length, [cues]);
   const visibleCues = useMemo(() => filterCues(cues, tab, query), [cues, tab, query]);
-  const languageChip = formatLanguageChip(session.detectedLang, session.translateTo, session.translationEngine);
 
   return (
-    <div className="flex h-screen flex-col bg-surface-page text-ink-primary">
-      <SidePanelHeader
-        locale={session.locale}
-        status={session.status}
-        languageChip={languageChip}
-        hasCues={cues.length > 0}
-        onToggleLocale={() => void session.toggleLocale()}
-        onClear={() => void session.clearTranscript()}
-      />
+    <>
       <SidePanelFilters
         locale={session.locale}
         copy={copy}
@@ -325,6 +261,29 @@ export function SidePanelApp(): ReactElement {
         onToggleBookmark={(id) => void session.toggleBookmark(id)}
       />
       <ExportBar cues={cues} title={session.record.title} locale={session.locale} bookmarksOnly={tab === 'bookmarks'} />
+    </>
+  );
+}
+
+export function SidePanelApp(): ReactElement {
+  const session = useSidePanelTranscript();
+  const [workspace, setWorkspace] = useSyncedWorkspace();
+  const languageChip = formatLanguageChip(session.detectedLang, session.translateTo, session.translationEngine);
+
+  return (
+    <div className="flex h-screen flex-col overflow-x-hidden bg-surface-page text-ink-primary">
+      <SidePanelHeader
+        locale={session.locale}
+        workspace={workspace}
+        status={session.status}
+        languageChip={languageChip}
+        hasCues={session.record.cues.length > 0}
+        onWorkspaceChange={setWorkspace}
+        onToggleLocale={() => void session.toggleLocale()}
+        onClear={() => void session.clearTranscript()}
+      />
+      {workspace === 'studio' && <StudioPanel locale={session.locale} />}
+      {workspace === 'live' && <LiveWorkspaceBody session={session} />}
     </div>
   );
 }

@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { WorkerEvent } from '../../domain/tinyasr.types';
-import {
-  extractTinyAsrExports,
-  TinyAsrWorkerController,
-  type TinyAsrWasmExports,
-} from '../tinyasr-wasm.bridge';
+import { extractTinyAsrExports, type TinyAsrWasmExports } from '../tinyasr-wasm.bridge';
+import { TinyAsrWorkerController } from '../tinyasr-worker.controller';
 
 function createFakeWasm(options?: { failLoad?: boolean }) {
   const memory = new WebAssembly.Memory({ initial: 2 });

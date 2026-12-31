@@ -19,7 +19,7 @@ const VARIANT_CLASSES: Readonly<Record<ButtonVariant, string>> = {
   ghost:
     'bg-transparent text-ink-muted hover:bg-surface-hover/75 hover:text-ink-primary border border-transparent font-medium',
   soft:
-    'bg-accent-soft text-accent-ink hover:bg-accent-border/40 border border-accent-border font-semibold',
+    'bg-accent-soft text-accent-ink hover:bg-accent-border/45 hover:border-accent-ring/70 border border-accent-border font-semibold',
   danger:
     'bg-danger-solid text-danger-on-solid hover:bg-danger-hover border border-transparent shadow-xs font-semibold',
   plain: 'bg-transparent text-inherit border border-transparent font-normal',

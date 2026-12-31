@@ -56,13 +56,13 @@ export function CueCard({ cue, locale, displayMode, onSeek, onToggleBookmark }: 
     ? 'border-accent-border bg-accent-soft/45 hover:bg-accent-soft/75'
     : 'border-border-subtle bg-surface-card hover:bg-surface-subtle/75 hover:border-accent-border';
   const stampTone = cue.seekable
-    ? 'bg-accent-soft text-accent-ink border border-accent-border'
+    ? 'bg-accent-soft text-accent-ink border border-accent-border transition-colors duration-150 group-hover:bg-accent-border/40'
     : 'bg-surface-subtle text-ink-muted border border-border-subtle';
 
   return (
     <article
       className={cn(
-        'flex items-start gap-2 rounded-xl border p-2.5 transition-[background-color,border-color] duration-150 ease-out',
+        'group flex shrink-0 items-start gap-1 rounded-xl border transition-[background-color,border-color] duration-150 ease-out',
         cardTone,
       )}
     >
@@ -73,7 +73,7 @@ export function CueCard({ cue, locale, displayMode, onSeek, onToggleBookmark }: 
         onClick={() => onSeek(cue)}
         title={cue.seekable ? copy.seekTooltip(timestamp) : copy.nonSeekableTooltip}
         className={cn(
-          'min-w-0 flex-1 flex-col items-start justify-start gap-1 text-left disabled:opacity-100',
+          'min-w-0 flex-1 flex-col items-start justify-start gap-1 rounded-xl p-2.5 pr-1 text-left whitespace-normal disabled:opacity-100',
           cue.seekable ? 'cursor-pointer' : 'cursor-default',
         )}
       >
@@ -84,15 +84,17 @@ export function CueCard({ cue, locale, displayMode, onSeek, onToggleBookmark }: 
         <CueBody text={cue.text} translatedText={cue.translatedText} displayMode={displayMode} />
       </Button>
 
-      <Button
-        variant={cue.bookmarked ? 'soft' : 'ghost'}
-        size="icon"
-        aria-label={cue.bookmarked ? copy.removeBookmarkLabel : copy.addBookmarkLabel}
-        aria-pressed={cue.bookmarked}
-        onClick={() => onToggleBookmark(cue.id)}
-      >
-        <Bookmark className={cn('h-3.5 w-3.5', cue.bookmarked ? 'fill-current' : '')} aria-hidden="true" />
-      </Button>
+      <div className="shrink-0 pt-2 pr-2">
+        <Button
+          variant={cue.bookmarked ? 'soft' : 'ghost'}
+          size="icon"
+          aria-label={cue.bookmarked ? copy.removeBookmarkLabel : copy.addBookmarkLabel}
+          aria-pressed={cue.bookmarked}
+          onClick={() => onToggleBookmark(cue.id)}
+        >
+          <Bookmark className={cn('h-3.5 w-3.5', cue.bookmarked ? 'fill-current' : '')} aria-hidden="true" />
+        </Button>
+      </div>
     </article>
   );
 }

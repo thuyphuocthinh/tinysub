@@ -30,6 +30,8 @@ export type TranslationEngine = 'nano' | 'translator' | 'none';
 
 export type AppLocale = 'vi' | 'en';
 
+export type SidePanelWorkspace = 'live' | 'studio';
+
 export type SubtitleBackdropStyle = 'glass' | 'solid' | 'outline';
 
 export interface LanguageModelPack {
@@ -118,6 +120,11 @@ export type WorkerCommand =
   | { readonly type: 'init'; readonly wasm: ArrayBuffer; readonly vad: ArrayBuffer }
   | { readonly type: 'lid_model'; readonly buffer: ArrayBuffer }
   | { readonly type: 'detect_start'; readonly inputSampleRate: number; readonly candidates: string }
+  | {
+      readonly type: 'detect_file_lang';
+      readonly samples: Float32Array;
+      readonly candidates: string;
+    }
   | { readonly type: 'model'; readonly file: string; readonly buffer: ArrayBuffer }
   | {
       readonly type: 'start';
@@ -125,6 +132,12 @@ export type WorkerCommand =
       readonly lang: TinyAsrLanguageCode;
       readonly inputSampleRate: number;
       readonly replayBuffered?: boolean;
+    }
+  | {
+      readonly type: 'transcribe_file';
+      readonly file: string;
+      readonly lang: TinyAsrLanguageCode;
+      readonly samples: Float32Array;
     }
   | { readonly type: 'audio'; readonly samples: Float32Array }
   | { readonly type: 'stop' };
@@ -140,6 +153,18 @@ export type WorkerEvent =
   | { readonly type: 'loaded'; readonly file: string }
   | { readonly type: 'started'; readonly file: string; readonly lang: TinyAsrLanguageCode }
   | { readonly type: 'events'; readonly events: readonly TinyAsrStreamEvent[] }
+  | {
+      readonly type: 'file_words';
+      readonly words: readonly TinyAsrWord[];
+      readonly progress: number;
+      readonly positionSec: number;
+    }
+  | {
+      readonly type: 'file_done';
+      readonly lang: TinyAsrLanguageCode;
+      readonly durationSec: number;
+      readonly elapsedSec: number;
+    }
   | { readonly type: 'stopped' }
   | { readonly type: 'error'; readonly message: string };
 
@@ -232,6 +257,7 @@ const GH_PAGES_BASE = 'https://dkaraush.github.io/tinyasr';
 export const TINYASR_CACHE_NAME = 'tinysub-assets-v1';
 export const TINYASR_TARGET_SAMPLE_RATE = 16_000;
 export const SESSION_TRANSCRIPT_STORAGE_KEY = 'tinysub_session_transcript';
+export const SIDE_PANEL_WORKSPACE_KEY = 'tinysub_sidepanel_workspace';
 
 export const DEFAULT_SETTINGS: TinySubSettings = {
   locale: 'vi',
