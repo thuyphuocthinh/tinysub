@@ -1,0 +1,127 @@
+# TinySub
+
+**100% On-Device AI Live Subtitles, Bilingual Video Companion & Offline File-to-SRT Studio** for Chrome / Edge (Manifest V3), powered by [`tinyasr`](https://github.com/dkaraush/tinyasr) WebAssembly and Chrome Built-in AI.
+
+> **Private by design:** Zero backend servers, zero API keys, zero audio uploads. Speech recognition, language identification, and translation run entirely on your machine.
+
+---
+
+## Features
+
+### 1. Live Tab Subtitles
+- Captures audio from any active browser tab (`chrome.tabCapture` + MV3 Offscreen Document) with near-zero UI overhead.
+- Renders a **Shadow DOM subtitle overlay** anchored directly to the active `<video>` element (including Fullscreen mode) with drag-to-reposition and one-click reset.
+- Supports **3 visual backdrops** (`Glass`, `Solid`, `Outline`), **4 font sizes** (`16px`–`28px`), and independent **Original / Translation visibility toggles** (`Both`, `Original only`, `Translation only`, `Hidden`).
+
+### 2. Side Panel Transcript, Click-to-Seek & Bookmarks
+- Live searchable transcript history synced to Chrome Side Panel (`chrome.storage.session`).
+- **Click-to-Seek:** Click any timestamped line to jump the active tab's `<video>` / `<audio>` directly to that second.
+- **Quick Bookmarks (`Alt+B`):** Save key moments while watching with non-intrusive Shadow DOM toast confirmations and a dedicated `Saved` filter tab.
+- **Offline Exporters:** Export full transcripts or bookmarked notes to `.SRT`, `.VTT`, or `.MD` (Markdown) in one click.
+
+### 3. On-Device Bilingual Subtitles & Auto Language Detection
+- **TinyLID Auto-Detect (`Auto`):** Automatically identifies the spoken language from the first few seconds of speech and replays buffered audio so opening words are never lost.
+- **Dual On-Device Translation Engines:**
+  - **`AI` (Natural):** Uses Chrome Built-in `LanguageModel` (Gemini Nano) with isolated per-sentence cloned sessions for idiomatic, conversational subtitles.
+  - **`Fast` (Light):** Uses Chrome Built-in `Translator` API with automatic **2-hop English pivot** (e.g. `JA → EN → VI`) whenever Chrome lacks a direct language pack.
+- **Non-Blocking Startup:** Subtitles appear immediately while translation models warm up or download in the background.
+- **Bilingual UI (`VI | EN`):** Instant Vietnamese / English interface switcher persisted in `chrome.storage.local`.
+
+### 4. Offline File-to-SRT Studio
+- Drag and drop local `.mp4`, `.webm`, `.mov`, `.mkv`, `.mp3`, `.m4a`, `.wav`, `.ogg`, `.flac`, or `.aac` files (up to 250 MB) directly in the Side Panel (`File → SRT` tab or Popup shortcut).
+- Decodes audio offline via Web Audio (`AudioContext` + `OfflineAudioContext` 16 kHz mono) and transcribes in an isolated cancellable WASM Worker (`tinyasr_file_*`, multi-times real-time).
+- Built-in audio/video preview player synced with active-cue highlighting, click-to-play timestamps, inline editing for both original and translated text, and 1-click `Fast | AI` re-translation without re-transcribing the audio.
+
+---
+
+## Supported Languages (11 + Auto)
+
+| Code | Language | Code | Language |
+| :--- | :--- | :--- | :--- |
+| `auto` | Auto-detect (TinyLID) | `fr` | Français (French) |
+| `vi` | Tiếng Việt (Vietnamese) | `de` | Deutsch (German) |
+| `en` | English | `es` | Español (Spanish) |
+| `ja` | 日本語 (Japanese) | `ru` | Русский (Russian) |
+| `ko` | 한국어 (Korean) | `th` | ไทย (Thai) |
+| `zh-Hans` | 中文 (Chinese) | `id` | Bahasa Indonesia |
+
+> Runtime binaries (`tinyasr-relaxed.wasm` / `tinyasr.wasm`, `silero_vad.onnx.gz`, `tinylid.bin.gz`) and language models (`.tzf.gz`) are downloaded on demand on first use and cached locally via the browser Cache API (`tinysub-assets-v1`). No model binaries are stored in Git.
+
+---
+
+## Architecture Snapshot
+
+TinySub enforces a strict unidirectional dependency law verified on every check by `dependency-cruiser`:
+
+```mermaid
+flowchart LR
+  Domain["src/domain<br/>Pure TypeScript"] --> Engine["src/engine<br/>WASM, Audio & Translators"]
+  Engine --> Extension["src/extension<br/>MV3 Background, Offscreen & Overlay"]
+  Engine --> UI["src/ui<br/>React 19 + Tailwind CSS v4"]
+```
+
+- **Zero React outside `src/ui/`:** `background.js`, `offscreen.js`, `tinyasr-worker.js`, and the injected `content-overlay.js` (pure IIFE) carry zero UI framework overhead.
+- **Full Technical Architecture:** See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for Chrome MV3 process topology, sequence diagrams, WASM memory management, and dual-pass Vite build details.
+
+---
+
+## Quick Start
+
+### Prerequisites
+- **Node.js** `>= 20` and **pnpm** `>= 9`
+- **Google Chrome** `>= 138` (or Chromium/Edge with Manifest V3 Side Panel & WebAssembly SIMD support)
+
+### Build & Load Unpacked Extension
+
+```bash
+git clone git@github.com:thuyphuocthinh/tinysub.git
+cd tinysub
+pnpm install
+pnpm build
+```
+
+1. Open `chrome://extensions` in Chrome.
+2. Enable **Developer mode** (top-right).
+3. Click **Load unpacked** and select the generated `dist/` folder.
+4. Pin **TinySub** to your browser toolbar, open any video tab (e.g. YouTube), and click **Start live subtitles** — or click **File → SRT** to transcribe local audio/video offline.
+
+### Optional: Enabling Chrome Built-in AI (`AI` Mode)
+- Chrome's `Translator` API (`Fast` mode) downloads compact language packs on click when needed.
+- For natural **`AI` (Gemini Nano)** subtitle translation, Chrome downloads the on-device Gemini Nano model automatically once enabled (requires Chrome 138+ with Built-in AI Prompt API available). If unavailable, TinySub automatically falls back to `Translator`.
+
+---
+
+## Development & Quality Gates
+
+| Command | Purpose |
+| :--- | :--- |
+| `pnpm arch` | Enforce unidirectional layer rules & zero circular dependencies (`dependency-cruiser`) |
+| `pnpm typecheck` | Strict TypeScript type-checking (`tsc --noEmit`) |
+| `pnpm lint` | ESLint checks (zero `any`, zero `@ts-ignore`, shared UI kit enforcement) |
+| `pnpm test` | Run Vitest unit test suite (domain, WASM bridges, file mode, translators) |
+| `pnpm build` | Dual-pass Vite 6 production build into `dist/` |
+| `pnpm icons` | Regenerate extension icon PNGs (`16`, `48`, `128`) |
+
+---
+
+## Project Layout
+
+```text
+├── public/                 # Manifest V3 config & static icons
+├── scripts/                # Dual-pass Vite build script & icon generator
+├── docs/                   # Architecture & engineering documentation
+├── design-system/          # TinySub UI/UX design tokens & guidelines
+├── specs/                  # Spec-Driven Development (SDD) specs & lessons
+└── src/
+    ├── domain/             # Pure TS types, cue builders, resampler, i18n, exporters
+    ├── engine/             # TinyASR/TinyLID WASM bridges, Worker, audio decoder, translators
+    ├── extension/          # MV3 background SW, offscreen capture, Shadow DOM overlay
+    └── ui/                 # React 19 + Tailwind v4 Popup, Side Panel & Studio UI kit
+```
+
+---
+
+## Credits
+
+- Speech recognition & language identification powered by [`dkaraush/tinyasr`](https://github.com/dkaraush/tinyasr) (WebAssembly SIMD + Silero VAD + TinyLID).
+- On-device translation powered by Chrome Built-in AI (`LanguageModel` & `Translator` APIs).

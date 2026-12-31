@@ -1,10 +1,13 @@
-# TinySub — Documentation & SDD Entry Point
+# TinySub — Documentation Index
 
-- **Architecture & Layer Law:** `src/domain -> src/engine -> src/extension | src/ui` (verified by `pnpm arch`).
-- **Design System Source of Truth:** [MASTER.md](../design-system/tinysub/MASTER.md) (generated via `ui-ux-pro-max`).
-- **SDD Workflow:** [specs/_workflow.md](../specs/_workflow.md) (`idea -> start -> spec -> plan -> tasks -> implement -> review -> done`).
-- **Milestones Roadmap:**
-  1. `m1-live-tab-subtitles`: Live tab subtitles (Offscreen `tabCapture` + TinyASR WASM + Shadow DOM Fullscreen overlay + Popup).
-  2. `m2-sidepanel-seek-bookmarks`: Side Panel live transcript, Click-to-Seek `video.currentTime`, `Alt+B` bookmarks, `.srt`/`.vtt`/`.md` export.
-  3. `m3-bilingual-and-autolang`: On-device bilingual translation (Chrome `Translator` API) + `tinylid` auto language detection.
-  4. `m4-offline-file-to-srt`: Drag-and-drop `.mp4`/`.mp3`/`.wav` File-to-SRT Studio (`tinyasr_file_*`, ~65× real-time).
+- **Project Overview & Quick Start:** [README.md](../README.md)
+- **System Architecture & Pipelines:** [ARCHITECTURE.md](ARCHITECTURE.md) (`src/domain -> src/engine -> src/extension | src/ui`, verified by `pnpm arch`)
+- **Design System Source of Truth:** [MASTER.md](../design-system/tinysub/MASTER.md)
+- **SDD Workflow:** [specs/_workflow.md](../specs/_workflow.md) (`idea -> start -> spec -> plan -> tasks -> implement -> review -> done`)
+
+## Completed Milestones
+
+1. **M1 — `m1-live-tab-subtitles`**: Live tab subtitles (Offscreen `tabCapture` + TinyASR WASM + video-anchored Shadow DOM Fullscreen overlay + React 19 / Tailwind v4 Popup).
+2. **M2 — `m2-sidepanel-seek-bookmarks`**: Side Panel live transcript history, Click-to-Seek `video.currentTime`, `Alt+B` quick bookmarks, and offline `.SRT`/`.VTT`/`.MD` exporters.
+3. **M3 — `m3-bilingual-and-autolang`**: `TinyLID` auto language detection, on-device bilingual translation (Gemini Nano `AI` + Chrome `Translator` `Fast` mode), non-blocking startup, subtitle visibility toggles, and `VI | EN` localization.
+4. **M4 — `m4-offline-file-to-srt`**: Offline drag-and-drop File-to-SRT Studio (`tinyasr_file_*`), synced media playback, inline cue editing, English-pivot translation (`JA → EN → VI`), and live `Fast | AI` re-translation.
