@@ -24,9 +24,12 @@ export default [
           message: 'Use <Select> from src/ui/components/select instead of raw <select>.',
         },
         {
-          selector:
-            'JSXOpeningElement[name.name="input"]:has(JSXAttribute[name.name="type"][value.value="range"])',
-          message: 'Use <SegmentedGroup> from src/ui/components/segmented-group instead of raw <input type="range">.',
+          selector: 'JSXOpeningElement[name.name="input"]',
+          message: 'Use <SearchInput> (or a shared input in src/ui/components/) instead of raw <input>.',
+        },
+        {
+          selector: 'JSXOpeningElement[name.name="button"]',
+          message: 'Use <Button> from src/ui/components/button instead of raw <button>.',
         },
       ],
     },

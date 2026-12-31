@@ -103,6 +103,21 @@ export const OVERLAY_STYLES = `
   width: 12px;
   height: 12px;
 }
+.ts-toast {
+  position: fixed;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(15, 118, 110, 0.94);
+  border: 1px solid rgba(94, 234, 212, 0.35);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
+  pointer-events: none;
+  white-space: nowrap;
+}
 @media (prefers-reduced-motion: reduce) {
   .ts-box,
   .ts-reset {

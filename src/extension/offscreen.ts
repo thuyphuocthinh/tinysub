@@ -1,3 +1,4 @@
+import { extractCommittedChunk } from '../domain/cue-builder';
 import {
   applyStreamEvents,
   buildSubtitleDisplay,
@@ -234,6 +235,7 @@ class OffscreenSubtitleRunner {
         type: 'OFFSCREEN_SUBTITLE',
         tabId: this.activeTabId,
         payload: buildSubtitleDisplay(this.transcript),
+        committedChunk: extractCommittedChunk(event.events),
       });
       return;
     }

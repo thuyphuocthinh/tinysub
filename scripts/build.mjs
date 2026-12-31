@@ -21,6 +21,7 @@ async function buildExtension() {
       rollupOptions: {
         input: {
           popup: path.join(ROOT, 'popup.html'),
+          sidepanel: path.join(ROOT, 'sidepanel.html'),
           offscreen: path.join(ROOT, 'offscreen.html'),
           background: path.join(ROOT, 'src/extension/background.ts'),
           'tinyasr-worker': path.join(ROOT, 'src/engine/tinyasr.worker.ts'),

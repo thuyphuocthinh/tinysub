@@ -1,4 +1,4 @@
-import { Captions, Play, Square } from 'lucide-react';
+import { Captions, PanelRightOpen, Play, Square } from 'lucide-react';
 import type { ReactElement } from 'react';
 import {
   LANGUAGE_PACKS,
@@ -11,7 +11,7 @@ import { Button } from '../components/button';
 import { InlineAlert } from '../components/inline-alert';
 import { SegmentedGroup, type SegmentedOption } from '../components/segmented-group';
 import { Select, type SelectOption } from '../components/select';
-import { cn } from '../lib/cn';
+import { StatusPill } from '../components/status-pill';
 import { usePopupSession } from './use-popup-session';
 
 const LANGUAGE_OPTIONS: readonly SelectOption<TinyAsrLanguageCode>[] = LANGUAGE_PACKS.map(
@@ -34,50 +34,6 @@ const BACKDROP_OPTIONS: readonly SegmentedOption<SubtitleBackdropStyle>[] = [
   { value: 'solid', label: 'Nền tối' },
   { value: 'outline', label: 'Viền chữ' },
 ];
-
-interface StatusBadgeStyle {
-  readonly label: string;
-  readonly pillClass: string;
-  readonly dotClass: string;
-}
-
-const STATUS_STYLES: Readonly<Record<SubtitleSessionStatus, StatusBadgeStyle>> = {
-  idle: {
-    label: 'Sẵn sàng',
-    pillClass: 'bg-surface-subtle text-ink-muted border-border-subtle',
-    dotClass: 'bg-ink-muted/60',
-  },
-  loading: {
-    label: 'Đang tải…',
-    pillClass: 'bg-accent-soft text-accent-ink border-accent-border',
-    dotClass: 'bg-accent-ring animate-pulse',
-  },
-  listening: {
-    label: 'Đang nghe',
-    pillClass: 'bg-accent-soft text-accent-ink border-accent-border',
-    dotClass: 'bg-accent-ring animate-pulse',
-  },
-  error: {
-    label: 'Lỗi',
-    pillClass: 'bg-danger-soft text-danger-ink border-danger-border',
-    dotClass: 'bg-danger-solid',
-  },
-};
-
-function StatusPill({ status }: { readonly status: SubtitleSessionStatus }): ReactElement {
-  const style = STATUS_STYLES[status];
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold',
-        style.pillClass,
-      )}
-    >
-      <span className={cn('h-1.5 w-1.5 rounded-full', style.dotClass)} aria-hidden="true" />
-      <span>{style.label}</span>
-    </span>
-  );
-}
 
 function PopupHeader({ status }: { readonly status: SubtitleSessionStatus }): ReactElement {
   return (
@@ -157,6 +113,7 @@ function ActionButtonContent({ runningHere }: { readonly runningHere: boolean })
 export function PopupApp(): ReactElement {
   const {
     activeTabId,
+    activeWindowId,
     settings,
     displayStatus,
     runningHere,
@@ -166,8 +123,13 @@ export function PopupApp(): ReactElement {
     toggleSubtitles,
   } = usePopupSession();
 
+  const openSidePanel = (): void => {
+    if (activeWindowId === null) return;
+    void chrome.sidePanel.open({ windowId: activeWindowId });
+  };
+
   return (
-    <main className="flex w-[340px] flex-col gap-3.5 bg-surface-page p-4 text-ink-primary">
+    <main className="flex w-[340px] flex-col gap-3 bg-surface-page p-4 text-ink-primary">
       <PopupHeader status={displayStatus} />
       <PopupSettingsCard
         settings={settings}
@@ -180,16 +142,27 @@ export function PopupApp(): ReactElement {
         <InlineAlert tone="error">{errorMessage}</InlineAlert>
       )}
       {displayStatus === 'loading' && <InlineAlert tone="loading">Đang tải…</InlineAlert>}
-      <Button
-        variant={runningHere ? 'danger' : 'primary'}
-        fullWidth
-        disabled={busy || activeTabId === null}
-        onClick={() => {
-          void toggleSubtitles();
-        }}
-      >
-        <ActionButtonContent runningHere={runningHere} />
-      </Button>
+      <div className="flex flex-col gap-2">
+        <Button
+          variant={runningHere ? 'danger' : 'primary'}
+          fullWidth
+          disabled={busy || activeTabId === null}
+          onClick={() => {
+            void toggleSubtitles();
+          }}
+        >
+          <ActionButtonContent runningHere={runningHere} />
+        </Button>
+        <Button
+          variant="secondary"
+          fullWidth
+          disabled={activeWindowId === null}
+          onClick={openSidePanel}
+        >
+          <PanelRightOpen className="h-4 w-4" aria-hidden="true" />
+          <span>Mở lịch sử &amp; ghi chú</span>
+        </Button>
+      </div>
     </main>
   );
 }

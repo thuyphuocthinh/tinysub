@@ -1,6 +1,7 @@
-# Idea: m2-sidepanel-seek-bookmarks
+# Proposal: m2-sidepanel-seek-bookmarks
 
 > **Depends-on**: m1-live-tab-subtitles
+> **Affects**: m2-sidepanel-seek-bookmarks
 
 ## Problem
 

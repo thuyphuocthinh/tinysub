@@ -1,48 +1,32 @@
+import { formatDisplayTimestamp } from '../domain/subtitle-exporter';
 import type {
   RuntimeMessage,
   SubtitleBackdropStyle,
   SubtitleDisplayPayload,
   SubtitleSessionStatus,
+  VideoTimeSnapshot,
 } from '../domain/tinyasr.types';
+import {
+  computeOverlayGeometry,
+  computeToastGeometry,
+  findActiveMedia,
+  findActiveVideo,
+} from './overlay-media';
 import { OVERLAY_STYLES } from './overlay-styles';
 
 const HOST_ID = 'tinysub-overlay-host';
-const MIN_BOTTOM_PX = 16;
-const TOP_MARGIN_PX = 96;
-const DEFAULT_BOTTOM_PX = 52;
-const VIDEO_CONTROL_CLEARANCE_PX = 64;
 const DEFAULT_FONT_SIZE_PX = 20;
-const MAX_OVERLAY_WIDTH_PX = 760;
-const MIN_OVERLAY_WIDTH_PX = 260;
+const TOAST_DURATION_MS = 2_200;
 
 interface TinySubWindow extends Window {
   __TINYSUB_OVERLAY_ACTIVE__?: boolean;
 }
 
-function findActiveVideo(): HTMLVideoElement | null {
-  const videos = Array.from(document.querySelectorAll('video'));
-  let best: HTMLVideoElement | null = null;
-  let bestScore = 0;
-
-  for (const video of videos) {
-    const rect = video.getBoundingClientRect();
-    if (rect.width < 160 || rect.height < 90) continue;
-    const isVisible = rect.bottom > 0 && rect.top < window.innerHeight && rect.right > 0 && rect.left < window.innerWidth;
-    if (!isVisible) continue;
-    const area = rect.width * rect.height;
-    const playingBonus = !video.paused && video.readyState >= 2 ? 4 : 1;
-    const score = area * playingBonus;
-    if (score > bestScore) {
-      bestScore = score;
-      best = video;
-    }
-  }
-  return best;
-}
-
 class SubtitleOverlayController {
   private host: HTMLDivElement | null = null;
   private box: HTMLDivElement | null = null;
+  private toastEl: HTMLDivElement | null = null;
+  private toastTimer: number | null = null;
   private committedEl: HTMLSpanElement | null = null;
   private liveEl: HTMLSpanElement | null = null;
   private statusEl: HTMLSpanElement | null = null;
@@ -102,8 +86,43 @@ class SubtitleOverlayController {
     }
   }
 
+  getVideoTime(): VideoTimeSnapshot {
+    const media = findActiveMedia();
+    if (!media || !Number.isFinite(media.currentTime)) {
+      return { currentTime: 0, seekable: false };
+    }
+    return { currentTime: media.currentTime, seekable: true };
+  }
+
+  seekTo(seconds: number): boolean {
+    const media = findActiveMedia();
+    if (!media) return false;
+    const clamped = Math.max(0, seconds);
+    media.currentTime = clamped;
+    this.showToast(`Tua tới ${formatDisplayTimestamp(clamped)}`);
+    return true;
+  }
+
+  showToast(message: string): void {
+    this.ensureMounted();
+    if (!this.toastEl) return;
+    this.toastEl.textContent = message;
+    this.toastEl.hidden = false;
+    this.syncToastPosition();
+    if (this.toastTimer !== null) window.clearTimeout(this.toastTimer);
+    this.toastTimer = window.setTimeout(() => {
+      if (this.toastEl) this.toastEl.hidden = true;
+      this.toastTimer = null;
+    }, TOAST_DURATION_MS);
+  }
+
   hide(): void {
     if (this.box) this.box.hidden = true;
+    if (this.toastEl) this.toastEl.hidden = true;
+    if (this.toastTimer !== null) {
+      window.clearTimeout(this.toastTimer);
+      this.toastTimer = null;
+    }
     if (this.committedEl) this.committedEl.textContent = '';
     if (this.liveEl) this.liveEl.textContent = '';
     if (this.statusEl) this.statusEl.textContent = '';
@@ -140,13 +159,20 @@ class SubtitleOverlayController {
     liveEl.className = 'ts-live';
     textWrap.append(statusEl, committedEl, liveEl);
 
+    const toastEl = document.createElement('div');
+    toastEl.className = 'ts-toast';
+    toastEl.setAttribute('role', 'status');
+    toastEl.setAttribute('aria-live', 'polite');
+    toastEl.hidden = true;
+
     const resetBtn = this.createResetButton();
     box.append(textWrap, resetBtn);
     this.bindDragging(box);
-    shadow.append(style, box);
+    shadow.append(style, toastEl, box);
 
     this.host = host;
     this.box = box;
+    this.toastEl = toastEl;
     this.statusEl = statusEl;
     this.committedEl = committedEl;
     this.liveEl = liveEl;
@@ -196,6 +222,13 @@ class SubtitleOverlayController {
     });
   }
 
+  private syncToastPosition(): void {
+    if (!this.toastEl || this.toastEl.hidden) return;
+    const geo = computeToastGeometry(findActiveVideo());
+    this.toastEl.style.left = `${geo.leftPx}px`;
+    this.toastEl.style.top = `${geo.topPx}px`;
+  }
+
   private syncPosition(): void {
     if (!this.box || this.box.hidden) return;
     const video = findActiveVideo();
@@ -208,30 +241,12 @@ class SubtitleOverlayController {
       }
     }
 
-    let centerX = window.innerWidth / 2;
-    let maxWidth = Math.min(window.innerWidth * 0.82, MAX_OVERLAY_WIDTH_PX);
-    let baseBottom = DEFAULT_BOTTOM_PX;
-
-    if (video) {
-      const rect = video.getBoundingClientRect();
-      centerX = rect.left + rect.width / 2;
-      maxWidth = Math.max(MIN_OVERLAY_WIDTH_PX, Math.min(rect.width - 36, MAX_OVERLAY_WIDTH_PX));
-      if (rect.bottom <= window.innerHeight) {
-        baseBottom = Math.max(MIN_BOTTOM_PX, window.innerHeight - rect.bottom + VIDEO_CONTROL_CLEARANCE_PX);
-      }
-    }
-
-    const halfWidth = maxWidth / 2;
-    const clampedX = Math.max(halfWidth + 8, Math.min(window.innerWidth - halfWidth - 8, centerX + this.dragOffsetX));
-    const maxBottom = Math.max(MIN_BOTTOM_PX, window.innerHeight - TOP_MARGIN_PX);
-    const clampedBottom = Math.max(MIN_BOTTOM_PX, Math.min(maxBottom, baseBottom + this.dragOffsetY));
-
-    this.box.style.left = `${Math.round(clampedX)}px`;
-    this.box.style.maxWidth = `${Math.round(maxWidth)}px`;
-    this.box.style.bottom = `${Math.round(clampedBottom)}px`;
-    if (this.resetBtn) {
-      this.resetBtn.hidden = this.dragOffsetX === 0 && this.dragOffsetY === 0;
-    }
+    const geo = computeOverlayGeometry(video, this.dragOffsetX, this.dragOffsetY);
+    this.box.style.left = `${geo.leftPx}px`;
+    this.box.style.maxWidth = `${geo.maxWidthPx}px`;
+    this.box.style.bottom = `${geo.bottomPx}px`;
+    if (this.resetBtn) this.resetBtn.hidden = this.dragOffsetX === 0 && this.dragOffsetY === 0;
+    this.syncToastPosition();
   }
 
   private bindDragging(box: HTMLDivElement): void {
@@ -268,6 +283,15 @@ if (!typedWindow.__TINYSUB_OVERLAY_ACTIVE__) {
     else if (message.type === 'OVERLAY_UPDATE') overlay.updateText(message.payload);
     else if (message.type === 'OVERLAY_STYLE') overlay.applyStyle(message.fontSizePx, message.backdrop);
     else if (message.type === 'OVERLAY_HIDE') overlay.hide();
+    else if (message.type === 'OVERLAY_GET_VIDEO_TIME') {
+      sendResponse(overlay.getVideoTime());
+      return false;
+    } else if (message.type === 'OVERLAY_SEEK') {
+      sendResponse({ ok: overlay.seekTo(message.seconds) });
+      return false;
+    } else if (message.type === 'OVERLAY_TOAST') {
+      overlay.showToast(message.message);
+    }
     sendResponse({ ok: true });
     return false;
   });

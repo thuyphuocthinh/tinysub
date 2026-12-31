@@ -1,4 +1,4 @@
-import { Check, Search } from 'lucide-react';
+import { Check } from 'lucide-react';
 import {
   useEffect,
   useRef,
@@ -7,6 +7,7 @@ import {
   type RefObject,
 } from 'react';
 import { cn } from '../lib/cn';
+import { SearchInput } from './search-input';
 
 export interface SelectOption<T extends string> {
   readonly value: T;
@@ -73,38 +74,6 @@ function SelectOptionRow<T extends string>({
   );
 }
 
-interface SelectSearchBoxProps {
-  readonly searchRef: RefObject<HTMLInputElement | null>;
-  readonly query: string;
-  readonly placeholder: string;
-  readonly onQueryChange: (next: string) => void;
-}
-
-function SelectSearchBox({
-  searchRef,
-  query,
-  placeholder,
-  onQueryChange,
-}: SelectSearchBoxProps): ReactElement {
-  return (
-    <div className="flex items-center gap-2 border-b border-border-subtle px-2.5 py-2 focus-within:bg-surface-subtle">
-      <Search className="h-3.5 w-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
-      <input
-        ref={searchRef}
-        type="search"
-        name="select-search"
-        autoComplete="off"
-        spellCheck={false}
-        value={query}
-        onChange={(event) => onQueryChange(event.target.value)}
-        placeholder={placeholder}
-        aria-label={placeholder}
-        className="w-full min-w-0 bg-transparent text-xs text-ink-primary placeholder:text-ink-muted focus:outline-none"
-      />
-    </div>
-  );
-}
-
 export interface SelectPopoverProps<T extends string> {
   readonly listboxId: string;
   readonly labelId: string;
@@ -144,11 +113,14 @@ export function SelectPopover<T extends string>({
       className="absolute top-full right-0 left-0 z-30 mt-1.5 overflow-hidden rounded-xl border border-border-strong bg-surface-elevated shadow-lg"
     >
       {searchable && (
-        <SelectSearchBox
-          searchRef={searchRef}
-          query={query}
+        <SearchInput
+          inputRef={searchRef}
+          name="select-search"
+          variant="embedded"
+          clearable={false}
+          value={query}
+          onChange={onQueryChange}
           placeholder={searchPlaceholder}
-          onQueryChange={onQueryChange}
         />
       )}
 

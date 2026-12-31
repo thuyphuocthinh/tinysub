@@ -19,6 +19,14 @@ const INITIAL_SNAPSHOT: TabSessionSnapshot = {
   errorMessage: null,
 };
 
+interface ActiveTabMeta {
+  readonly tabId: number | null;
+  readonly windowId: number | null;
+  readonly title: string;
+}
+
+const EMPTY_TAB_META: ActiveTabMeta = { tabId: null, windowId: null, title: '' };
+
 function snapFontSizeToPreset(fontSizePx: number): number {
   let nearest: number = FONT_SIZE_PRESETS[1];
   let bestDelta = Math.abs(fontSizePx - nearest);
@@ -63,24 +71,29 @@ function resolveDisplayStatus(
 }
 
 async function requestToggle(
-  activeTabId: number,
+  tab: ActiveTabMeta,
   runningHere: boolean,
   lang: TinyAsrLanguageCode,
 ): Promise<TabSessionSnapshot> {
-  if (runningHere) {
+  if (runningHere || tab.tabId === null) {
     return sendBackground<TabSessionSnapshot>({ target: 'background', type: 'STOP_TAB_SUBTITLES' });
   }
   return sendBackground<TabSessionSnapshot>({
     target: 'background',
     type: 'START_TAB_SUBTITLES',
-    tabId: activeTabId,
+    tabId: tab.tabId,
     lang,
+    title: tab.title,
   });
 }
 
 function useSessionSync(params: {
   readonly settingsRef: RefObject<TinySubSettings>;
-  readonly onHydrated: (tabId: number | null, settings: TinySubSettings, snap: TabSessionSnapshot) => void;
+  readonly onHydrated: (
+    tab: ActiveTabMeta,
+    settings: TinySubSettings,
+    snap: TabSessionSnapshot,
+  ) => void;
   readonly onSnapshot: (snap: TabSessionSnapshot) => void;
 }): void {
   const { settingsRef, onHydrated, onSnapshot } = params;
@@ -99,8 +112,14 @@ function useSessionSync(params: {
         sendBackground<TabSessionSnapshot>({ target: 'background', type: 'GET_STATUS' }),
       ]);
       if (disposed) return;
+      const active = tabs[0];
+      const meta: ActiveTabMeta = {
+        tabId: active?.id ?? null,
+        windowId: active?.windowId ?? null,
+        title: active?.title ?? '',
+      };
       settingsRef.current = savedSettings;
-      hydratedRef.current(tabs[0]?.id ?? null, savedSettings, initialSnapshot);
+      hydratedRef.current(meta, savedSettings, initialSnapshot);
     };
 
     void loadInitial();
@@ -124,6 +143,7 @@ function useSessionSync(params: {
 
 export interface PopupSessionState {
   readonly activeTabId: number | null;
+  readonly activeWindowId: number | null;
   readonly settings: TinySubSettings;
   readonly displayStatus: SubtitleSessionStatus;
   readonly runningHere: boolean;
@@ -134,7 +154,7 @@ export interface PopupSessionState {
 }
 
 export function usePopupSession(): PopupSessionState {
-  const [activeTabId, setActiveTabId] = useState<number | null>(null);
+  const [tabMeta, setTabMeta] = useState<ActiveTabMeta>(EMPTY_TAB_META);
   const [settings, setSettings] = useState<TinySubSettings>(DEFAULT_SETTINGS);
   const [snapshot, setSnapshot] = useState<TabSessionSnapshot>(INITIAL_SNAPSHOT);
   const [busy, setBusy] = useState(false);
@@ -142,15 +162,15 @@ export function usePopupSession(): PopupSessionState {
 
   useSessionSync({
     settingsRef,
-    onHydrated: (tabId, savedSettings, initialSnapshot) => {
-      setActiveTabId(tabId);
+    onHydrated: (meta, savedSettings, initialSnapshot) => {
+      setTabMeta(meta);
       setSettings(savedSettings);
       setSnapshot(initialSnapshot);
     },
     onSnapshot: setSnapshot,
   });
 
-  const runningHere = isRunningOnTab(snapshot, activeTabId);
+  const runningHere = isRunningOnTab(snapshot, tabMeta.tabId);
   const displayStatus = resolveDisplayStatus(snapshot, runningHere);
 
   const updateSettings = useCallback(async (patch: Partial<TinySubSettings>): Promise<void> => {
@@ -161,18 +181,19 @@ export function usePopupSession(): PopupSessionState {
   }, []);
 
   const toggleSubtitles = useCallback(async (): Promise<void> => {
-    if (activeTabId === null || busy) return;
+    if (tabMeta.tabId === null || busy) return;
     setBusy(true);
     try {
-      const next = await requestToggle(activeTabId, runningHere, settingsRef.current.lang);
+      const next = await requestToggle(tabMeta, runningHere, settingsRef.current.lang);
       setSnapshot(next);
     } finally {
       setBusy(false);
     }
-  }, [activeTabId, busy, runningHere]);
+  }, [tabMeta, busy, runningHere]);
 
   return {
-    activeTabId,
+    activeTabId: tabMeta.tabId,
+    activeWindowId: tabMeta.windowId,
     settings,
     displayStatus,
     runningHere,
