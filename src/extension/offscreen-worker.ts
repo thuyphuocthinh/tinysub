@@ -1,3 +1,4 @@
+import type { DownloadListener } from '../domain/download-progress';
 import { SessionError } from '../domain/session-error';
 import {
   getLanguagePack,
@@ -75,10 +76,10 @@ export class OffscreenWorkerClient {
     this.worker.postMessage(command, transfer);
   }
 
-  async ensureWorker(signal: AbortSignal): Promise<void> {
+  async ensureWorker(signal: AbortSignal, onDownload?: DownloadListener): Promise<void> {
     if (this.workerReady && this.worker) return;
     this.discardWorker();
-    const runtime = await loadAsset(signal, () => loadRuntimeBuffers(signal));
+    const runtime = await loadAsset(signal, () => loadRuntimeBuffers(signal, onDownload));
     if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
 
     const worker = new Worker(chrome.runtime.getURL('tinyasr-worker.js'), { type: 'module' });
@@ -104,9 +105,9 @@ export class OffscreenWorkerClient {
     );
   }
 
-  async ensureLidModel(signal: AbortSignal): Promise<void> {
+  async ensureLidModel(signal: AbortSignal, onDownload?: DownloadListener): Promise<void> {
     if (this.lidLoaded) return;
-    const buffer = await loadAsset(signal, () => loadLidModelBuffer(signal));
+    const buffer = await loadAsset(signal, () => loadLidModelBuffer(signal, onDownload));
     if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
 
     await awaitWithAbort(
@@ -121,10 +122,14 @@ export class OffscreenWorkerClient {
     );
   }
 
-  async ensureModel(lang: TinyAsrLanguageCode, signal: AbortSignal): Promise<void> {
+  async ensureModel(
+    lang: TinyAsrLanguageCode,
+    signal: AbortSignal,
+    onDownload?: DownloadListener,
+  ): Promise<void> {
     const pack = getLanguagePack(lang);
     if (this.loadedModels.has(pack.file)) return;
-    const buffer = await loadAsset(signal, () => loadLanguageModelBuffer(pack, signal));
+    const buffer = await loadAsset(signal, () => loadLanguageModelBuffer(pack, signal, onDownload));
     if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
 
     await awaitWithAbort(

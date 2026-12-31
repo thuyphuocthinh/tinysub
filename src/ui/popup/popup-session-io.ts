@@ -26,6 +26,7 @@ export const INITIAL_SNAPSHOT: TabSessionSnapshot = {
   translationState: 'off',
   translationEngine: 'none',
   errorCode: null,
+  download: null,
 };
 
 export interface ActiveTabMeta {

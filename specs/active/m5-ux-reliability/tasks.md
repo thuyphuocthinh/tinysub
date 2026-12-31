@@ -25,8 +25,8 @@
 - [x] [Đ1] Tự ẩn khi im lặng trong `content-overlay.ts` `[Phục vụ AC-5]`
 - [x] [Đ2] Đổi ngôn ngữ khi đang chạy trong `offscreen.ts`, `session-controller.ts` `[Phục vụ AC-6]`
 - [x] [Đ2] Mã lỗi thay cho câu lỗi trong `offscreen.ts`, `tab-bridge.ts`, `i18n-errors.ts` `[Phục vụ AC-10]`
-- [ ] [Đ3] Báo tiến độ tải trong `asset-cache.ts`, `offscreen-worker.ts` `[Phục vụ AC-12]`
-- [ ] [Đ3] Nhớ vị trí, di chuyển bằng phím và chỉnh `aria-live` trong `overlay-drag.ts`, `overlay-dom.ts` `[Phục vụ AC-14]`
+- [x] [Đ3] Báo tiến độ tải trong `asset-cache.ts`, `offscreen-worker.ts` `[Phục vụ AC-12]`
+- [x] [Đ3] Nhớ vị trí, di chuyển bằng phím và chỉnh `aria-live` trong `overlay-drag.ts`, `overlay-dom.ts` `[Phục vụ AC-14]`
 
 ## Phase 3: UI / API
 
@@ -34,14 +34,14 @@
 - [x] [Đ1] Popup, `StatusPill`: trạng thái chờ tiếng nói `[Phục vụ AC-3]`
 - [x] [Đ2] Popup: mở khoá ngôn ngữ, báo phụ đề ẩn, báo tab khác `[Phục vụ AC-6, AC-7, AC-8]`
 - [x] [Đ2] Nút Nhanh/AI, thông báo lỗi và gợi ý phím tắt `[Phục vụ AC-9, AC-10, AC-11]`
-- [ ] [Đ3] Thanh tiến độ, bố cục Side Panel, màu chữ trong `tokens.css` `[Phục vụ AC-12, AC-13, AC-14]`
+- [x] [Đ3] Thanh tiến độ, bố cục Side Panel, màu chữ trong `tokens.css` `[Phục vụ AC-12, AC-13, AC-14]`
 
 ## Phase 4: Tests
 
 - [x] [Đ1] 4A: Viết `test-cases.md` `[Phục vụ AC-1 đến AC-5]`
 - [x] [Đ2] 4A: Bổ sung `test-cases.md` `[Phục vụ AC-6 đến AC-11]`
-- [ ] [Đ3] 4A: Bổ sung `test-cases.md` `[Phục vụ AC-12 đến AC-14]`
+- [x] [Đ3] 4A: Bổ sung `test-cases.md` `[Phục vụ AC-12 đến AC-14]`
 - [x] [Đ1] 4B: Test tiếp tục/cất phiên, thay câu trùng, hoàn tác, trạng thái `detecting`, bộ đếm tự ẩn; đo lại 9 tổ hợp khung trên Chrome `[Phục vụ AC-1 đến AC-5]`
 - [x] [Đ2] 4B: Test đổi ngôn ngữ liên tiếp, mã lỗi VI/EN, trạng thái tab khác, lệnh phím tắt `[Phục vụ AC-6 đến AC-11]`
-- [ ] [Đ3] 4B: Test tiến độ có/không có dung lượng, tương phản màu, nhớ vị trí `[Phục vụ AC-12 đến AC-14]`
+- [x] [Đ3] 4B: Test tiến độ có/không có dung lượng, tương phản màu, nhớ vị trí `[Phục vụ AC-12 đến AC-14]`
 - [ ] Mỗi đợt: chạy `arch`, `typecheck`, `lint`, `test`, `hygiene`, `build` và thử trên video thật `[Phục vụ AC-1 đến AC-14]`

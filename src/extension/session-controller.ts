@@ -5,6 +5,7 @@ import {
   getLanguagePack,
   isRunningStatus,
   type AppLocale,
+  type DownloadProgress,
   type RuntimeMessage,
   type SubtitleSessionStatus,
   type TabSessionSnapshot,
@@ -51,6 +52,7 @@ let currentTranslationMode: TranslationMode = DEFAULT_SETTINGS.translationMode;
 let translationState: TranslationState = 'off';
 let translationEngine: TranslationEngine = 'none';
 let lastErrorCode: SessionErrorCode | null = null;
+let download: DownloadProgress | null = null;
 let toggling = false;
 
 export function getSnapshot(): TabSessionSnapshot {
@@ -65,6 +67,7 @@ export function getSnapshot(): TabSessionSnapshot {
     translationState,
     translationEngine,
     errorCode: lastErrorCode,
+    download,
   };
 }
 
@@ -79,6 +82,7 @@ function failStart(code: SessionErrorCode): TabSessionSnapshot {
   activeTabId = null;
   currentStatus = 'error';
   lastErrorCode = code;
+  download = null;
   return getSnapshot();
 }
 
@@ -98,6 +102,7 @@ async function beginCapturePipeline(
   translationEngine = 'none';
   currentStatus = 'loading';
   lastErrorCode = null;
+  download = null;
   // Mã thu âm hết hạn sau vài giây: gửi đi trước, rồi mới chuẩn bị lịch sử và khung phụ đề.
   await chrome.runtime.sendMessage({
     target: 'offscreen',
@@ -148,6 +153,7 @@ export async function stopTabSubtitles(): Promise<TabSessionSnapshot> {
   translationState = 'off';
   translationEngine = 'none';
   lastErrorCode = null;
+  download = null;
 
   await sendToOffscreen({ target: 'offscreen', type: 'OFFSCREEN_STOP' });
   if (prevTabId !== null) {
@@ -225,6 +231,8 @@ export async function handleOffscreenStatus(
   if (activeTabId !== tabId) return;
   const prevDetected = detectedLang;
   const prevStatus = currentStatus;
+  const downloadStarted = download === null && Boolean(message.download);
+  download = message.download ?? null;
   currentStatus = status;
   lastErrorCode = message.errorCode ?? null;
   if (message.detectedLang !== undefined) detectedLang = message.detectedLang;
@@ -241,6 +249,7 @@ export async function handleOffscreenStatus(
   if (status !== prevStatus) {
     await sendToOverlay(tabId, { target: 'overlay', type: 'OVERLAY_STATUS', status });
   }
+  if (downloadStarted) await showActiveTabToast(getMessages(currentLocale).session.firstDownload);
   if (currentLang === 'auto' && prevDetected === null && detectedLang !== null) {
     const label = getLanguagePack(detectedLang).label;
     await showActiveTabToast(getMessages(currentLocale).overlay.detectedLangToast(label));

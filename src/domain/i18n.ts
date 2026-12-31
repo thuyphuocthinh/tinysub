@@ -158,7 +158,7 @@ const VI_MESSAGES: AppMessages = {
     modeLive: 'Trực tiếp',
     modeStudio: 'Tệp → SRT',
     clearTranscriptLabel: 'Xóa lịch sử phụ đề',
-    searchPlaceholder: 'Tìm trong lịch sử phụ đề…',
+    searchPlaceholder: 'Tìm phụ đề…',
     clearSearchLabel: 'Xóa từ khóa tìm kiếm',
     filterLabel: 'Lọc phụ đề',
     tabAll: (count) => `Tất cả (${count})`,
@@ -184,7 +184,7 @@ const VI_MESSAGES: AppMessages = {
   history: VI_HISTORY_MESSAGES,
   session: VI_SESSION_MESSAGES,
   overlay: {
-    regionAriaLabel: 'Phụ đề trực tiếp',
+    regionAriaLabel: 'Phụ đề trực tiếp, dùng phím mũi tên để di chuyển',
     status: {
       idle: '',
       loading: 'Đang tải…',
@@ -277,13 +277,13 @@ const EN_MESSAGES: AppMessages = {
     seekFailedError: 'Could not seek video on this tab (tab may have closed or reloaded).',
     shortcutPrefix: 'Press',
     shortcutSuffix: 'to quick bookmark',
-    cueCount: (count) => `${count} cues`,
+    cueCount: (count) => (count === 1 ? '1 cue' : `${count} cues`),
   },
   studio: EN_STUDIO_MESSAGES,
   history: EN_HISTORY_MESSAGES,
   session: EN_SESSION_MESSAGES,
   overlay: {
-    regionAriaLabel: 'Live subtitles',
+    regionAriaLabel: 'Live subtitles, use arrow keys to move',
     status: {
       idle: '',
       loading: 'Loading…',

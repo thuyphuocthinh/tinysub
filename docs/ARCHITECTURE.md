@@ -66,12 +66,12 @@ flowchart LR
 
 | Context | Entry File | Responsibilities |
 | :--- | :--- | :--- |
-| **Service Worker** | `src/extension/background.ts` | Single source of truth for active tab session state (`session-store.ts`), `chrome.tabCapture` stream ID issuance, Offscreen Document lifecycle, `Alt+B` command handling, and message routing between UI, Offscreen, and Content Overlay (`tab-bridge.ts`). |
+| **Service Worker** | `src/extension/background.ts` | Single source of truth for active tab session state (`session-store.ts`), `chrome.tabCapture` stream ID issuance, Offscreen Document lifecycle, `Alt+B` / `Alt+Shift+S` command handling, and message routing between UI, Offscreen, and Content Overlay (`tab-bridge.ts`). |
 | **Offscreen Document** | `src/extension/offscreen.ts` | Hosts Web Audio capture (`offscreen-audio.ts`), streams 16 kHz mono PCM to the dedicated live Worker (`offscreen-worker.ts`), and coordinates live subtitle translation (`live-translator.ts`). Necessary in MV3 because Service Workers lack Web Audio / MediaStream access. |
 | **Dedicated WASM Worker** | `src/engine/tinyasr.worker.ts` | Runs `TinyAsrWorkerController` (`tinyasr-worker.controller.ts`) executing `tinyasr` SIMD WebAssembly, Silero VAD, and `tinylid` off the main thread for both live streaming and batch file transcription. |
 | **Content Overlay** | `src/extension/content-overlay.ts` | Zero-React IIFE injected dynamically via `chrome.scripting.executeScript`. Mounts an isolated Shadow DOM (`overlay-dom.ts`), tracks the active `<video>` rect & Fullscreen transitions (`overlay-media.ts`), handles dragging/seeking/toasts. |
 | **Popup** | `src/ui/popup/popup-app.tsx` | Quick launcher: source/target language pickers, `Fast | AI` translation mode switch, Original/Translation visibility chips, collapsible subtitle appearance settings, and direct shortcuts to **Transcript** and **File → SRT** workspaces. |
-| **Side Panel** | `src/ui/sidepanel/sidepanel-app.tsx` | Hosts two workspaces synced via `chrome.storage.session`: **Live Transcript** (search, filter bookmarks, click-to-seek, export) and **File → SRT Studio** (offline media transcription, synced player, inline editing, live re-translation). |
+| **Side Panel** | `src/ui/sidepanel/sidepanel-app.tsx` | Hosts two workspaces, live state synced via `chrome.storage.session` and transcript history kept in `chrome.storage.local` (never for incognito): **Live Transcript** (search, filter bookmarks, click-to-seek, export) and **File → SRT Studio** (offline media transcription, synced player, inline editing, live re-translation). |
 
 ---
 
@@ -111,7 +111,7 @@ sequenceDiagram
     Off->>Off: TranscriptStore + single-flight LiveSubtitleTranslator
     Off->>BG: SUBTITLE_UPDATE & CUE_COMMITTED
     BG->>Tab: OVERLAY_UPDATE (committed, live, translated)
-    BG->>BG: Persist cue to chrome.storage.session
+    BG->>BG: Update live cue in chrome.storage.session, save history to chrome.storage.local
   end
 ```
 

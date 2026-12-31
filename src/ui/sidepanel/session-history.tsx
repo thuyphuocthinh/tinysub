@@ -135,7 +135,7 @@ function SessionDetail(props: {
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-3.5 py-3">
         {session.cues.map((cue) => (
-          <CueCard key={cue.id} cue={cue} locale={locale} displayMode="both" onToggleBookmark={props.onToggleBookmark} />
+          <CueCard key={cue.id} cue={cue} locale={locale} onToggleBookmark={props.onToggleBookmark} />
         ))}
       </div>
       <ExportBar cues={session.cues} title={session.title} locale={locale} bookmarksOnly={false} showShortcutHint={false} />

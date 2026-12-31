@@ -5,6 +5,7 @@ import {
   EMPTY_SESSION_TRANSCRIPT,
   SESSION_TRANSCRIPT_STORAGE_KEY,
   type AppLocale,
+  type DownloadProgress,
   type RuntimeMessage,
   type SessionTranscriptRecord,
   type SubtitleDisplayMode,
@@ -51,6 +52,7 @@ const INITIAL_SNAPSHOT: TabSessionSnapshot = {
   translationState: 'off',
   translationEngine: 'none',
   errorCode: null,
+  download: null,
 };
 
 async function sendBackground<T>(
@@ -187,6 +189,7 @@ export interface SidePanelTranscriptState {
   readonly locale: AppLocale;
   readonly displayMode: SubtitleDisplayMode;
   readonly status: SubtitleSessionStatus;
+  readonly download: DownloadProgress | null;
   readonly detectedLang: TinyAsrLanguageCode | null;
   readonly translateTo: TranslationTargetLanguage;
   readonly translationState: TranslationState;
@@ -308,6 +311,7 @@ export function useSidePanelTranscript(): SidePanelTranscriptState {
     locale: prefs.locale,
     displayMode: prefs.displayMode,
     status: snapshot.status,
+    download: snapshot.download,
     detectedLang: snapshot.detectedLang,
     translateTo: snapshot.translateTo,
     translationState: snapshot.translationState,

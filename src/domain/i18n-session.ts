@@ -4,6 +4,8 @@ export interface SessionMessages {
   readonly waitingTitle: string;
   readonly waitingHint: string;
   readonly errors: Readonly<Record<SessionErrorCode, string>>;
+  readonly firstDownload: string;
+  readonly downloadLabel: string;
   readonly retryButton: string;
   readonly retryFromPopup: string;
   readonly hiddenNotice: string;
@@ -32,6 +34,8 @@ export const VI_SESSION_MESSAGES: SessionMessages = {
     start_failed: 'Không bật được phụ đề. Hãy tải lại trang rồi bấm Thử lại.',
     audio_failed: 'Phụ đề đã dừng vì không xử lý được âm thanh. Hãy bấm Thử lại.',
   },
+  firstDownload: 'Lần đầu cần tải gói ngôn ngữ, lần sau sẽ nhanh hơn.',
+  downloadLabel: 'Tiến độ tải gói ngôn ngữ',
   retryButton: 'Thử lại',
   retryFromPopup: 'Nút Thử lại nằm trong biểu tượng TinySub trên thanh công cụ.',
   hiddenNotice: 'Phụ đề đang ẩn trên video, lịch sử vẫn được ghi.',
@@ -60,6 +64,8 @@ export const EN_SESSION_MESSAGES: SessionMessages = {
     start_failed: 'Could not start subtitles. Reload the page, then press Try again.',
     audio_failed: 'Subtitles stopped because the audio could not be processed. Press Try again.',
   },
+  firstDownload: 'The language pack downloads the first time. Next time will be faster.',
+  downloadLabel: 'Language pack download progress',
   retryButton: 'Try again',
   retryFromPopup: 'Try again is in the TinySub icon on the toolbar.',
   hiddenNotice: 'Subtitles are hidden on the video, but the transcript is still recorded.',

@@ -30,6 +30,10 @@ export const OVERLAY_STYLES = `
   visibility: hidden;
   transition: opacity 400ms ease, visibility 400ms;
 }
+.ts-box:focus-visible {
+  outline: 2px solid #2dd4bf;
+  outline-offset: 3px;
+}
 .ts-box:active {
   cursor: grabbing;
 }
@@ -112,11 +116,12 @@ export const OVERLAY_STYLES = `
   transition: opacity 150ms ease, background-color 150ms ease;
 }
 .ts-box:hover .ts-reset,
+.ts-box:focus-visible .ts-reset,
 .ts-reset:focus-visible {
   opacity: 1;
 }
 .ts-reset:hover {
-  background: #0d9488;
+  background: #0f766e;
   color: #ffffff;
 }
 .ts-reset:focus-visible {

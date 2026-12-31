@@ -14,7 +14,7 @@
 - Supports **3 visual backdrops** (`Glass`, `Solid`, `Outline`), **4 font sizes** (`16px`–`28px`), and independent **Original / Translation visibility toggles** (`Both`, `Original only`, `Translation only`, `Hidden`).
 
 ### 2. Side Panel Transcript, Click-to-Seek & Bookmarks
-- Live searchable transcript history synced to Chrome Side Panel (`chrome.storage.session`).
+- Live searchable transcript history in the Chrome Side Panel, kept on this device across browser restarts (`chrome.storage.local`; incognito sessions are never saved).
 - **Click-to-Seek:** Click any timestamped line to jump the active tab's `<video>` / `<audio>` directly to that second.
 - **On/Off Shortcut (`Alt+Shift+S`):** Turn subtitles on or off without opening the Popup; change the key in Chrome's shortcut settings.
 - **Quick Bookmarks (`Alt+B`):** Save key moments while watching with non-intrusive Shadow DOM toast confirmations and a dedicated `Saved` filter tab.

@@ -5,6 +5,7 @@ import {
   DEFAULT_SETTINGS,
   isRunningStatus,
   type AppLocale,
+  type DownloadProgress,
   type SubtitleSessionStatus,
   type TabSessionSnapshot,
   type TinyAsrLanguageCode,
@@ -121,6 +122,7 @@ export interface PopupSessionState {
   readonly preparingTranslation: boolean;
   readonly localNotice: string | null;
   readonly errorCode: SessionErrorCode | null;
+  readonly download: DownloadProgress | null;
   /** Phụ đề đang chạy ở một tab khác tab đang mở Popup. */
   readonly runningElsewhere: boolean;
   readonly otherTabTitle: string;
@@ -248,6 +250,7 @@ export function usePopupSession(): PopupSessionState {
     preparingTranslation,
     localNotice,
     errorCode: snapshot.errorCode,
+    download: runningHere ? snapshot.download : null,
     runningElsewhere: !runningHere && snapshot.tabId !== null && isRunningStatus(snapshot.status),
     otherTabTitle: snapshot.tabTitle,
     aiFallback:

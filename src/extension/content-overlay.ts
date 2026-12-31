@@ -57,7 +57,9 @@ class SubtitleOverlayController {
   private readonly drag = new OverlayDrag(() => this.syncPosition());
   private readonly idle = new IdleTimer({
     delayMs: IDLE_HIDE_MS,
-    isPaused: () => findActiveMedia()?.paused === true,
+    // Đang di chuyển khung bằng bàn phím thì cũng chưa ẩn.
+    isPaused: () =>
+      findActiveMedia()?.paused === true || this.dom?.box.matches(':focus-visible') === true,
     onIdle: () => this.setIdle(true),
   });
 

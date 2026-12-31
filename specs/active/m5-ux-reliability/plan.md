@@ -35,6 +35,8 @@
 - `src/ui/popup/{popup-notices,popup-footer}.tsx`, `popup-session-io.ts`: tách từ Popup.
 - `src/ui/sidepanel/session-history.tsx`: danh sách phiên trước.
 - `public/_locales/{vi,en}/messages.json`: mô tả phím tắt.
+- `src/domain/download-progress.ts`, `src/ui/components/download-notice.tsx`: gộp các chặng tải thành một thanh.
+- `src/ui/sidepanel/transcript-viewport.tsx`: tách từ `sidepanel-app.tsx`.
 - Test: `transcript-history`, `session-store`, `overlay-idle`, `offscreen-runner`, `offscreen-worker`, `session-controller` (`.spec.ts`).
 
 ## Modified files

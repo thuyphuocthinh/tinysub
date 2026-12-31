@@ -75,7 +75,7 @@ export function mountOverlayShadowDom(options: MountOverlayOptions): OverlayDomR
   box.dataset.translatedPrimary = 'false';
   box.setAttribute('role', 'region');
   box.setAttribute('aria-label', copy.regionAriaLabel);
-  box.setAttribute('aria-live', 'polite');
+  box.tabIndex = 0;
   box.style.fontSize = `${options.fontSizePx}px`;
   box.hidden = true;
 
@@ -83,6 +83,8 @@ export function mountOverlayShadowDom(options: MountOverlayOptions): OverlayDomR
   textWrap.className = 'ts-text';
   const statusEl = document.createElement('span');
   statusEl.className = 'ts-status';
+  // Chữ phụ đề đổi liên tục nên không được đọc lên; chỉ trạng thái và thông báo ngắn mới đọc.
+  statusEl.setAttribute('role', 'status');
   const committedEl = document.createElement('span');
   committedEl.className = 'ts-committed';
   const liveEl = document.createElement('span');

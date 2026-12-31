@@ -1,8 +1,10 @@
 import { extractCommittedChunk } from '../domain/cue-builder';
+import { scaleDownload, type DownloadListener } from '../domain/download-progress';
 import { SessionError, toSessionErrorCode, type SessionErrorCode } from '../domain/session-error';
 import {
   DEFAULT_SETTINGS,
   getLanguagePack,
+  type DownloadProgress,
   type RuntimeMessage,
   type SubtitleSessionStatus,
   type TinyAsrInputLanguage,
@@ -25,6 +27,9 @@ import { OffscreenWorkerClient } from './offscreen-worker';
 
 /** Chrome cho background ngủ sau 30 giây không có tin nhắn, ví dụ khi video đang im lặng. */
 const KEEP_ALIVE_MS = 20_000;
+/** Bộ nhận diện chung nhẹ hơn nhiều so với gói ngôn ngữ nên chỉ chiếm đoạn đầu của thanh tải. */
+const RUNTIME_SHARE = 0.2;
+const MIN_DOWNLOAD_STEP = 0.02;
 
 type RunPhase = Extract<SubtitleSessionStatus, 'loading' | 'detecting' | 'listening'>;
 
@@ -50,6 +55,7 @@ export class OffscreenSubtitleRunner {
   private session: AbortController | null = null;
   private run: AbortController | null = null;
   private phase: RunPhase = 'loading';
+  private download: DownloadProgress | null = null;
   private transcript: LiveTranscriptState = EMPTY_LIVE_TRANSCRIPT;
   private activeTabId: number | null = null;
   private inputLang: TinyAsrInputLanguage = DEFAULT_SETTINGS.lang;
@@ -127,6 +133,7 @@ export class OffscreenSubtitleRunner {
     this.activeTabId = null;
     this.concreteLang = null;
     this.phase = 'loading';
+    this.download = null;
     this.transcript = EMPTY_LIVE_TRANSCRIPT;
     this.workerClient.post({ type: 'stop' });
   }
@@ -140,9 +147,10 @@ export class OffscreenSubtitleRunner {
     this.translator.dispose();
     this.transcript = EMPTY_LIVE_TRANSCRIPT;
     this.concreteLang = lang === 'auto' ? null : lang;
+    this.download = null;
     this.enterPhase('loading');
     try {
-      await this.workerClient.ensureWorker(run.signal);
+      await this.workerClient.ensureWorker(run.signal, this.trackDownload(run.signal, RUNTIME_SHARE));
       if (lang === 'auto') await this.beginDetecting(run.signal);
       else await this.beginListening(lang, run.signal, false);
     } catch (error: unknown) {
@@ -151,7 +159,7 @@ export class OffscreenSubtitleRunner {
   }
 
   private async beginDetecting(signal: AbortSignal): Promise<void> {
-    await this.workerClient.ensureLidModel(signal);
+    await this.workerClient.ensureLidModel(signal, this.trackDownload(signal, 1));
     if (signal.aborted || !this.capture) return;
     this.workerClient.post({
       type: 'detect_start',
@@ -179,7 +187,7 @@ export class OffscreenSubtitleRunner {
     replayBuffered: boolean,
   ): Promise<void> {
     const pack = getLanguagePack(lang);
-    await this.workerClient.ensureModel(lang, signal);
+    await this.workerClient.ensureModel(lang, signal, this.trackDownload(signal, 1));
     if (signal.aborted || !this.capture) return;
     this.workerClient.post({
       type: 'start',
@@ -234,8 +242,25 @@ export class OffscreenSubtitleRunner {
     });
   }
 
+  /** Chặng tải sau nối tiếp chỗ thanh đang đứng; chỉ báo khi thanh nhích đủ xa để thấy được. */
+  private trackDownload(signal: AbortSignal, to: number): DownloadListener {
+    const from = this.download ? (this.download.ratio ?? RUNTIME_SHARE) : 0;
+    return scaleDownload(from, to, (ratio) => {
+      if (signal.aborted) return;
+      const prev = this.download;
+      const bothKnown = prev !== null && prev.ratio !== null && ratio !== null;
+      const moved = bothKnown
+        ? Math.abs(ratio - (prev.ratio ?? 0)) >= MIN_DOWNLOAD_STEP
+        : prev === null || prev.ratio !== ratio;
+      if (!moved) return;
+      this.download = { ratio };
+      this.enterPhase('loading');
+    });
+  }
+
   private enterPhase(phase: RunPhase, translationState?: TranslationState): void {
     this.phase = phase;
+    if (phase !== 'loading') this.download = null;
     const pending: TranslationState = this.translateTo === 'off' ? 'off' : 'downloading';
     this.notifyStatus(phase, translationState ?? pending);
   }
@@ -262,6 +287,7 @@ export class OffscreenSubtitleRunner {
       translationState,
       translationEngine: this.translator.getEngine(),
       errorCode,
+      download: this.download,
     });
   }
 

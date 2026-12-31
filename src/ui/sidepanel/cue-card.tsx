@@ -2,55 +2,19 @@ import { Bookmark, Play } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { getMessages } from '../../domain/i18n';
 import { formatDisplayTimestamp } from '../../domain/subtitle-exporter';
-import type {
-  AppLocale,
-  SubtitleDisplayMode,
-  TranscriptCue,
-} from '../../domain/tinyasr.types';
+import type { AppLocale, TranscriptCue } from '../../domain/tinyasr.types';
 import { Button } from '../components/button';
 import { cn } from '../lib/cn';
 
 export interface CueCardProps {
   readonly cue: TranscriptCue;
   readonly locale: AppLocale;
-  readonly displayMode: SubtitleDisplayMode;
   /** Bỏ trống khi xem phiên cũ: video đó có thể không còn mở. */
   readonly onSeek?: (cue: TranscriptCue) => void;
   readonly onToggleBookmark: (cueId: string) => void;
 }
 
-function CueBody(props: {
-  readonly text: string;
-  readonly translatedText?: string;
-  readonly displayMode: SubtitleDisplayMode;
-}): ReactElement {
-  const { text, translatedText, displayMode } = props;
-  if (displayMode === 'original') {
-    return <p className="m-0 text-[13px] leading-relaxed text-ink-primary break-words">{text}</p>;
-  }
-  if (displayMode === 'translated') {
-    if (translatedText) {
-      return (
-        <p className="m-0 text-[13px] leading-relaxed text-ink-primary break-words">
-          {translatedText}
-        </p>
-      );
-    }
-    return <p className="m-0 text-xs leading-relaxed text-ink-muted break-words">{text}</p>;
-  }
-  return (
-    <>
-      <p className="m-0 text-[13px] leading-relaxed text-ink-primary break-words">{text}</p>
-      {translatedText && (
-        <p className="m-0 text-xs leading-relaxed font-medium text-accent-ink break-words">
-          {translatedText}
-        </p>
-      )}
-    </>
-  );
-}
-
-export function CueCard({ cue, locale, displayMode, onSeek, onToggleBookmark }: CueCardProps): ReactElement {
+export function CueCard({ cue, locale, onSeek, onToggleBookmark }: CueCardProps): ReactElement {
   const copy = getMessages(locale).sidepanel;
   const timestamp = formatDisplayTimestamp(cue.startSec);
   const canSeek = cue.seekable && onSeek !== undefined;
@@ -84,7 +48,12 @@ export function CueCard({ cue, locale, displayMode, onSeek, onToggleBookmark }: 
           {canSeek && <Play className="h-2.5 w-2.5 fill-current" aria-hidden="true" />}
           <span>{timestamp}</span>
         </span>
-        <CueBody text={cue.text} translatedText={cue.translatedText} displayMode={displayMode} />
+        <p className="m-0 text-[13px] leading-relaxed text-ink-primary break-words">{cue.text}</p>
+        {cue.translatedText && (
+          <p className="m-0 text-xs leading-relaxed font-medium text-accent-ink break-words">
+            {cue.translatedText}
+          </p>
+        )}
       </Button>
 
       <div className="shrink-0 pt-2 pr-2">
@@ -102,31 +71,17 @@ export function CueCard({ cue, locale, displayMode, onSeek, onToggleBookmark }: 
   );
 }
 
+/** Không dùng aria-live: chữ đổi liên tục sẽ làm trình đọc màn hình đọc dồn dập. */
 export function LivePreviewBubble(props: {
   readonly liveLine: string;
   readonly translatedLine: string;
-  readonly displayMode: SubtitleDisplayMode;
-}): ReactElement | null {
-  const { liveLine, translatedLine, displayMode } = props;
-  if (displayMode === 'translated') {
-    if (!translatedLine) return null;
-    return (
-      <div
-        aria-live="polite"
-        className="flex flex-col gap-1 rounded-xl border border-dashed border-accent-border bg-accent-soft/50 px-3 py-2 text-xs leading-relaxed text-ink-primary"
-      >
-        <span>{translatedLine}</span>
-      </div>
-    );
-  }
-  const showTrans = displayMode !== 'original' && Boolean(translatedLine);
+}): ReactElement {
   return (
-    <div
-      aria-live="polite"
-      className="flex flex-col gap-1 rounded-xl border border-dashed border-accent-border bg-accent-soft/50 px-3 py-2 text-xs leading-relaxed text-ink-primary"
-    >
-      <span>{liveLine}</span>
-      {showTrans && <span className="font-medium text-accent-ink">{translatedLine}</span>}
+    <div className="flex flex-col gap-1 rounded-xl border border-dashed border-accent-border bg-accent-soft/50 px-3 py-2 text-xs leading-relaxed text-ink-primary">
+      <span>{props.liveLine}</span>
+      {props.translatedLine && (
+        <span className="font-medium text-accent-ink">{props.translatedLine}</span>
+      )}
     </div>
   );
 }

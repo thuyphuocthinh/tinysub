@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SessionError } from '../../domain/session-error';
-import type { RuntimeMessage, WorkerCommand } from '../../domain/tinyasr.types';
+import type { DownloadProgress, RuntimeMessage, WorkerCommand } from '../../domain/tinyasr.types';
 import type { WorkerClientCallbacks } from '../offscreen-worker';
 
 const fake = vi.hoisted(() => ({
@@ -29,6 +29,11 @@ vi.mock('../offscreen-audio', () => ({ openTabAudioCapture: fake.openCapture }))
 import { OffscreenSubtitleRunner } from '../offscreen-runner';
 
 const START = { tabId: 7, streamId: 's', lang: 'en', translateTo: 'off', translationMode: 'fast' } as const;
+
+const describeDownload = (download: DownloadProgress | null | undefined) => {
+  if (!download) return 'none';
+  return download.ratio === null ? null : Number(download.ratio.toFixed(3));
+};
 
 describe('extension/offscreen-runner', () => {
   const sent: RuntimeMessage[] = [];
@@ -119,6 +124,23 @@ describe('extension/offscreen-runner', () => {
     const codes = sent.flatMap((item) => (item.type === 'OFFSCREEN_STATUS' ? [item.errorCode] : []));
     expect(codes.filter(Boolean)).toEqual(['download_failed', 'capture_failed', 'audio_failed']);
     expect(fake.closeCapture).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows one bar that never runs backwards, and only while downloading', async () => {
+    const report = (ratios: readonly (number | null)[]) =>
+      (async (...args: readonly unknown[]) => {
+        const listener = args.at(-1) as (ratio: number | null) => void;
+        ratios.forEach(listener);
+      }) as unknown as () => Promise<undefined>;
+    fake.ensureWorker.mockImplementationOnce(report([null, 0.5, 1]));
+    fake.ensureModel.mockImplementationOnce(report([0, 0.5, 0.501, 1]));
+    const runner = new OffscreenSubtitleRunner();
+    await runner.start(START);
+    const seen = sent.flatMap((item) =>
+      item.type === 'OFFSCREEN_STATUS' ? [describeDownload(item.download)] : [],
+    );
+    expect(seen).toEqual(['none', null, 0.1, 0.2, 0.6, 1, 'none']);
+    runner.stop();
   });
 
   it('keeps the background awake only while running', async () => {

@@ -1,3 +1,4 @@
+import type { DownloadRatio } from './download-progress';
 import type { SessionErrorCode } from './session-error';
 
 export type TinyAsrLanguageCode =
@@ -113,6 +114,10 @@ export interface TinySubSettings {
   readonly backdrop: SubtitleBackdropStyle;
 }
 
+export interface DownloadProgress {
+  readonly ratio: DownloadRatio;
+}
+
 export interface TabSessionSnapshot {
   readonly tabId: number | null;
   readonly tabTitle: string;
@@ -124,6 +129,8 @@ export interface TabSessionSnapshot {
   readonly translationState: TranslationState;
   readonly translationEngine: TranslationEngine;
   readonly errorCode: SessionErrorCode | null;
+  /** Khác null khi đang tải gói từ mạng (lần đầu dùng). */
+  readonly download: DownloadProgress | null;
 }
 
 export type WorkerCommand =
@@ -234,6 +241,7 @@ export type RuntimeMessage =
       readonly translationState?: TranslationState;
       readonly translationEngine?: TranslationEngine;
       readonly errorCode?: SessionErrorCode | null;
+      readonly download?: DownloadProgress | null;
     }
   | {
       readonly target: 'background';

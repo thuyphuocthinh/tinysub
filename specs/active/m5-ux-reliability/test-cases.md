@@ -1,6 +1,6 @@
 # Test Cases: m5-ux-reliability
 
-> Đợt 1 (AC-1 đến AC-5) và Đợt 2 (AC-6 đến AC-11). Đợt 3 bổ sung khi bắt đầu.
+> Đợt 1 (AC-1 đến AC-5), Đợt 2 (AC-6 đến AC-11) và Đợt 3 (AC-12 đến AC-14).
 
 | TC ID | AC | Loại | Tình huống | Kết quả mong đợi |
 |---|---|---|---|---|
@@ -31,4 +31,13 @@
 | TC-26 | AC-11 | Positive | Phím tắt bật, tắt, bấm dồn | Dùng cài đặt đã lưu, có thông báo ngắn, bấm dồn chỉ tính một lần |
 | TC-27 | AC-11 | Negative | Phím tắt không bật được | Mở Popup để người dùng thấy lý do |
 | TC-28 | AC-3, AC-6 | Boundary | Chờ tiếng nói lâu; gói tải lâu | Background không ngủ; âm thanh mở trước khi tải |
-| TC-18 | AC-1 đến AC-11 | Gate | arch, typecheck, lint, test, hygiene, build | 0 lỗi, 0 cảnh báo |
+| TC-29 | AC-12 | Positive | Tải gói lần đầu, biết dung lượng | Một thanh tiến độ chạy tới, không lùi giữa các chặng, biến mất khi xong |
+| TC-30 | AC-12 | Boundary | Không biết dung lượng, hoặc máy chủ báo sai | Thanh chạy không xác định, dữ liệu vẫn nguyên vẹn |
+| TC-31 | AC-12 | Negative | Gói đã có trên máy | Không hiện thanh tiến độ |
+| TC-32 | AC-13 | Positive | Side Panel rộng 320px (chụp trên Chrome) | Tối đa 2 hàng dưới tiêu đề; lịch sử luôn có cả gốc và dịch |
+| TC-33 | AC-13 | Boundary | Chưa có câu nào, hoặc vừa xoá khi đang lọc | Ẩn tìm kiếm, lọc, xuất tệp; không lọc ngầm |
+| TC-34 | AC-14 | Positive | Mọi cặp màu chữ và nền, sáng và tối | Tương phản >= 4,5:1 |
+| TC-35 | AC-14 | Positive | Phím mũi tên khi khung đang focus | Khung di chuyển, trình phát không nhận phím; tới mép không cộng dồn |
+| TC-36 | AC-14 | Positive | Kéo rồi tải lại trang; đặt lại vị trí | Nhớ vị trí; đặt lại thì quên |
+| TC-37 | AC-14 | Negative | Dữ liệu vị trí hỏng hoặc extension vừa tải lại | Dùng vị trí mặc định, không lỗi |
+| TC-18 | AC-1 đến AC-14 | Gate | arch, typecheck, lint, test, hygiene, build | 0 lỗi, 0 cảnh báo |

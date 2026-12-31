@@ -7,6 +7,7 @@ import {
   type TranslationState,
 } from '../../domain/tinyasr.types';
 import { Button } from '../components/button';
+import { DownloadNotice } from '../components/download-notice';
 import { HiddenSubtitlesNotice } from '../components/hidden-subtitles-notice';
 import { InlineAlert } from '../components/inline-alert';
 import { WaitingSpeechNotice } from '../components/waiting-speech-notice';
@@ -61,6 +62,7 @@ function StatusNotice({ session }: { readonly session: PopupSessionState }): Rea
   if (displayStatus === 'error' && errorCode) {
     return <InlineAlert tone="error">{messages.session.errors[errorCode]}</InlineAlert>;
   }
+  if (session.download) return <DownloadNotice locale={settings.locale} progress={session.download} />;
   if (displayStatus === 'loading' || preparingTranslation) {
     return <InlineAlert tone="loading">{messages.popup.loadingCopy}</InlineAlert>;
   }
