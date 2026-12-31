@@ -1,6 +1,6 @@
 # Test Cases: m5-ux-reliability
 
-> Đợt 1 (AC-1 đến AC-5). Đợt 2 và 3 bổ sung khi bắt đầu.
+> Đợt 1 (AC-1 đến AC-5) và Đợt 2 (AC-6 đến AC-11). Đợt 3 bổ sung khi bắt đầu.
 
 | TC ID | AC | Loại | Tình huống | Kết quả mong đợi |
 |---|---|---|---|---|
@@ -21,4 +21,14 @@
 | TC-15 | AC-4 | Boundary | 9 tổ hợp bề rộng và cỡ chữ với phụ đề dài tối đa (đo trên Chrome) | Từ cuối của câu gốc và bản dịch nằm trọn trong khung; khung không rộng hơn video |
 | TC-16 | AC-5 | Positive | 5 giây không đổi chữ dù ASR vẫn gửi sự kiện trùng | Ẩn đúng một lần, hiện lại khi có chữ mới |
 | TC-17 | AC-5 | Boundary | Video đang tạm dừng | Không ẩn; ẩn sau khi phát tiếp |
-| TC-18 | AC-1 đến AC-5 | Gate | arch, typecheck, lint, test, hygiene, build | 0 lỗi, 0 cảnh báo |
+| TC-19 | AC-6 | Positive | Đổi ngôn ngữ khi đang chạy | Không mở lại âm thanh, nhận diện bằng ngôn ngữ mới, lịch sử ghi tiếp |
+| TC-20 | AC-6 | Boundary | Đổi liên tiếp, hoặc đổi khi âm thanh chưa mở xong | Chỉ lần chọn cuối có hiệu lực |
+| TC-21 | AC-6 | Negative | Kết quả của ngôn ngữ cũ tới trễ | Bị bỏ qua cho tới khi worker xác nhận đã dừng |
+| TC-22 | AC-7 | Positive | Tắt cả gốc và dịch khi đang chạy (chụp trên Chrome) | Popup và Side Panel có lời nhắc và nút "Hiện lại" |
+| TC-23 | AC-8 | Positive | Đang chạy ở tab A, mở Popup ở tab B | Hiện tên tab A, nút tới tab, nút chuyển; chuyển thì khung ở tab A ẩn |
+| TC-24 | AC-9 | Positive | Nhanh, AI, và AI phải dùng bộ dịch thường (chụp trên Chrome) | Nút cao 28px, dòng giải thích đúng từng trường hợp |
+| TC-25 | AC-10 | Negative | Lỗi trang, thu âm, tải gói, khởi động, xử lý âm thanh | Đúng mã lỗi, không lộ chữ của trình duyệt; Thử lại dùng worker mới |
+| TC-26 | AC-11 | Positive | Phím tắt bật, tắt, bấm dồn | Dùng cài đặt đã lưu, có thông báo ngắn, bấm dồn chỉ tính một lần |
+| TC-27 | AC-11 | Negative | Phím tắt không bật được | Mở Popup để người dùng thấy lý do |
+| TC-28 | AC-3, AC-6 | Boundary | Chờ tiếng nói lâu; gói tải lâu | Background không ngủ; âm thanh mở trước khi tải |
+| TC-18 | AC-1 đến AC-11 | Gate | arch, typecheck, lint, test, hygiene, build | 0 lỗi, 0 cảnh báo |

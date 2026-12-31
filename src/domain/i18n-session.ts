@@ -1,0 +1,79 @@
+import type { SessionErrorCode } from './session-error';
+
+export interface SessionMessages {
+  readonly waitingTitle: string;
+  readonly waitingHint: string;
+  readonly errors: Readonly<Record<SessionErrorCode, string>>;
+  readonly retryButton: string;
+  readonly retryFromPopup: string;
+  readonly hiddenNotice: string;
+  readonly showAgain: string;
+  readonly runningElsewhere: (tabTitle: string) => string;
+  readonly otherTab: string;
+  readonly goToTab: string;
+  readonly moveHere: string;
+  readonly fastHint: string;
+  readonly aiHint: string;
+  readonly aiFallbackHint: string;
+  readonly subtitlesOnToast: string;
+  readonly subtitlesOffToast: string;
+  readonly shortcutHint: string;
+  readonly shortcutMissing: string;
+  readonly changeShortcut: string;
+}
+
+export const VI_SESSION_MESSAGES: SessionMessages = {
+  waitingTitle: 'Đang chờ tiếng nói…',
+  waitingHint: 'Hãy phát video hoặc chọn ngôn ngữ.',
+  errors: {
+    unsupported_page: 'Trang này không cho phép hiện phụ đề. Hãy mở một trang web có video.',
+    capture_failed: 'Không lấy được âm thanh của tab này. Hãy tải lại trang rồi bấm Thử lại.',
+    download_failed: 'Không tải được gói ngôn ngữ. Hãy kiểm tra mạng rồi bấm Thử lại.',
+    start_failed: 'Không bật được phụ đề. Hãy tải lại trang rồi bấm Thử lại.',
+    audio_failed: 'Phụ đề đã dừng vì không xử lý được âm thanh. Hãy bấm Thử lại.',
+  },
+  retryButton: 'Thử lại',
+  retryFromPopup: 'Nút Thử lại nằm trong biểu tượng TinySub trên thanh công cụ.',
+  hiddenNotice: 'Phụ đề đang ẩn trên video, lịch sử vẫn được ghi.',
+  showAgain: 'Hiện lại',
+  runningElsewhere: (tabTitle) => `Đang chạy ở: ${tabTitle}`,
+  otherTab: 'một tab khác',
+  goToTab: 'Tới tab đó',
+  moveHere: 'Chuyển phụ đề sang tab này',
+  fastHint: 'Nhanh: hiện gần như ngay',
+  aiHint: 'AI: câu tự nhiên hơn, chậm hơn',
+  aiFallbackHint: 'Máy chưa dùng được AI, đang dùng Nhanh',
+  subtitlesOnToast: 'Đã bật phụ đề',
+  subtitlesOffToast: 'Đã tắt phụ đề',
+  shortcutHint: 'bật/tắt nhanh',
+  shortcutMissing: 'Chưa có phím tắt bật/tắt',
+  changeShortcut: 'Đổi phím',
+};
+
+export const EN_SESSION_MESSAGES: SessionMessages = {
+  waitingTitle: 'Waiting for speech…',
+  waitingHint: 'Play the video or choose a language.',
+  errors: {
+    unsupported_page: 'This page does not allow subtitles. Open a web page with a video.',
+    capture_failed: 'Could not get audio from this tab. Reload the page, then press Try again.',
+    download_failed: 'Could not download the language pack. Check your connection, then press Try again.',
+    start_failed: 'Could not start subtitles. Reload the page, then press Try again.',
+    audio_failed: 'Subtitles stopped because the audio could not be processed. Press Try again.',
+  },
+  retryButton: 'Try again',
+  retryFromPopup: 'Try again is in the TinySub icon on the toolbar.',
+  hiddenNotice: 'Subtitles are hidden on the video, but the transcript is still recorded.',
+  showAgain: 'Show',
+  runningElsewhere: (tabTitle) => `Running in: ${tabTitle}`,
+  otherTab: 'another tab',
+  goToTab: 'Go to tab',
+  moveHere: 'Move subtitles to this tab',
+  fastHint: 'Fast: appears almost instantly',
+  aiHint: 'AI: more natural, but slower',
+  aiFallbackHint: 'AI is not available on this device, using Fast',
+  subtitlesOnToast: 'Subtitles on',
+  subtitlesOffToast: 'Subtitles off',
+  shortcutHint: 'to turn on or off',
+  shortcutMissing: 'No on/off shortcut set',
+  changeShortcut: 'Change',
+};

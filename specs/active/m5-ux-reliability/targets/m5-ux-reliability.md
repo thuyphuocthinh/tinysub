@@ -43,7 +43,7 @@ Then danh sách trống ngay, hiện thông báo "Đã xoá N câu" kèm nút "H
 ### AC-3: Trạng thái chờ tiếng nói ở chế độ Auto (Đợt 1)
 Given ngôn ngữ video là Auto và mô hình nhận diện đã tải xong
 When ứng dụng chưa nhận ra ngôn ngữ
-Then Popup, Side Panel và Overlay hiện "Đang chờ tiếng nói…" thay cho "Đang tải…"; sau 10 giây chưa nhận ra thì hiện thêm "Hãy phát video, hoặc tắt phụ đề rồi chọn ngôn ngữ." (bỏ vế "tắt phụ đề" khi AC-6 mở khoá ô chọn).
+Then Popup, Side Panel và Overlay hiện "Đang chờ tiếng nói…" thay cho "Đang tải…"; sau 10 giây chưa nhận ra thì hiện thêm "Hãy phát video hoặc chọn ngôn ngữ".
 
 ### AC-4: Chữ mới nhất luôn nhìn thấy (Đợt 1)
 Given video rộng 420, 640 hoặc 1100px và cỡ chữ 16, 20 hoặc 28px

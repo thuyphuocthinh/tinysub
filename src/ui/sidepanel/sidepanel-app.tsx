@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { getMessages, type AppMessages } from '../../domain/i18n';
 import {
   getLanguagePack,
+  isRunningStatus,
   type AppLocale,
   type SubtitleDisplayMode,
   type SubtitleSessionStatus,
@@ -19,6 +20,7 @@ import { EmptyState } from '../components/empty-state';
 import { InlineAlert } from '../components/inline-alert';
 import { SearchInput } from '../components/search-input';
 import { SegmentedGroup, type SegmentedOption } from '../components/segmented-group';
+import { HiddenSubtitlesNotice } from '../components/hidden-subtitles-notice';
 import { WaitingSpeechNotice } from '../components/waiting-speech-notice';
 import { CueCard, LivePreviewBubble } from './cue-card';
 import { ExportBar } from './export-bar';
@@ -165,9 +167,30 @@ interface TranscriptViewportProps {
   readonly onOpenHistory: () => void;
   readonly actionError: string | null;
   readonly onClearError: () => void;
+  readonly onShowSubtitles: () => void;
   readonly onDownloadPack: () => void;
   readonly onSeek: (cue: TranscriptCue) => void;
   readonly onToggleBookmark: (cueId: string) => void;
+}
+
+/** Nằm ngoài danh sách tự cuộn để không bị trôi khỏi tầm nhìn. */
+function SessionNotices(props: TranscriptViewportProps): ReactElement {
+  const messages = getMessages(props.locale);
+  return (
+    <div className="flex flex-col gap-2 px-3.5 pt-3 empty:hidden">
+      {props.actionError && (
+        <ErrorBanner message={props.actionError} dismissLabel={messages.sidepanel.dismissNoticeLabel} onClose={props.onClearError} />
+      )}
+      <TranslationBanner copy={messages.popup} state={props.translationState} downloading={props.downloadingPack} detectedLang={props.detectedLang} onDownload={props.onDownloadPack} />
+      {props.status === 'loading' && props.totalCount === 0 && (
+        <InlineAlert tone="loading">{messages.popup.loadingCopy}</InlineAlert>
+      )}
+      {props.displayMode === 'hidden' && isRunningStatus(props.status) && (
+        <HiddenSubtitlesNotice locale={props.locale} onShow={props.onShowSubtitles} />
+      )}
+      {props.status === 'detecting' && <WaitingSpeechNotice locale={props.locale} />}
+    </div>
+  );
 }
 
 function TranscriptViewport(props: TranscriptViewportProps): ReactElement {
@@ -193,16 +216,9 @@ function TranscriptViewport(props: TranscriptViewportProps): ReactElement {
   const showLive = Boolean(props.liveLine && props.tab === 'all' && !props.query.trim());
 
   return (
-    <div className="relative min-h-0 flex-1">
-      <div ref={listRef} onScroll={handleScroll} className="flex h-full flex-col gap-2 overflow-y-auto overscroll-contain px-3.5 py-3">
-        {props.actionError && (
-          <ErrorBanner message={props.actionError} dismissLabel={messages.sidepanel.dismissNoticeLabel} onClose={props.onClearError} />
-        )}
-        <TranslationBanner copy={messages.popup} state={props.translationState} downloading={props.downloadingPack} detectedLang={props.detectedLang} onDownload={props.onDownloadPack} />
-        {props.status === 'loading' && props.totalCount === 0 && (
-          <InlineAlert tone="loading">{messages.popup.loadingCopy}</InlineAlert>
-        )}
-        {props.status === 'detecting' && <WaitingSpeechNotice locale={props.locale} />}
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <SessionNotices {...props} />
+      <div ref={listRef} onScroll={handleScroll} className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-3.5 py-3">
         {props.cues.length === 0 && !isWaiting && (
           <EmptyState
             icon={renderEmptyIcon(empty.variant)}
@@ -278,6 +294,7 @@ function LiveWorkspaceBody(props: {
         onOpenHistory={props.onOpenHistory}
         actionError={session.actionError}
         onClearError={session.clearError}
+        onShowSubtitles={() => void session.setDisplayMode('both')}
         onDownloadPack={() => void session.downloadTranslationPack()}
         onSeek={(item) => void session.seekToCue(item)}
         onToggleBookmark={(id) => void session.toggleBookmark(id)}

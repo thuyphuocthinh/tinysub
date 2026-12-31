@@ -1,0 +1,8 @@
+{
+  "commandBookmark": {
+    "message": "Save the latest subtitle line"
+  },
+  "commandToggle": {
+    "message": "Turn subtitles on or off in the current tab"
+  }
+}

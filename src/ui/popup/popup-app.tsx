@@ -1,4 +1,4 @@
-import { Captions, Download, FileText, PanelRightOpen, Play, Square } from 'lucide-react';
+import { Captions } from 'lucide-react';
 import { useMemo, type ReactElement } from 'react';
 import { getMessages, type AppMessages } from '../../domain/i18n';
 import {
@@ -13,18 +13,16 @@ import {
   type TinyAsrLanguageCode,
   type TinySubSettings,
   type TranslationMode,
-  type TranslationState,
   type TranslationTargetLanguage,
 } from '../../domain/tinyasr.types';
-import { Button } from '../components/button';
 import { DisplayModeControl } from '../components/display-mode-control';
-import { InlineAlert } from '../components/inline-alert';
 import { LocaleToggle } from '../components/locale-toggle';
 import { InlineSegmentedSwitch, type SegmentedOption } from '../components/segmented-group';
 import { Select, type SelectOption } from '../components/select';
 import { StatusPill } from '../components/status-pill';
-import { WaitingSpeechNotice } from '../components/waiting-speech-notice';
 import { PopupAppearanceAccordion } from './popup-appearance';
+import { PopupFooterActions } from './popup-footer';
+import { PopupNotices } from './popup-notices';
 import { usePopupSession } from './use-popup-session';
 
 function PopupHeader(props: {
@@ -53,7 +51,7 @@ function PopupHeader(props: {
 interface PopupSettingsCardProps {
   readonly settings: TinySubSettings;
   readonly copy: AppMessages['popup'];
-  readonly lockLanguage: boolean;
+  readonly aiFallback: boolean;
   readonly detectedLang: TinyAsrLanguageCode | null;
   readonly onUpdate: (patch: Partial<TinySubSettings>) => void;
 }
@@ -126,8 +124,14 @@ function renderTranslationModePill(
   );
 }
 
+function resolveModeHint(settings: TinySubSettings, aiFallback: boolean): string {
+  const copy = getMessages(settings.locale).session;
+  if (settings.translationMode === 'fast') return copy.fastHint;
+  return aiFallback ? copy.aiFallbackHint : copy.aiHint;
+}
+
 function PopupSettingsCard(props: PopupSettingsCardProps): ReactElement {
-  const { settings, copy, lockLanguage, detectedLang, onUpdate } = props;
+  const { settings, copy, aiFallback, detectedLang, onUpdate } = props;
   const opts = useMemo(() => buildPopupOptions(copy), [copy]);
   const bilingual = settings.translateTo !== 'off';
   const detectedBadge = renderDetectedBadge(settings.lang, detectedLang);
@@ -149,7 +153,6 @@ function PopupSettingsCard(props: PopupSettingsCardProps): ReactElement {
         labelAction={detectedBadge}
         options={opts.languageOptions}
         value={settings.lang}
-        disabled={lockLanguage}
         searchPlaceholder={copy.searchLangPlaceholder}
         emptyLabel={copy.noLangMatch}
         onChange={(lang) => onUpdate({ lang })}
@@ -163,6 +166,11 @@ function PopupSettingsCard(props: PopupSettingsCardProps): ReactElement {
         emptyLabel={copy.noLangMatch}
         onChange={(translateTo) => onUpdate({ translateTo })}
       />
+      {bilingual && (
+        <p aria-live="polite" className="-mt-1.5 mb-0 text-[11px] leading-4 text-ink-secondary">
+          {resolveModeHint(settings, aiFallback)}
+        </p>
+      )}
       <DisplayModeControl
         locale={settings.locale}
         value={settings.displayMode}
@@ -177,112 +185,6 @@ function PopupSettingsCard(props: PopupSettingsCardProps): ReactElement {
         onUpdate={onUpdate}
       />
     </section>
-  );
-}
-
-function PopupNotices(props: {
-  readonly locale: AppLocale;
-  readonly copy: AppMessages['popup'];
-  readonly displayStatus: SubtitleSessionStatus;
-  readonly errorMessage: string | null;
-  readonly localNotice: string | null;
-  readonly translationState: TranslationState;
-  readonly preparingTranslation: boolean;
-  readonly detectedLang: TinyAsrLanguageCode | null;
-  readonly onDownloadPack: () => void;
-}): ReactElement | null {
-  if (props.displayStatus === 'error' && props.errorMessage) {
-    return <InlineAlert tone="error">{props.errorMessage}</InlineAlert>;
-  }
-  if (props.displayStatus === 'loading' || props.preparingTranslation) {
-    return <InlineAlert tone="loading">{props.copy.loadingCopy}</InlineAlert>;
-  }
-  if (props.displayStatus === 'detecting') return <WaitingSpeechNotice locale={props.locale} />;
-  if (props.localNotice || props.translationState === 'unavailable') {
-    return (
-      <InlineAlert tone="warning">{props.localNotice ?? props.copy.translationUnavailable}</InlineAlert>
-    );
-  }
-  if (props.translationState === 'needs_download' && props.detectedLang) {
-    return (
-      <Button
-        variant="soft"
-        size="sm"
-        fullWidth
-        className="h-auto min-h-9 shrink-0 px-3.5 py-2 text-left leading-snug whitespace-normal"
-        onClick={props.onDownloadPack}
-      >
-        <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span className="min-w-0 flex-1">
-          {props.copy.downloadPackFor(getLanguagePack(props.detectedLang).label)}
-        </span>
-      </Button>
-    );
-  }
-  return null;
-}
-
-function ActionButtonContent(props: {
-  readonly runningHere: boolean;
-  readonly copy: AppMessages['popup'];
-}): ReactElement {
-  if (props.runningHere) {
-    return (
-      <>
-        <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-        <span>{props.copy.stopButton}</span>
-      </>
-    );
-  }
-  return (
-    <>
-      <Play className="h-4 w-4 fill-current" aria-hidden="true" />
-      <span>{props.copy.startButton}</span>
-    </>
-  );
-}
-
-function PopupFooterActions(props: {
-  readonly copy: AppMessages['popup'];
-  readonly runningHere: boolean;
-  readonly startDisabled: boolean;
-  readonly sidePanelDisabled: boolean;
-  readonly onToggleSubtitles: () => void;
-  readonly onOpenWorkspace: (workspace: SidePanelWorkspace) => void;
-}): ReactElement {
-  return (
-    <div className="flex flex-col gap-2">
-      <Button
-        variant={props.runningHere ? 'danger' : 'primary'}
-        fullWidth
-        disabled={props.startDisabled}
-        onClick={props.onToggleSubtitles}
-      >
-        <ActionButtonContent runningHere={props.runningHere} copy={props.copy} />
-      </Button>
-      <div className="grid grid-cols-2 gap-2">
-        <Button
-          variant="secondary"
-          size="sm"
-          className="h-9"
-          disabled={props.sidePanelDisabled}
-          onClick={() => props.onOpenWorkspace('live')}
-        >
-          <PanelRightOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>{props.copy.openHistoryButton}</span>
-        </Button>
-        <Button
-          variant="secondary"
-          size="sm"
-          className="h-9"
-          disabled={props.sidePanelDisabled}
-          onClick={() => props.onOpenWorkspace('studio')}
-        >
-          <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>{props.copy.openStudioButton}</span>
-        </Button>
-      </div>
-    </div>
   );
 }
 
@@ -307,29 +209,12 @@ export function PopupApp(): ReactElement {
       <PopupSettingsCard
         settings={session.settings}
         copy={copy}
-        lockLanguage={session.runningHere}
+        aiFallback={session.aiFallback}
         detectedLang={session.runningHere ? session.detectedLang : null}
         onUpdate={(patch) => void session.updateSettings(patch)}
       />
-      <PopupNotices
-        locale={session.settings.locale}
-        copy={copy}
-        displayStatus={session.displayStatus}
-        errorMessage={session.errorMessage}
-        localNotice={session.localNotice}
-        translationState={session.translationState}
-        preparingTranslation={session.preparingTranslation}
-        detectedLang={session.detectedLang}
-        onDownloadPack={() => void session.downloadTranslationPack()}
-      />
-      <PopupFooterActions
-        copy={copy}
-        runningHere={session.runningHere}
-        startDisabled={session.busy || session.activeTabId === null}
-        sidePanelDisabled={session.activeWindowId === null}
-        onToggleSubtitles={() => void session.toggleSubtitles()}
-        onOpenWorkspace={openSidePanel}
-      />
+      <PopupNotices session={session} />
+      <PopupFooterActions session={session} onOpenWorkspace={openSidePanel} />
     </main>
   );
 }

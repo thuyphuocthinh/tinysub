@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import { getMessages, resolveLocale } from '../../domain/i18n';
+import { getMessages } from '../../domain/i18n';
+import type { SessionErrorCode } from '../../domain/session-error';
 import {
   DEFAULT_SETTINGS,
   isRunningStatus,
   type AppLocale,
-  type RuntimeMessage,
   type SubtitleSessionStatus,
   type TabSessionSnapshot,
   type TinyAsrLanguageCode,
@@ -13,36 +13,22 @@ import {
   type TranslationState,
   type TranslationTargetLanguage,
 } from '../../domain/tinyasr.types';
-import {
-  resolveSubtitleDisplayMode,
-  resolveTranslationMode,
-} from '../../domain/translation-policy';
 import { prepareTranslationPack } from '../../engine/translator.service';
+import {
+  EMPTY_TAB_META,
+  focusTab,
+  INITIAL_SNAPSHOT,
+  isRunningOnTab,
+  pushSettings,
+  readSavedSettings,
+  requestToggle,
+  resolveDisplayStatus,
+  sendBackground,
+  type ActiveTabMeta,
+} from './popup-session-io';
 
-const SETTINGS_STORAGE_KEY = 'tinysub_settings';
 const STATUS_POLL_INTERVAL_MS = 500;
 const PREPARING_NOTICE_DELAY_MS = 400;
-const FONT_SIZE_PRESETS = [16, 20, 24, 28] as const;
-
-const INITIAL_SNAPSHOT: TabSessionSnapshot = {
-  tabId: null,
-  status: 'idle',
-  lang: DEFAULT_SETTINGS.lang,
-  detectedLang: null,
-  translateTo: DEFAULT_SETTINGS.translateTo,
-  translationMode: DEFAULT_SETTINGS.translationMode,
-  translationState: 'off',
-  translationEngine: 'none',
-  errorMessage: null,
-};
-
-interface ActiveTabMeta {
-  readonly tabId: number | null;
-  readonly windowId: number | null;
-  readonly title: string;
-}
-
-const EMPTY_TAB_META: ActiveTabMeta = { tabId: null, windowId: null, title: '' };
 
 interface PreparePairParams {
   readonly source: TinyAsrLanguageCode | null;
@@ -51,72 +37,6 @@ interface PreparePairParams {
   readonly locale: AppLocale;
   readonly onPreparing: (flag: boolean) => void;
   readonly onNotice: (text: string | null) => void;
-}
-
-function snapFontSizeToPreset(fontSizePx: number): number {
-  let nearest: number = FONT_SIZE_PRESETS[1];
-  let bestDelta = Math.abs(fontSizePx - nearest);
-  for (const preset of FONT_SIZE_PRESETS) {
-    const delta = Math.abs(fontSizePx - preset);
-    if (delta < bestDelta) {
-      bestDelta = delta;
-      nearest = preset;
-    }
-  }
-  return nearest;
-}
-
-async function sendBackground<T>(
-  message: Extract<RuntimeMessage, { target: 'background' }>,
-): Promise<T> {
-  return chrome.runtime.sendMessage(message) as Promise<T>;
-}
-
-async function readSavedSettings(): Promise<TinySubSettings> {
-  const stored = await chrome.storage.local.get(SETTINGS_STORAGE_KEY);
-  const saved = stored[SETTINGS_STORAGE_KEY] as Partial<TinySubSettings> | undefined;
-  return {
-    locale: resolveLocale(saved?.locale),
-    lang: saved?.lang ?? DEFAULT_SETTINGS.lang,
-    translateTo: saved?.translateTo ?? DEFAULT_SETTINGS.translateTo,
-    translationMode: resolveTranslationMode(saved?.translationMode),
-    displayMode: resolveSubtitleDisplayMode(saved?.displayMode),
-    fontSizePx: snapFontSizeToPreset(saved?.fontSizePx ?? DEFAULT_SETTINGS.fontSizePx),
-    backdrop: saved?.backdrop ?? DEFAULT_SETTINGS.backdrop,
-  };
-}
-
-function isRunningOnTab(snapshot: TabSessionSnapshot, activeTabId: number | null): boolean {
-  if (activeTabId === null || snapshot.tabId !== activeTabId) return false;
-  return isRunningStatus(snapshot.status);
-}
-
-function resolveDisplayStatus(
-  snapshot: TabSessionSnapshot,
-  runningHere: boolean,
-): SubtitleSessionStatus {
-  if (snapshot.status === 'error') return 'error';
-  if (runningHere) return snapshot.status;
-  return 'idle';
-}
-
-async function requestToggle(
-  tab: ActiveTabMeta,
-  runningHere: boolean,
-  settings: TinySubSettings,
-): Promise<TabSessionSnapshot> {
-  if (runningHere || tab.tabId === null) {
-    return sendBackground<TabSessionSnapshot>({ target: 'background', type: 'STOP_TAB_SUBTITLES' });
-  }
-  return sendBackground<TabSessionSnapshot>({
-    target: 'background',
-    type: 'START_TAB_SUBTITLES',
-    tabId: tab.tabId,
-    lang: settings.lang,
-    translateTo: settings.translateTo,
-    translationMode: settings.translationMode,
-    title: tab.title,
-  });
 }
 
 function useSessionSync(params: {
@@ -200,11 +120,17 @@ export interface PopupSessionState {
   readonly translationState: TranslationState;
   readonly preparingTranslation: boolean;
   readonly localNotice: string | null;
-  readonly errorMessage: string | null;
+  readonly errorCode: SessionErrorCode | null;
+  /** Phụ đề đang chạy ở một tab khác tab đang mở Popup. */
+  readonly runningElsewhere: boolean;
+  readonly otherTabTitle: string;
+  /** Chọn AI nhưng máy phải dùng bộ dịch thường. */
+  readonly aiFallback: boolean;
   readonly busy: boolean;
   readonly updateSettings: (patch: Partial<TinySubSettings>) => Promise<void>;
   readonly toggleSubtitles: () => Promise<void>;
   readonly downloadTranslationPack: () => Promise<void>;
+  readonly goToRunningTab: () => Promise<void>;
 }
 
 interface PopupActionsParams {
@@ -249,9 +175,9 @@ function usePopupActions(params: PopupActionsParams) {
       } else {
         setLocalNotice(null);
       }
-      await sendBackground({ target: 'background', type: 'UPDATE_SETTINGS', settings: next });
+      await pushSettings(next, runningHere ? (patch.lang ?? null) : null);
     },
-    [detectedLang, settingsRef, setSettings, setLocalNotice, prepareIfNeeded],
+    [detectedLang, runningHere, settingsRef, setSettings, setLocalNotice, prepareIfNeeded],
   );
 
   const toggleSubtitles = useCallback(async (): Promise<void> => {
@@ -296,6 +222,9 @@ export function usePopupSession(): PopupSessionState {
   });
 
   const runningHere = isRunningOnTab(snapshot, tabMeta.tabId);
+  const goToRunningTab = useCallback(async (): Promise<void> => {
+    if (snapshot.tabId !== null) await focusTab(snapshot.tabId);
+  }, [snapshot.tabId]);
   const displayStatus = resolveDisplayStatus(snapshot, runningHere);
   const actions = usePopupActions({
     tabMeta,
@@ -318,7 +247,12 @@ export function usePopupSession(): PopupSessionState {
     translationState: runningHere ? snapshot.translationState : 'off',
     preparingTranslation,
     localNotice,
-    errorMessage: snapshot.errorMessage,
+    errorCode: snapshot.errorCode,
+    runningElsewhere: !runningHere && snapshot.tabId !== null && isRunningStatus(snapshot.status),
+    otherTabTitle: snapshot.tabTitle,
+    aiFallback:
+      runningHere && snapshot.translationState === 'ready' && snapshot.translationEngine !== 'nano',
+    goToRunningTab,
     ...actions,
   };
 }

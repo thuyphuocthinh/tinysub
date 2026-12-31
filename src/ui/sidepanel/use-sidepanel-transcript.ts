@@ -42,6 +42,7 @@ const EMPTY_LIVE_PREVIEW: LivePreviewState = { liveLine: '', translatedLine: '' 
 
 const INITIAL_SNAPSHOT: TabSessionSnapshot = {
   tabId: null,
+  tabTitle: '',
   status: 'idle',
   lang: DEFAULT_SETTINGS.lang,
   detectedLang: null,
@@ -49,7 +50,7 @@ const INITIAL_SNAPSHOT: TabSessionSnapshot = {
   translationMode: DEFAULT_SETTINGS.translationMode,
   translationState: 'off',
   translationEngine: 'none',
-  errorMessage: null,
+  errorCode: null,
 };
 
 async function sendBackground<T>(
@@ -263,6 +264,12 @@ function useTranscriptActions(params: TranscriptActionParams) {
   return { downloadingPack, toggleLocale, setDisplayMode, seekToCue, toggleBookmark, downloadTranslationPack };
 }
 
+function describeSessionError(snapshot: TabSessionSnapshot, locale: AppLocale): string | null {
+  if (snapshot.status !== 'error' || !snapshot.errorCode) return null;
+  const copy = getMessages(locale).session;
+  return `${copy.errors[snapshot.errorCode]} ${copy.retryFromPopup}`;
+}
+
 export function useSidePanelTranscript(): SidePanelTranscriptState {
   const [record, setRecord] = useState<SessionTranscriptRecord>(EMPTY_SESSION_TRANSCRIPT);
   const [prefs, setPrefs] = useState<SyncedUiPrefs>(() => ({
@@ -272,10 +279,11 @@ export function useSidePanelTranscript(): SidePanelTranscriptState {
   const [snapshot, setSnapshot] = useState<TabSessionSnapshot>(INITIAL_SNAPSHOT);
   const [preview, setPreview] = useState<LivePreviewState>(EMPTY_LIVE_PREVIEW);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [errorDismissed, setErrorDismissed] = useState(false);
 
   const handleSnapshot = useCallback((next: TabSessionSnapshot) => {
     setSnapshot(next);
-    if (next.status === 'error' && next.errorMessage) setActionError(next.errorMessage);
+    if (next.status !== 'error') setErrorDismissed(false);
   }, []);
 
   useTranscriptSubscriptions({
@@ -306,8 +314,11 @@ export function useSidePanelTranscript(): SidePanelTranscriptState {
     translationEngine: snapshot.translationEngine,
     liveLine: preview.liveLine,
     liveTranslatedLine: preview.translatedLine,
-    actionError,
-    clearError: () => setActionError(null),
+    actionError: actionError ?? (errorDismissed ? null : describeSessionError(snapshot, prefs.locale)),
+    clearError: () => {
+      setActionError(null);
+      setErrorDismissed(true);
+    },
     ...actions,
   };
 }

@@ -30,10 +30,12 @@
 - `src/domain/transcript-history.ts`: nhận diện video, tiếp tục/cất phiên, thay câu trùng thời gian.
 - `src/extension/overlay-drag.ts`: kéo bằng chuột, di chuyển bằng phím và nhớ vị trí, tách từ `content-overlay.ts`.
 - `src/extension/session-controller.ts`: bật, dừng và đổi ngôn ngữ, tách từ `background.ts`.
-- `src/domain/i18n-errors.ts`: thông báo lỗi và bước xử lý VI/EN.
+- `src/domain/i18n-session.ts`, `src/domain/session-error.ts`: chữ VI/EN của phiên chạy, mã lỗi và bước xử lý.
+- `src/extension/offscreen-runner.ts`: tách từ `offscreen.ts`; mở âm thanh trước khi tải gói vì mã thu âm hết hạn sau vài giây.
+- `src/ui/popup/{popup-notices,popup-footer}.tsx`, `popup-session-io.ts`: tách từ Popup.
 - `src/ui/sidepanel/session-history.tsx`: danh sách phiên trước.
 - `public/_locales/{vi,en}/messages.json`: mô tả phím tắt.
-- Test: `transcript-history.spec.ts`, `session-store.spec.ts`, `overlay-idle.spec.ts`, `offscreen-language.spec.ts`.
+- Test: `transcript-history`, `session-store`, `overlay-idle`, `offscreen-runner`, `offscreen-worker`, `session-controller` (`.spec.ts`).
 
 ## Modified files
 

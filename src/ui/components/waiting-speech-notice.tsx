@@ -7,7 +7,7 @@ const HINT_DELAY_MS = 10_000;
 
 /** Chế độ tự nhận diện chưa nghe thấy lời nói: chờ lâu thì gợi ý cách xử lý. */
 export function WaitingSpeechNotice({ locale }: { readonly locale: AppLocale }): ReactElement {
-  const copy = getMessages(locale).speechWait;
+  const copy = getMessages(locale).session;
   const [showHint, setShowHint] = useState(false);
 
   useEffect(() => {
@@ -17,8 +17,8 @@ export function WaitingSpeechNotice({ locale }: { readonly locale: AppLocale }):
 
   return (
     <InlineAlert tone="info">
-      {copy.title}
-      {showHint && ` ${copy.hint}`}
+      {copy.waitingTitle}
+      {showHint && ` ${copy.waitingHint}`}
     </InlineAlert>
   );
 }

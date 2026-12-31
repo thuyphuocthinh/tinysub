@@ -1,12 +1,11 @@
 import { resolveLocale } from '../domain/i18n';
+import { SessionError } from '../domain/session-error';
 import {
   DEFAULT_SETTINGS,
   isRunningStatus,
   type RuntimeMessage,
   type SubtitleSessionStatus,
   type TinySubSettings,
-  type TranslationMode,
-  type TranslationTargetLanguage,
   type VideoTimeSnapshot,
 } from '../domain/tinyasr.types';
 import {
@@ -56,7 +55,7 @@ export function getTabMediaStreamId(targetTabId: number): Promise<string> {
     chrome.tabCapture.getMediaStreamId({ targetTabId }, (streamId) => {
       const runtimeError = chrome.runtime.lastError;
       if (runtimeError || !streamId) {
-        reject(new Error(runtimeError?.message ?? 'Không thể bắt âm thanh của tab này.'));
+        reject(new SessionError('capture_failed', runtimeError?.message));
         return;
       }
       resolve(streamId);
@@ -129,19 +128,23 @@ export async function sendToSidePanel(
   }
 }
 
-export async function pushTranslationTargetToOffscreen(
-  translateTo: TranslationTargetLanguage,
-  translationMode: TranslationMode,
+export async function sendToOffscreen(
+  message: Extract<RuntimeMessage, { target: 'offscreen' }>,
 ): Promise<void> {
   try {
-    await chrome.runtime.sendMessage({
-      target: 'offscreen',
-      type: 'OFFSCREEN_SET_TRANSLATION',
-      translateTo,
-      translationMode,
-    } satisfies RuntimeMessage);
+    await chrome.runtime.sendMessage(message);
   } catch (error: unknown) {
-    console.warn('TinySub offscreen translation update skipped:', error);
+    console.warn('TinySub offscreen message skipped:', error);
+  }
+}
+
+export async function injectOverlay(tabId: number): Promise<boolean> {
+  try {
+    await chrome.scripting.executeScript({ target: { tabId }, files: ['content-overlay.js'] });
+    return true;
+  } catch (error: unknown) {
+    console.warn('TinySub cannot inject into tab:', error);
+    return false;
   }
 }
 
@@ -150,17 +153,12 @@ export async function reinjectActiveOverlay(
   settings: TinySubSettings,
   status: SubtitleSessionStatus,
 ): Promise<boolean> {
-  try {
-    await chrome.scripting.executeScript({ target: { tabId }, files: ['content-overlay.js'] });
-    await syncOverlayStyle(tabId, settings);
-    if (isRunningStatus(status)) {
-      await sendToOverlay(tabId, { target: 'overlay', type: 'OVERLAY_STATUS', status });
-    }
-    return true;
-  } catch (error: unknown) {
-    console.warn('TinySub overlay reinject failed:', error);
-    return false;
+  if (!(await injectOverlay(tabId))) return false;
+  await syncOverlayStyle(tabId, settings);
+  if (isRunningStatus(status)) {
+    await sendToOverlay(tabId, { target: 'overlay', type: 'OVERLAY_STATUS', status });
   }
+  return true;
 }
 
 export async function requestOffscreenTranslation(text: string): Promise<string> {

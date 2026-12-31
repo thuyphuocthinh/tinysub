@@ -1,3 +1,5 @@
+import type { SessionErrorCode } from './session-error';
+
 export type TinyAsrLanguageCode =
   | 'vi'
   | 'en'
@@ -113,6 +115,7 @@ export interface TinySubSettings {
 
 export interface TabSessionSnapshot {
   readonly tabId: number | null;
+  readonly tabTitle: string;
   readonly status: SubtitleSessionStatus;
   readonly lang: TinyAsrInputLanguage;
   readonly detectedLang: TinyAsrLanguageCode | null;
@@ -120,7 +123,7 @@ export interface TabSessionSnapshot {
   readonly translationMode: TranslationMode;
   readonly translationState: TranslationState;
   readonly translationEngine: TranslationEngine;
-  readonly errorMessage: string | null;
+  readonly errorCode: SessionErrorCode | null;
 }
 
 export type WorkerCommand =
@@ -188,6 +191,7 @@ export type RuntimeMessage =
     }
   | { readonly target: 'background'; readonly type: 'STOP_TAB_SUBTITLES' }
   | { readonly target: 'background'; readonly type: 'UPDATE_SETTINGS'; readonly settings: TinySubSettings }
+  | { readonly target: 'background'; readonly type: 'SET_SESSION_LANGUAGE'; readonly lang: TinyAsrInputLanguage }
   | { readonly target: 'background'; readonly type: 'RETRY_TRANSLATION' }
   | {
       readonly target: 'background';
@@ -219,6 +223,7 @@ export type RuntimeMessage =
       readonly type: 'OFFSCREEN_TRANSLATE_TEXT';
       readonly text: string;
     }
+  | { readonly target: 'offscreen'; readonly type: 'OFFSCREEN_SET_LANGUAGE'; readonly lang: TinyAsrInputLanguage }
   | { readonly target: 'offscreen'; readonly type: 'OFFSCREEN_STOP' }
   | {
       readonly target: 'background';
@@ -228,7 +233,7 @@ export type RuntimeMessage =
       readonly detectedLang?: TinyAsrLanguageCode | null;
       readonly translationState?: TranslationState;
       readonly translationEngine?: TranslationEngine;
-      readonly errorMessage?: string | null;
+      readonly errorCode?: SessionErrorCode | null;
     }
   | {
       readonly target: 'background';

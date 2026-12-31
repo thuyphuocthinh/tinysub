@@ -155,7 +155,7 @@ export function InlineSegmentedSwitch<T extends string>({
             title={option.title}
             onClick={() => onChange(option.value)}
             className={cn(
-              'h-5 rounded-md px-2 text-[10.5px] leading-none whitespace-nowrap cursor-pointer select-none',
+              'h-7 rounded-md px-2.5 text-[11px] leading-none whitespace-nowrap cursor-pointer select-none',
               'transition-[background-color,color,box-shadow] duration-150 ease-out',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring',
               'disabled:opacity-50 disabled:cursor-not-allowed',

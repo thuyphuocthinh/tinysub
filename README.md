@@ -16,6 +16,7 @@
 ### 2. Side Panel Transcript, Click-to-Seek & Bookmarks
 - Live searchable transcript history synced to Chrome Side Panel (`chrome.storage.session`).
 - **Click-to-Seek:** Click any timestamped line to jump the active tab's `<video>` / `<audio>` directly to that second.
+- **On/Off Shortcut (`Alt+Shift+S`):** Turn subtitles on or off without opening the Popup; change the key in Chrome's shortcut settings.
 - **Quick Bookmarks (`Alt+B`):** Save key moments while watching with non-intrusive Shadow DOM toast confirmations and a dedicated `Saved` filter tab.
 - **Offline Exporters:** Export full transcripts or bookmarked notes to `.SRT`, `.VTT`, or `.MD` (Markdown) in one click.
 

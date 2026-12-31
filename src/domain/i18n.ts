@@ -4,6 +4,11 @@ import {
   type HistoryMessages,
 } from './i18n-history';
 import {
+  EN_SESSION_MESSAGES,
+  VI_SESSION_MESSAGES,
+  type SessionMessages,
+} from './i18n-session';
+import {
   EN_STUDIO_MESSAGES,
   VI_STUDIO_MESSAGES,
   type StudioMessages,
@@ -84,7 +89,7 @@ export interface AppMessages {
   };
   readonly studio: StudioMessages;
   readonly history: HistoryMessages;
-  readonly speechWait: { readonly title: string; readonly hint: string };
+  readonly session: SessionMessages;
   readonly overlay: {
     readonly regionAriaLabel: string;
     readonly status: Readonly<Record<SubtitleSessionStatus, string>>;
@@ -94,21 +99,8 @@ export interface AppMessages {
     readonly alreadyBookmarkedToast: string;
     readonly noCueToBookmarkToast: string;
     readonly detectedLangToast: (langLabel: string) => string;
-    readonly unsupportedPageError: string;
-    readonly captureAudioError: string;
-    readonly audioProcessError: string;
   };
 }
-
-const VI_SPEECH_WAIT = {
-  title: 'Đang chờ tiếng nói…',
-  hint: 'Hãy phát video, hoặc tắt phụ đề rồi chọn ngôn ngữ.',
-} as const;
-
-const EN_SPEECH_WAIT = {
-  title: 'Waiting for speech…',
-  hint: 'Play the video, or stop subtitles and choose a language.',
-} as const;
 
 const VI_MESSAGES: AppMessages = {
   localeToggleLabel: 'Chuyển sang tiếng Anh',
@@ -190,13 +182,13 @@ const VI_MESSAGES: AppMessages = {
   },
   studio: VI_STUDIO_MESSAGES,
   history: VI_HISTORY_MESSAGES,
-  speechWait: VI_SPEECH_WAIT,
+  session: VI_SESSION_MESSAGES,
   overlay: {
     regionAriaLabel: 'Phụ đề trực tiếp',
     status: {
       idle: '',
       loading: 'Đang tải…',
-      detecting: VI_SPEECH_WAIT.title,
+      detecting: VI_SESSION_MESSAGES.waitingTitle,
       listening: 'Đang nghe…',
       error: '',
     },
@@ -206,9 +198,6 @@ const VI_MESSAGES: AppMessages = {
     alreadyBookmarkedToast: 'Câu mới nhất đã được ghim',
     noCueToBookmarkToast: 'Chưa có câu phụ đề để ghim',
     detectedLangToast: (langLabel) => `Đã nhận diện: ${langLabel}`,
-    unsupportedPageError: 'Trang này không hỗ trợ phụ đề trực tiếp.',
-    captureAudioError: 'Không thể bắt âm thanh của tab này.',
-    audioProcessError: 'Không thể xử lý âm thanh lúc này.',
   },
 };
 
@@ -292,13 +281,13 @@ const EN_MESSAGES: AppMessages = {
   },
   studio: EN_STUDIO_MESSAGES,
   history: EN_HISTORY_MESSAGES,
-  speechWait: EN_SPEECH_WAIT,
+  session: EN_SESSION_MESSAGES,
   overlay: {
     regionAriaLabel: 'Live subtitles',
     status: {
       idle: '',
       loading: 'Loading…',
-      detecting: EN_SPEECH_WAIT.title,
+      detecting: EN_SESSION_MESSAGES.waitingTitle,
       listening: 'Listening…',
       error: '',
     },
@@ -308,9 +297,6 @@ const EN_MESSAGES: AppMessages = {
     alreadyBookmarkedToast: 'Latest cue already bookmarked',
     noCueToBookmarkToast: 'No subtitle cue to bookmark yet',
     detectedLangToast: (langLabel) => `Detected: ${langLabel}`,
-    unsupportedPageError: 'Live subtitles are not supported on this page.',
-    captureAudioError: 'Could not capture audio from this tab.',
-    audioProcessError: 'Could not process audio right now.',
   },
 };
 

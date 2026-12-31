@@ -7,6 +7,7 @@ export type InlineAlertTone = 'loading' | 'info' | 'warning' | 'error';
 export interface InlineAlertProps {
   readonly tone: InlineAlertTone;
   readonly children: ReactNode;
+  readonly action?: ReactNode;
   readonly className?: string;
 }
 
@@ -39,7 +40,7 @@ const TONE_VISUALS: Readonly<Record<InlineAlertTone, ToneVisual>> = {
   },
 };
 
-export function InlineAlert({ tone, children, className }: InlineAlertProps): ReactElement {
+export function InlineAlert({ tone, children, action, className }: InlineAlertProps): ReactElement {
   const visual = TONE_VISUALS[tone];
 
   return (
@@ -54,6 +55,7 @@ export function InlineAlert({ tone, children, className }: InlineAlertProps): Re
     >
       <span className="mt-0.5">{visual.icon}</span>
       <span className="min-w-0 flex-1 break-words">{children}</span>
+      {action && <span className="shrink-0 self-center">{action}</span>}
     </div>
   );
 }

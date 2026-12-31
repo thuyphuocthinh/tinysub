@@ -182,13 +182,13 @@ class SubtitleOverlayController {
       this.dom.box.hidden = true;
       return;
     }
-    const { overlay: copy, speechWait } = getMessages(this.locale);
+    const { overlay: copy, session } = getMessages(this.locale);
     this.contentVisible = true;
     this.dom.box.dataset.translatedPrimary = 'false';
     this.dom.textWrap.hidden = false;
     clearOverlayText(this.dom);
     this.dom.statusEl.hidden = false;
-    this.dom.statusEl.textContent = copy.status[status] + (withHint ? ` ${speechWait.hint}` : '');
+    this.dom.statusEl.textContent = copy.status[status] + (withHint ? ` ${session.waitingHint}` : '');
     this.syncPosition();
   }
 

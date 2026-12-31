@@ -1,3 +1,4 @@
+import { SessionError } from '../domain/session-error';
 import {
   getLanguagePack,
   type TinyAsrLanguageCode,
@@ -20,6 +21,15 @@ export interface WorkerClientCallbacks {
   readonly onDetectedLang: (lang: TinyAsrLanguageCode) => void;
   readonly onAsrEvents: (events: readonly TinyAsrStreamEvent[]) => void;
   readonly onFatalError: (message: string) => void;
+}
+
+async function loadAsset<T>(signal: AbortSignal, load: () => Promise<T>): Promise<T> {
+  try {
+    return await load();
+  } catch (error: unknown) {
+    if (signal.aborted) throw error;
+    throw new SessionError('download_failed', error);
+  }
 }
 
 function awaitWithAbort(
@@ -50,6 +60,8 @@ export class OffscreenWorkerClient {
   private worker: Worker | null = null;
   private workerReady = false;
   private lidLoaded = false;
+  /** Lệnh dừng chưa được worker xác nhận: sự kiện tới lúc này là của lần nhận diện cũ. */
+  private pendingStops = 0;
   private readonly loadedModels = new Set<string>();
   private pendingReady: PendingWaiter | null = null;
   private pendingLid: PendingWaiter | null = null;
@@ -58,16 +70,15 @@ export class OffscreenWorkerClient {
   constructor(private readonly callbacks: WorkerClientCallbacks) {}
 
   post(command: WorkerCommand, transfer: Transferable[] = []): void {
-    this.worker?.postMessage(command, transfer);
+    if (!this.worker) return;
+    if (command.type === 'stop') this.pendingStops += 1;
+    this.worker.postMessage(command, transfer);
   }
 
   async ensureWorker(signal: AbortSignal): Promise<void> {
     if (this.workerReady && this.worker) return;
-    if (this.worker) {
-      this.worker.terminate();
-      this.worker = null;
-    }
-    const runtime = await loadRuntimeBuffers(signal);
+    this.discardWorker();
+    const runtime = await loadAsset(signal, () => loadRuntimeBuffers(signal));
     if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
 
     const worker = new Worker(chrome.runtime.getURL('tinyasr-worker.js'), { type: 'module' });
@@ -88,17 +99,14 @@ export class OffscreenWorkerClient {
       },
       () => {
         this.pendingReady = null;
-        if (!this.workerReady && this.worker) {
-          this.worker.terminate();
-          this.worker = null;
-        }
+        if (!this.workerReady) this.discardWorker();
       },
     );
   }
 
   async ensureLidModel(signal: AbortSignal): Promise<void> {
     if (this.lidLoaded) return;
-    const buffer = await loadLidModelBuffer(signal);
+    const buffer = await loadAsset(signal, () => loadLidModelBuffer(signal));
     if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
 
     await awaitWithAbort(
@@ -116,7 +124,7 @@ export class OffscreenWorkerClient {
   async ensureModel(lang: TinyAsrLanguageCode, signal: AbortSignal): Promise<void> {
     const pack = getLanguagePack(lang);
     if (this.loadedModels.has(pack.file)) return;
-    const buffer = await loadLanguageModelBuffer(pack, signal);
+    const buffer = await loadAsset(signal, () => loadLanguageModelBuffer(pack, signal));
     if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
 
     await awaitWithAbort(
@@ -129,6 +137,16 @@ export class OffscreenWorkerClient {
         this.pendingModel = null;
       },
     );
+  }
+
+  /** Worker lỗi không dùng lại được: lần Thử lại phải tạo worker mới. */
+  private discardWorker(): void {
+    this.worker?.terminate();
+    this.worker = null;
+    this.workerReady = false;
+    this.lidLoaded = false;
+    this.loadedModels.clear();
+    this.pendingStops = 0;
   }
 
   private rejectPending(error: Error): void {
@@ -161,15 +179,22 @@ export class OffscreenWorkerClient {
       }
       return;
     }
+    if (event.type === 'stopped') {
+      this.pendingStops = Math.max(0, this.pendingStops - 1);
+      return;
+    }
     if (event.type === 'detected_lang') {
+      if (this.pendingStops > 0) return;
       this.callbacks.onDetectedLang(event.lang);
       return;
     }
     if (event.type === 'events') {
+      if (this.pendingStops > 0) return;
       this.callbacks.onAsrEvents(event.events);
       return;
     }
     if (event.type === 'error') {
+      this.discardWorker();
       this.rejectPending(new Error(event.message));
       this.callbacks.onFatalError(event.message);
     }

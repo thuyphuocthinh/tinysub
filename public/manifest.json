@@ -2,6 +2,7 @@
   "manifest_version": 3,
   "name": "TinySub — Local Live Subtitles",
   "version": "0.2.0",
+  "default_locale": "en",
   "description": "On-device live subtitles for any browser tab powered by TinyASR WebAssembly. Private, offline-capable, zero API keys.",
   "permissions": [
     "tabCapture",
@@ -33,7 +34,13 @@
         "default": "Alt+B",
         "mac": "Alt+B"
       },
-      "description": "Ghim câu phụ đề đang phát vào danh sách Bookmark"
+      "description": "__MSG_commandBookmark__"
+    },
+    "toggle-subtitles": {
+      "suggested_key": {
+        "default": "Alt+Shift+S"
+      },
+      "description": "__MSG_commandToggle__"
     }
   },
   "icons": {
