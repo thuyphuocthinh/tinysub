@@ -17,7 +17,7 @@ import {
   EMPTY_LIVE_TRANSCRIPT,
   type LiveTranscriptState,
 } from '../domain/transcript.store';
-import { buildOverlayTranslationSource, LID_CANDIDATES_CSV } from '../domain/translation-policy';
+import { LID_CANDIDATES_CSV } from '../domain/translation-policy';
 import { LiveSubtitleTranslator } from './live-translator';
 import { openTabAudioCapture, type ActiveTabAudioCapture } from './offscreen-audio';
 import { OffscreenWorkerClient } from './offscreen-worker';
@@ -91,6 +91,8 @@ class OffscreenSubtitleRunner {
     translateTo: TranslationTargetLanguage,
     translationMode: TranslationMode,
   ): void {
+    // Đổi cỡ chữ hay kiểu hiển thị cũng đi qua đây: không khởi động lại bộ dịch khi cấu hình giữ nguyên.
+    if (this.translator.isConfiguredFor(translateTo, translationMode)) return;
     this.translateTo = translateTo;
     this.translationMode = translationMode;
     const tabId = this.activeTabId;
@@ -229,8 +231,9 @@ class OffscreenSubtitleRunner {
         if (this.translateTo !== target || this.translationMode !== mode) return;
         this.notifyStatus(tabId, 'listening', lang, state);
         if (state === 'ready') {
-          const display = buildSubtitleDisplay(this.transcript);
-          this.requestOverlayLiveTranslation(tabId, buildOverlayTranslationSource(display.committedLine));
+          this.translator.syncToTranscript(this.transcript, (line) => {
+            this.pushTranslatedOverlay(tabId, line);
+          });
         }
       })
       .catch((error: unknown) => {
@@ -238,15 +241,13 @@ class OffscreenSubtitleRunner {
       });
   }
 
-  private requestOverlayLiveTranslation(tabId: number, overlaySource: string): void {
-    this.translator.requestLive(overlaySource, (translatedLine) => {
-      if (this.activeTabId !== tabId) return;
-      this.sendRuntime({
-        target: 'background',
-        type: 'OFFSCREEN_SUBTITLE',
-        tabId,
-        payload: { ...buildSubtitleDisplay(this.transcript), translatedLine },
-      });
+  private pushTranslatedOverlay(tabId: number, translatedLine: string): void {
+    if (this.activeTabId !== tabId) return;
+    this.sendRuntime({
+      target: 'background',
+      type: 'OFFSCREEN_SUBTITLE',
+      tabId,
+      payload: { ...buildSubtitleDisplay(this.transcript), translatedLine },
     });
   }
 
@@ -254,9 +255,10 @@ class OffscreenSubtitleRunner {
     this.transcript = applyStreamEvents(this.transcript, events);
     const display = buildSubtitleDisplay(this.transcript);
     const committedChunk = extractCommittedChunk(events);
-    const overlaySource = buildOverlayTranslationSource(display.committedLine);
 
-    this.requestOverlayLiveTranslation(tabId, overlaySource);
+    this.translator.processTranscript(this.transcript, (line) => {
+      this.pushTranslatedOverlay(tabId, line);
+    });
     this.sendRuntime({
       target: 'background',
       type: 'OFFSCREEN_SUBTITLE',

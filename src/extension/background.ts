@@ -30,6 +30,7 @@ import {
   loadSavedSettings,
   pushTranslationTargetToOffscreen,
   queryTabVideoTime,
+  reinjectActiveOverlay,
   requestOffscreenTranslation,
   saveSavedSettings,
   seekTabVideo,
@@ -188,6 +189,7 @@ async function handleOffscreenStatus(
 ): Promise<void> {
   if (activeTabId !== message.tabId && message.status !== 'idle') return;
   const prevDetected = detectedLang;
+  const prevStatus = currentStatus;
   currentStatus = message.status;
   lastErrorMessage = message.errorMessage ?? null;
   if (message.detectedLang !== undefined) detectedLang = message.detectedLang;
@@ -203,11 +205,11 @@ async function handleOffscreenStatus(
     activeTabId = null;
     return;
   }
-  await sendToOverlay(message.tabId, {
-    target: 'overlay',
-    type: 'OVERLAY_STATUS',
-    status: message.status,
-  });
+  // Đổi chế độ dịch vẫn gửi 'listening': không được xoá phụ đề đang hiện.
+  const { tabId, status } = message;
+  if (status !== prevStatus) {
+    await sendToOverlay(tabId, { target: 'overlay', type: 'OVERLAY_STATUS', status });
+  }
   if (currentLang === 'auto' && prevDetected === null && detectedLang !== null) {
     const label = getLanguagePack(detectedLang).label;
     await sendToOverlay(message.tabId, {
@@ -247,16 +249,7 @@ async function handleOffscreenSubtitle(
 
   if (cue && translationState === 'ready') {
     const translated = await requestOffscreenTranslation(cue.text);
-    if (translated) {
-      await updateSessionCueTranslation(cue.id, translated);
-      if (activeTabId === tabId) {
-        await sendToOverlay(tabId, {
-          target: 'overlay',
-          type: 'OVERLAY_UPDATE',
-          payload: { ...payload, translatedLine: translated },
-        });
-      }
-    }
+    if (translated) await updateSessionCueTranslation(cue.id, translated);
   }
 }
 
@@ -341,4 +334,15 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   if (tabId === activeTabId) {
     void stopTabSubtitles();
   }
+});
+
+chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  if (tabId !== activeTabId || changeInfo.status !== 'complete') return;
+  void loadSavedSettings().then(async (settings) => {
+    if (activeTabId !== tabId) return;
+    const restored = await reinjectActiveOverlay(tabId, settings, currentStatus);
+    if (!restored && activeTabId === tabId) {
+      await stopTabSubtitles();
+    }
+  });
 });

@@ -1,44 +1,96 @@
-const MIN_BOTTOM_PX = 16;
-const TOP_MARGIN_PX = 96;
-const DEFAULT_BOTTOM_PX = 52;
-const VIDEO_CONTROL_CLEARANCE_PX = 64;
-const MAX_OVERLAY_WIDTH_PX = 760;
-const MIN_OVERLAY_WIDTH_PX = 260;
+import {
+  computeAnchoredOverlayGeometry,
+  computeAnchoredToastGeometry,
+  type AnchorBoxRect,
+  type OverlayGeometry,
+  type ToastGeometry,
+} from '../domain/overlay-geometry';
 
-export interface OverlayGeometry {
-  readonly leftPx: number;
-  readonly maxWidthPx: number;
-  readonly bottomPx: number;
+export type { OverlayGeometry, ToastGeometry };
+
+const MIN_VIDEO_WIDTH_PX = 160;
+const MIN_VIDEO_HEIGHT_PX = 90;
+const MIN_IFRAME_WIDTH_PX = 300;
+const MIN_IFRAME_HEIGHT_PX = 170;
+
+function isRenderedElement(element: Element): boolean {
+  if (!element.isConnected) return false;
+  const style = window.getComputedStyle(element);
+  return style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0';
 }
 
-export interface ToastGeometry {
-  readonly leftPx: number;
-  readonly topPx: number;
+function isInViewport(rect: DOMRect): boolean {
+  return (
+    rect.bottom > 0 &&
+    rect.top < window.innerHeight &&
+    rect.right > 0 &&
+    rect.left < window.innerWidth
+  );
+}
+
+function toAnchorRect(element: Element | null): AnchorBoxRect | null {
+  if (!element || !element.isConnected) return null;
+  const rect = element.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return null;
+  return {
+    left: rect.left,
+    top: rect.top,
+    right: rect.right,
+    bottom: rect.bottom,
+    width: rect.width,
+    height: rect.height,
+  };
+}
+
+function scoreVideoCandidate(video: HTMLVideoElement): number {
+  if (!isRenderedElement(video)) return 0;
+  const rect = video.getBoundingClientRect();
+  if (rect.width < MIN_VIDEO_WIDTH_PX || rect.height < MIN_VIDEO_HEIGHT_PX) return 0;
+  const area = rect.width * rect.height;
+  const playingBonus = !video.paused && video.readyState >= 2 ? 4 : 1;
+  const visibleBonus = isInViewport(rect) ? 8 : 1;
+  return area * playingBonus * visibleBonus;
+}
+
+function scoreIframePlayerCandidate(iframe: HTMLIFrameElement): number {
+  if (!isRenderedElement(iframe)) return 0;
+  const rect = iframe.getBoundingClientRect();
+  if (rect.width < MIN_IFRAME_WIDTH_PX || rect.height < MIN_IFRAME_HEIGHT_PX) return 0;
+  const aspect = rect.width / rect.height;
+  if (aspect < 1.0 || aspect > 3.2) return 0;
+  const area = rect.width * rect.height;
+  const visibleBonus = isInViewport(rect) ? 8 : 1;
+  return area * visibleBonus;
 }
 
 export function findActiveVideo(): HTMLVideoElement | null {
-  const videos = Array.from(document.querySelectorAll('video'));
   let best: HTMLVideoElement | null = null;
   let bestScore = 0;
-
-  for (const video of videos) {
-    const rect = video.getBoundingClientRect();
-    if (rect.width < 160 || rect.height < 90) continue;
-    const isVisible =
-      rect.bottom > 0 &&
-      rect.top < window.innerHeight &&
-      rect.right > 0 &&
-      rect.left < window.innerWidth;
-    if (!isVisible) continue;
-    const area = rect.width * rect.height;
-    const playingBonus = !video.paused && video.readyState >= 2 ? 4 : 1;
-    const score = area * playingBonus;
+  for (const video of document.querySelectorAll('video')) {
+    const score = scoreVideoCandidate(video);
     if (score > bestScore) {
       bestScore = score;
       best = video;
     }
   }
   return best;
+}
+
+/** Tìm khung video trực tiếp hoặc iframe player nhúng (kể cả khi tạm cuộn khuất để ẩn sub đúng lúc). */
+export function findActiveAnchorElement(): Element | null {
+  const video = findActiveVideo();
+  if (video) return video;
+
+  let bestFrame: HTMLIFrameElement | null = null;
+  let bestScore = 0;
+  for (const iframe of document.querySelectorAll('iframe')) {
+    const score = scoreIframePlayerCandidate(iframe);
+    if (score > bestScore) {
+      bestScore = score;
+      bestFrame = iframe;
+    }
+  }
+  return bestFrame;
 }
 
 export function findActiveMedia(): HTMLMediaElement | null {
@@ -52,46 +104,21 @@ export function findActiveMedia(): HTMLMediaElement | null {
 }
 
 export function computeOverlayGeometry(
-  video: HTMLVideoElement | null,
+  anchor: Element | null,
   dragOffsetX: number,
   dragOffsetY: number,
 ): OverlayGeometry {
-  let centerX = window.innerWidth / 2;
-  let maxWidth = Math.min(window.innerWidth * 0.82, MAX_OVERLAY_WIDTH_PX);
-  let baseBottom = DEFAULT_BOTTOM_PX;
-
-  if (video) {
-    const rect = video.getBoundingClientRect();
-    centerX = rect.left + rect.width / 2;
-    maxWidth = Math.max(MIN_OVERLAY_WIDTH_PX, Math.min(rect.width - 36, MAX_OVERLAY_WIDTH_PX));
-    if (rect.bottom <= window.innerHeight) {
-      baseBottom = Math.max(
-        MIN_BOTTOM_PX,
-        window.innerHeight - rect.bottom + VIDEO_CONTROL_CLEARANCE_PX,
-      );
-    }
-  }
-
-  const halfWidth = maxWidth / 2;
-  const clampedX = Math.max(
-    halfWidth + 8,
-    Math.min(window.innerWidth - halfWidth - 8, centerX + dragOffsetX),
+  return computeAnchoredOverlayGeometry(
+    toAnchorRect(anchor),
+    { width: window.innerWidth, height: window.innerHeight },
+    dragOffsetX,
+    dragOffsetY,
   );
-  const maxBottom = Math.max(MIN_BOTTOM_PX, window.innerHeight - TOP_MARGIN_PX);
-  const clampedBottom = Math.max(MIN_BOTTOM_PX, Math.min(maxBottom, baseBottom + dragOffsetY));
-
-  return {
-    leftPx: Math.round(clampedX),
-    maxWidthPx: Math.round(maxWidth),
-    bottomPx: Math.round(clampedBottom),
-  };
 }
 
-export function computeToastGeometry(video: HTMLVideoElement | null): ToastGeometry {
-  if (!video) return { leftPx: Math.round(window.innerWidth / 2), topPx: 24 };
-  const rect = video.getBoundingClientRect();
-  return {
-    leftPx: Math.round(rect.left + rect.width / 2),
-    topPx: Math.round(Math.max(16, Math.min(window.innerHeight - 60, rect.top + 18))),
-  };
+export function computeToastGeometry(anchor: Element | null): ToastGeometry {
+  return computeAnchoredToastGeometry(toAnchorRect(anchor), {
+    width: window.innerWidth,
+    height: window.innerHeight,
+  });
 }

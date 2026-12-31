@@ -9,13 +9,14 @@ import type {
   SubtitleSessionStatus,
   VideoTimeSnapshot,
 } from '../domain/tinyasr.types';
+import { EMPTY_STABLE_SIZE, holdStableSize } from '../domain/overlay-geometry';
 import { resolveOverlayVisibility } from '../domain/translation-policy';
 import { mountOverlayShadowDom, type OverlayDomRefs } from './overlay-dom';
 import {
   computeOverlayGeometry,
   computeToastGeometry,
+  findActiveAnchorElement,
   findActiveMedia,
-  findActiveVideo,
 } from './overlay-media';
 
 const DEFAULT_FONT_SIZE_PX = 20;
@@ -35,7 +36,7 @@ interface OverlayStyleOptions {
 class SubtitleOverlayController {
   private dom: OverlayDomRefs | null = null;
   private toastTimer: number | null = null;
-  private observedVideo: HTMLVideoElement | null = null;
+  private observedAnchor: Element | null = null;
   private resizeObserver: ResizeObserver | null = null;
   private rafScheduled = false;
   private fontSizePx = DEFAULT_FONT_SIZE_PX;
@@ -43,8 +44,10 @@ class SubtitleOverlayController {
   private displayMode: SubtitleDisplayMode = 'both';
   private locale: AppLocale = detectDefaultLocale();
   private active = false;
+  private contentVisible = false;
   private lastStatus: SubtitleSessionStatus | null = null;
   private lastPayload: SubtitleDisplayPayload | null = null;
+  private stableSize = EMPTY_STABLE_SIZE;
   private dragOffsetX = 0;
   private dragOffsetY = 0;
   private dragStartX = 0;
@@ -59,8 +62,10 @@ class SubtitleOverlayController {
       this.reparentHost();
       this.scheduleSync();
     });
+    document.addEventListener('scroll', schedule, { capture: true, passive: true });
     window.addEventListener('resize', schedule, { passive: true });
-    window.addEventListener('scroll', schedule, { passive: true });
+    window.visualViewport?.addEventListener('resize', schedule, { passive: true });
+    window.visualViewport?.addEventListener('scroll', schedule, { passive: true });
   }
 
   showStatus(status: SubtitleSessionStatus): void {
@@ -68,6 +73,7 @@ class SubtitleOverlayController {
     this.active = true;
     this.lastStatus = status;
     this.lastPayload = null;
+    this.releaseStableSize();
     this.renderStatus(status);
   }
 
@@ -81,7 +87,10 @@ class SubtitleOverlayController {
   }
 
   applyStyle(options: OverlayStyleOptions): void {
-    this.fontSizePx = Math.max(14, Math.min(36, Math.round(options.fontSizePx)));
+    const fontSizePx = Math.max(14, Math.min(36, Math.round(options.fontSizePx)));
+    const sameLayout = fontSizePx === this.fontSizePx && options.displayMode === this.displayMode;
+    if (!sameLayout) this.releaseStableSize();
+    this.fontSizePx = fontSizePx;
     this.backdrop = options.backdrop;
     if (options.displayMode) this.displayMode = options.displayMode;
     if (options.locale) this.locale = options.locale;
@@ -131,8 +140,10 @@ class SubtitleOverlayController {
 
   hide(): void {
     this.active = false;
+    this.contentVisible = false;
     this.lastStatus = null;
     this.lastPayload = null;
+    this.releaseStableSize();
     if (this.toastTimer !== null) {
       window.clearTimeout(this.toastTimer);
       this.toastTimer = null;
@@ -147,17 +158,18 @@ class SubtitleOverlayController {
       this.dom.statusEl.textContent = '';
     }
     this.resizeObserver?.disconnect();
-    this.observedVideo = null;
+    this.observedAnchor = null;
   }
 
   private renderStatus(status: SubtitleSessionStatus): void {
     if (!this.dom) return;
     if (this.displayMode === 'hidden') {
+      this.contentVisible = false;
       this.dom.box.hidden = true;
       return;
     }
     const copy = getMessages(this.locale).overlay;
-    this.dom.box.hidden = false;
+    this.contentVisible = true;
     this.dom.box.dataset.translatedPrimary = 'false';
     this.dom.textWrap.hidden = false;
     this.dom.committedEl.textContent = '';
@@ -175,7 +187,7 @@ class SubtitleOverlayController {
     const hasOriginal = Boolean(payload.committedLine || payload.liveLine);
     const vis = resolveOverlayVisibility(this.displayMode, hasOriginal, Boolean(cleanTrans));
 
-    this.dom.box.hidden = vis.hideBox;
+    this.contentVisible = !vis.hideBox;
     this.dom.box.dataset.translatedPrimary = vis.translatedPrimary ? 'true' : 'false';
     this.dom.statusEl.hidden = true;
     this.dom.textWrap.hidden = !vis.showOriginal;
@@ -184,7 +196,8 @@ class SubtitleOverlayController {
     this.dom.liveEl.textContent = vis.showOriginal ? `${spacer}${payload.liveLine}` : '';
     this.dom.translatedEl.textContent = vis.showTranslated ? cleanTrans : '';
     this.dom.translatedEl.hidden = !vis.showTranslated;
-    if (!vis.hideBox) this.scheduleSync();
+    if (vis.hideBox) this.dom.box.hidden = true;
+    else this.syncPosition();
   }
 
   private ensureMounted(): void {
@@ -210,7 +223,7 @@ class SubtitleOverlayController {
   }
 
   private scheduleSync(): void {
-    if (this.rafScheduled || !this.dom || this.dom.box.hidden) return;
+    if (this.rafScheduled || !this.dom || !this.active) return;
     this.rafScheduled = true;
     window.requestAnimationFrame(() => {
       this.rafScheduled = false;
@@ -218,31 +231,65 @@ class SubtitleOverlayController {
     });
   }
 
-  private syncToastPosition(): void {
+  private syncToastPosition(anchor?: Element | null): void {
     if (!this.dom || this.dom.toastEl.hidden) return;
-    const geo = computeToastGeometry(findActiveVideo());
+    const targetAnchor = anchor === undefined ? findActiveAnchorElement() : anchor;
+    const geo = computeToastGeometry(targetAnchor);
+    if (!geo.visible) {
+      this.dom.toastEl.hidden = true;
+      return;
+    }
     this.dom.toastEl.style.left = `${geo.leftPx}px`;
     this.dom.toastEl.style.top = `${geo.topPx}px`;
   }
 
   private syncPosition(): void {
-    if (!this.dom || this.dom.box.hidden) return;
-    const video = findActiveVideo();
-    if (video !== this.observedVideo) {
+    if (!this.dom || !this.active) return;
+    const anchor = findActiveAnchorElement();
+    if (anchor !== this.observedAnchor) {
       this.resizeObserver?.disconnect();
-      this.observedVideo = video;
-      if (video && typeof ResizeObserver !== 'undefined') {
+      this.observedAnchor = anchor;
+      if (anchor && typeof ResizeObserver !== 'undefined') {
         this.resizeObserver = new ResizeObserver(() => this.scheduleSync());
-        this.resizeObserver.observe(video);
+        this.resizeObserver.observe(anchor);
       }
     }
 
-    const geo = computeOverlayGeometry(video, this.dragOffsetX, this.dragOffsetY);
-    this.dom.box.style.left = `${geo.leftPx}px`;
-    this.dom.box.style.maxWidth = `${geo.maxWidthPx}px`;
-    this.dom.box.style.bottom = `${geo.bottomPx}px`;
-    this.dom.resetBtn.hidden = this.dragOffsetX === 0 && this.dragOffsetY === 0;
-    this.syncToastPosition();
+    if (!this.contentVisible) {
+      this.dom.box.hidden = true;
+      this.syncToastPosition(anchor);
+      return;
+    }
+
+    const geo = computeOverlayGeometry(anchor, this.dragOffsetX, this.dragOffsetY);
+    this.dom.box.hidden = !geo.visible;
+    if (geo.visible) {
+      this.dom.box.style.left = `${geo.leftPx}px`;
+      this.dom.box.style.maxWidth = `${geo.maxWidthPx}px`;
+      this.dom.box.style.bottom = `${geo.bottomPx}px`;
+      this.dom.resetBtn.hidden = this.dragOffsetX === 0 && this.dragOffsetY === 0;
+      if (this.lastPayload) this.holdBoxSize(geo.maxWidthPx);
+    }
+    this.syncToastPosition(anchor);
+  }
+
+  private holdBoxSize(maxWidthPx: number): void {
+    if (!this.dom) return;
+    const { box, textWrap, translatedEl } = this.dom;
+    const widthPx = Math.ceil(Math.max(textWrap.offsetWidth, translatedEl.offsetWidth));
+    box.style.minWidth = `${Math.min(Math.max(this.stableSize.widthPx, widthPx), maxWidthPx)}px`;
+
+    const lastEl = translatedEl.hidden ? textWrap : translatedEl;
+    const firstEl = textWrap.hidden ? translatedEl : textWrap;
+    const heightPx = lastEl.offsetTop + lastEl.offsetHeight - firstEl.offsetTop;
+    this.stableSize = holdStableSize(this.stableSize, widthPx, heightPx, performance.now());
+    box.style.minHeight = `${this.stableSize.heightPx}px`;
+  }
+
+  private releaseStableSize(): void {
+    this.stableSize = EMPTY_STABLE_SIZE;
+    this.dom?.box.style.removeProperty('min-width');
+    this.dom?.box.style.removeProperty('min-height');
   }
 
   private bindDragging(box: HTMLDivElement): void {

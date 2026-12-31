@@ -21,6 +21,7 @@ import {
   getChromeLanguageModelApi,
   isNanoAvailableStatus,
   isNanoDownloadableStatus,
+  isNanoSupportedSource,
   prepareGeminiNanoModel,
 } from './gemini-nano-translator';
 
@@ -51,7 +52,8 @@ export async function prepareTranslationPack(
 
   const translatorState = await prepareChromeTranslatorPack(pair, scope);
   const srcLang = source ?? undefined;
-  if (mode === 'fast') {
+  const allowNanoFirst = mode === 'ai' && source !== null && isNanoSupportedSource(source);
+  if (!allowNanoFirst) {
     if (translatorState === 'ready') return 'ready';
     return (await prepareGeminiNanoModel(target, scope, srcLang)) ? 'ready' : 'unavailable';
   }
@@ -70,10 +72,10 @@ export async function inspectTranslationState(
   const pair = resolveTranslationPair(source, target);
   if (!pair || target === 'off') return 'off';
 
-  if (mode === 'ai') {
+  if (mode === 'ai' && source !== null && isNanoSupportedSource(source)) {
     const nanoApi = getChromeLanguageModelApi(scope);
     if (nanoApi) {
-      const langOpts = buildNanoLanguageOptions(target, source ?? undefined);
+      const langOpts = buildNanoLanguageOptions(target, source);
       const nanoStatus = await nanoApi.availability(langOpts).catch(() => 'unavailable' as const);
       if (isNanoAvailableStatus(nanoStatus)) return 'ready';
       if (isNanoDownloadableStatus(nanoStatus)) return 'needs_download';
@@ -116,7 +118,8 @@ export class OnDeviceTranslatorService {
 
     this.dispose();
     const seq = this.configSeq;
-    if (mode === 'fast') return this.configureFastMode(source, target, pair, pairKey, seq);
+    const useNanoFirst = mode === 'ai' && isNanoSupportedSource(source);
+    if (!useNanoFirst) return this.configureFastMode(source, target, pair, pairKey, seq);
     return this.configureAiMode(source, target, pair, pairKey, seq);
   }
 
@@ -144,6 +147,27 @@ export class OnDeviceTranslatorService {
     if (!translated) return '';
     this.remember(clean, translated);
     return translated;
+  }
+
+  /** Dịch cho Side Panel history ưu tiên cache / Chrome Translator (~15ms) để không tranh hàng đợi Gemini Nano của Overlay live. */
+  async translateForHistory(text: string): Promise<string> {
+    const clean = text.trim();
+    if (!clean || this.activeEngine === 'none') return '';
+    const cached = this.cache.get(clean);
+    if (cached !== undefined) return cached;
+
+    if (this.fallback) {
+      try {
+        const fast = (await this.fallback.translate(clean)).trim();
+        if (fast) {
+          this.remember(clean, fast);
+          return fast;
+        }
+      } catch (error: unknown) {
+        console.warn('TinySub history fast translate skipped:', error);
+      }
+    }
+    return this.translate(clean);
   }
 
   dispose(): void {

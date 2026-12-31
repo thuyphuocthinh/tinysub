@@ -20,6 +20,7 @@ import { prepareTranslationPack } from '../../engine/translator.service';
 
 const SETTINGS_STORAGE_KEY = 'tinysub_settings';
 const STATUS_POLL_INTERVAL_MS = 500;
+const PREPARING_NOTICE_DELAY_MS = 400;
 const FONT_SIZE_PRESETS = [16, 20, 24, 28] as const;
 
 const INITIAL_SNAPSHOT: TabSessionSnapshot = {
@@ -170,15 +171,20 @@ function useSessionSync(params: {
   }, [settingsRef]);
 }
 
+/** Gói có sẵn thì xong gần như tức thì: chỉ báo "đang tải" khi thật sự phải chờ để popup không giật. */
 async function prepareForPair(params: PreparePairParams): Promise<TranslationState> {
   const { source, target, mode, locale, onPreparing, onNotice } = params;
-  if (!source || target === 'off') return 'off';
-  onPreparing(true);
+  if (!source || target === 'off') {
+    onNotice(null);
+    return 'off';
+  }
+  const noticeTimer = window.setTimeout(() => onPreparing(true), PREPARING_NOTICE_DELAY_MS);
   try {
     const state = await prepareTranslationPack(source, target, { mode });
-    if (state === 'unavailable') onNotice(getMessages(locale).popup.translationUnavailable);
+    onNotice(state === 'unavailable' ? getMessages(locale).popup.translationUnavailable : null);
     return state;
   } finally {
+    window.clearTimeout(noticeTimer);
     onPreparing(false);
   }
 }
@@ -234,10 +240,13 @@ function usePopupActions(params: PopupActionsParams) {
       const next: TinySubSettings = { ...settingsRef.current, ...patch };
       settingsRef.current = next;
       setSettings(next);
-      setLocalNotice(null);
       const touched = patch.translateTo !== undefined || patch.translationMode !== undefined;
       if (touched && next.translateTo !== 'off') {
         await prepareIfNeeded(next.lang === 'auto' ? detectedLang : next.lang, next);
+        // Người dùng đã đổi tiếp trong lúc chờ: lần đổi sau sẽ gửi cấu hình mới nhất.
+        if (settingsRef.current !== next) return;
+      } else {
+        setLocalNotice(null);
       }
       await sendBackground({ target: 'background', type: 'UPDATE_SETTINGS', settings: next });
     },

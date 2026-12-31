@@ -18,7 +18,6 @@ export const OVERLAY_STYLES = `
   color: #f8fafc;
   line-height: 1.45;
   text-align: center;
-  text-wrap: balance;
   pointer-events: auto;
   cursor: grab;
   user-select: none;

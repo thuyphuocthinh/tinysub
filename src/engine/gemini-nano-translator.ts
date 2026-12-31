@@ -46,8 +46,15 @@ export interface ChromeLanguageModelStatic {
 
 const PROMPT_TIMEOUT_MS = 8_000;
 const NANO_TEMPERATURE = 0.2;
-const NANO_TOP_K = 3;
+/** Luôn chọn từ khả dĩ nhất: cùng một phần câu thì dịch ra cùng cách diễn đạt, không đổi chữ ngẫu nhiên. */
+const NANO_TOP_K = 1;
+const NANO_FALLBACK_TOP_K = 3;
 const NANO_OFFICIAL_LANGUAGES = new Set<string>(['de', 'en', 'es', 'fr', 'ja']);
+const CJK_SOURCE_REGEX = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/;
+
+export function isNanoSupportedSource(source: TinyAsrLanguageCode): boolean {
+  return NANO_OFFICIAL_LANGUAGES.has(source);
+}
 
 export function buildNanoLanguageOptions(
   target: TinyAsrLanguageCode,
@@ -92,6 +99,7 @@ function buildSubtitleSystemPrompt(
     `Translate the user's ${sourceName} subtitle strictly into natural, idiomatic ${targetName}.`,
     `Always output ONLY in ${targetName}.`,
     'Match natural spoken phrasing, appropriate pronouns, and politeness level instead of stiff word-for-word translation.',
+    'The subtitle may be an unfinished sentence: translate only the words given and never guess or add the rest.',
     'Silently smooth out obvious speech-to-text typos or duplicated words from context.',
     'Return ONLY the translated subtitle line with no quotes, labels, notes, or explanations.',
   ].join(' ');
@@ -104,9 +112,27 @@ function sanitizeTranslationOutput(raw: string, original: string): string {
     .find((line) => line.length > 0);
   if (!firstLine) return '';
   const cleaned = firstLine.replace(/^["'“”「」『』]+|["'“”「」『』]+$/g, '').trim();
-  if (!cleaned) return '';
-  if (cleaned.toLowerCase() === original.trim().toLowerCase()) return '';
+  if (!cleaned || !/[\p{L}\p{N}]/u.test(cleaned)) return '';
+  const trimmedSource = original.trim();
+  if (cleaned.toLowerCase() === trimmedSource.toLowerCase()) return '';
+  const maxFactor = CJK_SOURCE_REGEX.test(trimmedSource) ? 6 : 3.5;
+  const maxAllowedLength = Math.max(160, Math.ceil(trimmedSource.length * maxFactor));
+  if (cleaned.length > maxAllowedLength) return '';
   return cleaned;
+}
+
+/** Tài liệu Chrome không nêu topK tối thiểu; nếu giá trị 1 bị từ chối thì vẫn giữ được chế độ AI. */
+async function createSteadySession(
+  api: ChromeLanguageModelStatic,
+  options: ChromeLanguageModelCreateOptions,
+): Promise<ChromeLanguageModelSession> {
+  const sampled = { ...options, temperature: NANO_TEMPERATURE };
+  try {
+    return await api.create({ ...sampled, topK: NANO_TOP_K });
+  } catch (error: unknown) {
+    console.warn('TinySub Gemini Nano steady sampling rejected, retrying:', error);
+    return api.create({ ...sampled, topK: NANO_FALLBACK_TOP_K });
+  }
 }
 
 async function promptWithTimeout(
@@ -136,8 +162,7 @@ export async function prepareGeminiNanoModel(
     if (isNanoAvailableStatus(status)) return true;
     if (!isNanoDownloadableStatus(status)) return false;
 
-    void api
-      .create({ ...langOpts, temperature: NANO_TEMPERATURE, topK: NANO_TOP_K })
+    void createSteadySession(api, langOpts)
       .then((temp) => temp.destroy?.())
       .catch((error: unknown) => {
         console.warn('TinySub Gemini Nano background download skipped:', error);
@@ -180,10 +205,8 @@ export class GeminiNanoTranslator {
       if (isNanoDownloadableStatus(status)) return 'needs_download';
       if (!isNanoAvailableStatus(status)) return 'unavailable';
 
-      const session = await api.create({
+      const session = await createSteadySession(api, {
         ...langOpts,
-        temperature: NANO_TEMPERATURE,
-        topK: NANO_TOP_K,
         initialPrompts: [
           { role: 'system', content: buildSubtitleSystemPrompt(source, target) },
         ],

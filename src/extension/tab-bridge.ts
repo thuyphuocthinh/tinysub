@@ -2,6 +2,7 @@ import { resolveLocale } from '../domain/i18n';
 import {
   DEFAULT_SETTINGS,
   type RuntimeMessage,
+  type SubtitleSessionStatus,
   type TinySubSettings,
   type TranslationMode,
   type TranslationTargetLanguage,
@@ -140,6 +141,24 @@ export async function pushTranslationTargetToOffscreen(
     } satisfies RuntimeMessage);
   } catch (error: unknown) {
     console.warn('TinySub offscreen translation update skipped:', error);
+  }
+}
+
+export async function reinjectActiveOverlay(
+  tabId: number,
+  settings: TinySubSettings,
+  status: SubtitleSessionStatus,
+): Promise<boolean> {
+  try {
+    await chrome.scripting.executeScript({ target: { tabId }, files: ['content-overlay.js'] });
+    await syncOverlayStyle(tabId, settings);
+    if (status === 'loading' || status === 'listening') {
+      await sendToOverlay(tabId, { target: 'overlay', type: 'OVERLAY_STATUS', status });
+    }
+    return true;
+  } catch (error: unknown) {
+    console.warn('TinySub overlay reinject failed:', error);
+    return false;
   }
 }
 
