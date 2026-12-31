@@ -29,9 +29,9 @@ Given the existing domain types in `src/domain/tinyasr.types.ts`
 When extending settings, cues, overlay payloads, and worker commands for M3
 Then:
 - `TinyAsrInputLanguage = 'auto' | TinyAsrLanguageCode` and `TranslationTargetLanguage = 'off' | TinyAsrLanguageCode`.
-- `TinySubSettings` adds `translateTo: TranslationTargetLanguage` (default `'off'`) and `locale: AppLocale` (`'vi' | 'en'`, defaulting from `navigator.language`).
-- `SubtitleDisplayPayload` adds optional `translatedLine?: string`, `TranscriptCue` adds optional `translatedText?: string`, and `TabSessionSnapshot` reports `detectedLang: TinyAsrLanguageCode | null` and `translationState: TranslationState` (`'off' | 'ready' | 'downloading' | 'needs_download' | 'unavailable'`).
-- `src/domain/translation-policy.ts` normalizes BCP-47 language codes for Chrome `Translator` API (`zh-Hans` ↔ `zh`, skips when `source === target`), builds sentence-aware overlay translation input (`buildOverlayTranslationSource`), and stays pure TypeScript with 0 Chrome/React dependencies.
+- `TinySubSettings` adds `translateTo: TranslationTargetLanguage` (default `'off'`), `translationMode: TranslationMode` (`'ai' | 'fast'`, default `'ai'`), `displayMode: SubtitleDisplayMode` (`'both' | 'original' | 'translated' | 'hidden'`, default `'both'`), and `locale: AppLocale` (`'vi' | 'en'`, defaulting from `navigator.language`).
+- `SubtitleDisplayPayload` adds optional `translatedLine?: string`, `TranscriptCue` adds optional `translatedText?: string`, and `TabSessionSnapshot` reports `detectedLang: TinyAsrLanguageCode | null`, `translationMode: TranslationMode`, `translationState: TranslationState` (`'off' | 'ready' | 'downloading' | 'needs_download' | 'unavailable'`), and `translationEngine: TranslationEngine` (`'nano' | 'translator' | 'none'`).
+- `src/domain/translation-policy.ts` normalizes BCP-47 language codes for Chrome `Translator` API (`zh-Hans` ↔ `zh`, skips when `source === target`), builds sentence-aware overlay translation input (`buildOverlayTranslationSource`), computes pure overlay visibility (`resolveSubtitleDisplayMode`, `resolveEffectiveDisplayMode`, `resolveOverlayVisibility`), and stays pure TypeScript with 0 Chrome/React dependencies.
 - `src/domain/i18n.ts` provides a complete type-safe `vi` / `en` message dictionary shared across Popup, Side Panel, Background, and Overlay.
 
 ### AC-2: On-Device Spoken Language Identification (`tinylid` WASM Bridge)
@@ -42,27 +42,30 @@ Then:
 - `src/engine/tinylid-wasm.bridge.ts` loads `tinylid.bin`, binds the existing Silero VAD bytes (`tinylid_set_vad`), runs `tinylid_detect` restricted strictly to supported `LANGUAGE_PACKS` codes, and frees linear-memory allocations safely in `finally`.
 - `TinyAsrWorkerController` buffers initial 16 kHz PCM during auto-detection, emits `{ type: 'detected_lang', lang, confidence }` once speech is identified, and replays the buffered PCM into the newly started ASR session so opening words are preserved.
 
-### AC-3: On-Device Bilingual Translation via Chrome Built-in `Translator` API
-Given the user selects a target language (`translateTo !== 'off'`)
-When clicking Start or choosing a translation target in Popup / Side Panel and streaming subtitles in `offscreen.ts`
+### AC-3: On-Device Bilingual Translation (Mode Switch + Non-Blocking Fast Start)
+Given the user selects a target language (`translateTo !== 'off'`) and a `translationMode` (`'ai'` or `'fast'`)
+When clicking Start or switching translation mode/target in Popup / Side Panel and streaming subtitles in `offscreen.ts`
 Then:
-- `src/engine/translator.service.ts` detects `'Translator' in globalThis`, checks `Translator.availability({ sourceLanguage, targetLanguage })`, creates & caches a single translator per pair (calling `destroy()` on pair change or stop), and translates with an in-memory LRU cache.
-- When `availability === 'downloadable'`, Popup or Side Panel invokes `Translator.create()` inside a direct user click gesture; when `'available'`, `offscreen.ts` translates cohesive merged full sentences (`OFFSCREEN_TRANSLATE_TEXT` → `setCueTranslation`) for Side Panel/exports and smoothed sentence-context overlay lines continuously even after Popup closes.
-- When `Translator` is unsupported or pair is `'unavailable'`, live original subtitles continue unaffected and UI surfaces a calm non-technical notice.
+- `offscreen.ts` starts TinyASR capture and enters `'listening'` immediately once the ASR model is loaded without awaiting Gemini Nano / Translator warm-up; translator configuration runs asynchronously in the background and begins translating committed lines as soon as ready.
+- `buildOverlayTranslationSource` translates finalized `committedLine` text only (never unstable tentative `liveLine` words) to prevent ASR homophone mistranslations.
+- When `translationMode === 'fast'`, `OnDeviceTranslatorService` and `prepareTranslationPack` use Chrome Built-in `Translator` exclusively and never invoke or retain a `LanguageModel` (Gemini Nano) session.
+- When `translationMode === 'ai'`, `src/engine/gemini-nano-translator.ts` wraps standard `globalThis.LanguageModel` (Gemini Nano) using `initialPrompts`, low temperature, per-request `clone()` + `destroy()` to prevent context overflow, an abortable timeout, and stale-config sequence cancellation (`configSeq`) so any late session created after `dispose()` or mode switch is destroyed immediately.
+- `src/engine/translator.service.ts` automatically falls back to Chrome Built-in `Translator` (`engine: 'translator'`) whenever `LanguageModel` is unavailable, fails, echoes source text, or times out, with LRU caching and clean `destroy()` teardown.
+- When a required pack/model is `'downloadable'`, Popup or Side Panel invokes `prepareTranslationPack()` inside a direct user click gesture (without blocking UI on Gemini Nano's large background download); when neither engine is supported, original live subtitles continue unaffected with a calm localized warning.
 
 ### AC-4: Bilingual Overlay, Side Panel & Exporter Integration
 Given bilingual subtitles are active (`translatedLine` / `translatedText` populated)
 When rendering on the video page, Side Panel, or exporting files
 Then:
-- `content-overlay.ts` renders a distinct, legible second translated line (`.ts-translated`, contrast ≥ 4.5:1) beneath the original subtitle while staying anchored to the active `<video>` box.
-- `CueCard` in Side Panel displays the translated line cleanly under the original cue text, and Side Panel shows a one-click `"Tải gói dịch"` action if `translationState === 'needs_download'` (e.g. after `Auto` detects a new language).
+- `content-overlay.ts` renders original and translated lines according to `displayMode` (`'both'`: original + `.ts-translated` beneath; `'original'`: original only; `'translated'`: translated promoted to primary white text while hiding original; `'hidden'`: hides the subtitle box while background capture and Side Panel transcript continue uninterrupted), re-rendering the current line immediately on `OVERLAY_STYLE` updates while staying anchored to the active `<video>` box.
+- `CueCard` and `LivePreviewBubble` in Side Panel respect `displayMode` (`'original'` hides translated lines; `'translated'` highlights translated lines with muted original fallback if untranslated; `'both'` and `'hidden'` display full bilingual history), and Side Panel shows a one-click `"Tải gói dịch"` action if `translationState === 'needs_download'` (e.g. after `Auto` detects a new language).
 - `subtitle-exporter.ts` includes `translatedText` cleanly in `.md` notes and optionally in `.srt` / `.vtt` while preserving valid timestamps and clean line wrapping.
 
 ### AC-5: Strict Shared UI Library, Clean Code Hygiene & Full Verification
 Given the extension UI rules and architecture boundaries
 When running `pnpm arch`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`, and `npx speckit-ai hygiene`
 Then:
-- Zero raw `<button>`, `<input>`, `<select>` exist outside `src/ui/components/**`; Popup's language & target-translation pickers reuse `<Select>`, and both Popup & Side Panel provide a shared `VI | EN` locale switcher persisted in `chrome.storage.local` and synced live to the Overlay.
+- Zero raw `<button>`, `<input>`, `<select>` exist outside `src/ui/components/**`; Popup's language & target-translation pickers reuse `<Select>`, Popup's translation mode picker (`Nhanh & Nhẹ` / `Tự nhiên (AI)`) reuses `<SegmentedGroup>` when `translateTo !== 'off'`, both Popup and Side Panel provide a shared `<SegmentedGroup>` subtitle visibility switcher (`Cả hai` / `Chỉ gốc` / `Chỉ dịch` / `Ẩn`, or `Hiện` / `Ẩn` when translation is Off), and both Popup & Side Panel provide a shared `VI | EN` locale switcher persisted in `chrome.storage.local` and synced live to the Overlay.
 - Zero React imports exist outside `src/ui/`; `dist/content-overlay.js` stays a pure zero-React IIFE.
 - Unit tests cover `translation-policy.ts`, `tinylid-wasm.bridge.ts`, `translator.service.ts`, and bilingual exports; all gates pass with 0 errors and 0 warnings.
 
@@ -70,7 +73,8 @@ Then:
 
 - Zero additional MV3 manifest permissions required (`Translator` API and `tinylid` WASM run in existing extension contexts).
 - Strictly follow `include/tinylid.h` C ABI (`tinylid_load(ptr, len)` 2 args; `tinylid_set_vad(m, ptr, len)` 3 args; `tinylid_detect(m, pcm, n, cand, out, outLen, probPtr)` 7 args).
-- Never use deprecated `window.ai.translator`; strictly use standard `globalThis.Translator`.
+- `TabSessionSnapshot` reports `detectedLang`, `translationState`, and `translationEngine` (`'nano' | 'translator' | 'none'`) so Side Panel subtly indicates when on-device AI (`AI`) is active.
+- Never use deprecated `window.ai.*`; strictly use standard `globalThis.LanguageModel` and `globalThis.Translator`.
 - Keep all files ≤ 350 lines and all functions ≤ 60 lines (`speckit-ai hygiene` 0 warnings).
 
 ## Out of Scope
@@ -85,3 +89,6 @@ Then:
 <!-- Lines are appended by `speckit-ai done`. Do not edit by hand. -->
 - 2026-12-31 · m3-bilingual-and-autolang · Users watching foreign-language videos want zero-cost on-device bilingual subtitles (original + Vietnamese/target lan... · review: code, test · chi tiết: .history/2026-12-31-m3-bilingual-and-autolang
 - 2026-12-31 · m3-i18n-and-sentence-translation · Qua trải nghiệm thực tế M3: · review: code, test · chi tiết: .history/2026-12-31-m3-i18n-and-sentence-translation
+- 2026-12-31 · m3-gemini-nano-translation · Qua kiểm thử thực tế trên TED Talk: · review: code, test · chi tiết: .history/2026-12-31-m3-gemini-nano-translation
+- 2026-12-31 · m3-translation-mode-and-fast-start · Qua trải nghiệm thực tế sau khi tích hợp Chrome Built-in LanguageModel (Gemini Nano): · review: code, test · chi tiết: .history/2026-12-31-m3-translation-mode-and-fast-start
+- 2026-12-31 · m3-subtitle-display-visibility · Khi xem video song ngữ hoặc luyện nghe ngoại ngữ, người dùng cần linh hoạt ẩn/hiện từng lớp phụ đề trực tiếp trên vid... · review: code, test · chi tiết: .history/2026-12-31-m3-subtitle-display-visibility

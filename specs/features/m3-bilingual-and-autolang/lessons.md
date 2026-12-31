@@ -12,3 +12,19 @@
 
 - Translating full merged sentences after `mergeCommittedCue` (replacing partial translations via `setCueTranslation`) produces far more natural on-device NMT output than translating short 3–5 word ASR commit fragments and concatenating the results.
 - Keeping a pure zero-dependency `src/domain/i18n.ts` dictionary lets Popup, Side Panel, Service Worker toasts, and the zero-React IIFE `content-overlay.js` stay 100% localized in lockstep without duplicating strings or bloating bundle sizes.
+
+## 2026-12-31 · m3-gemini-nano-translation
+
+- Never feed tentative uncommitted ASR tails (`liveLine`) into a live translator: transient homophones (e.g. `"no"` before `"know"` resolves) produce jarring mistranslations that disappear when translating finalized `committedLine` and merged sentences only.
+- When using Chrome Built-in `LanguageModel` (Gemini Nano) for long-running subtitle sessions, prime one base session with `initialPrompts` and call `baseSession.clone()` per translation (destroying the clone in `finally`) so token usage remains O(1) across multi-hour videos.
+- Do not pass `expectedOutputs: [{ type: 'text', languages: ['vi'] }]` to `LanguageModel.availability()` since Chrome's Prompt API language whitelist currently lags behind Gemini Nano's actual multilingual capabilities; check default `availability()` and let the system prompt direct target language output, with Chrome `Translator` as instant fallback.
+
+## 2026-12-31 · m3-translation-mode-and-fast-start
+
+- Always decouple local ASR startup (`TinyASR`) from heavy on-device LLM warm-up (`LanguageModel.create`): starting audio capture and entering `'listening'` immediately while warming up Gemini Nano asynchronously eliminates the 2–6 s perceived startup delay without sacrificing translation quality.
+- Any async session initialization that allocates heavy GPU/RAM resources (`LanguageModel.create`, `Translator.create`) must guard its completion with a monotonic sequence token (`configSeq`) and call `session.destroy()` if `dispose()` or a mode switch occurred while the promise was in flight.
+
+## 2026-12-31 · m3-subtitle-display-visibility
+
+- Caching `lastPayload` and `lastStatus` inside `SubtitleOverlayController` enables instant live visual updates when toggling subtitle visibility modes (`Cả hai` / `Chỉ gốc` / `Chỉ dịch` / `Ẩn`) even while a video is paused or between spoken sentences.
+- Separating stored `displayMode` from `resolveEffectiveDisplayMode(displayMode, translateTo)` ensures turning translation temporarily off never loses the user's preferred bilingual visibility mode when translation is turned back on.

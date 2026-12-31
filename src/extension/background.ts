@@ -1,4 +1,4 @@
-import { detectDefaultLocale, getMessages, resolveLocale } from '../domain/i18n';
+import { detectDefaultLocale, getMessages } from '../domain/i18n';
 import {
   DEFAULT_SETTINGS,
   getLanguagePack,
@@ -11,6 +11,8 @@ import {
   type TinyAsrInputLanguage,
   type TinyAsrLanguageCode,
   type TinySubSettings,
+  type TranslationEngine,
+  type TranslationMode,
   type TranslationState,
   type TranslationTargetLanguage,
 } from '../domain/tinyasr.types';
@@ -25,16 +27,26 @@ import {
 import {
   ensureOffscreenDocument,
   getTabMediaStreamId,
+  loadSavedSettings,
   pushTranslationTargetToOffscreen,
   queryTabVideoTime,
   requestOffscreenTranslation,
+  saveSavedSettings,
   seekTabVideo,
   sendToOverlay,
   sendToSidePanel,
+  syncOverlayStyle,
 } from './tab-bridge';
 
-const SETTINGS_STORAGE_KEY = 'tinysub_settings';
 const BOOKMARK_COMMAND = 'bookmark-current-cue';
+
+interface StartTabOptions {
+  readonly tabId: number;
+  readonly lang: TinyAsrInputLanguage;
+  readonly title?: string;
+  readonly translateTo?: TranslationTargetLanguage;
+  readonly translationMode?: TranslationMode;
+}
 
 let activeTabId: number | null = null;
 let currentStatus: SubtitleSessionStatus = 'idle';
@@ -42,7 +54,9 @@ let currentLocale: AppLocale = detectDefaultLocale();
 let currentLang: TinyAsrInputLanguage = DEFAULT_SETTINGS.lang;
 let detectedLang: TinyAsrLanguageCode | null = null;
 let currentTranslateTo: TranslationTargetLanguage = DEFAULT_SETTINGS.translateTo;
+let currentTranslationMode: TranslationMode = DEFAULT_SETTINGS.translationMode;
 let translationState: TranslationState = 'off';
+let translationEngine: TranslationEngine = 'none';
 let lastErrorMessage: string | null = null;
 let sessionStartedAt = 0;
 
@@ -53,28 +67,18 @@ function getSnapshot(): TabSessionSnapshot {
     lang: currentLang,
     detectedLang,
     translateTo: currentTranslateTo,
+    translationMode: currentTranslationMode,
     translationState,
+    translationEngine,
     errorMessage: lastErrorMessage,
   };
 }
 
-async function loadSettings(): Promise<TinySubSettings> {
-  const stored = await chrome.storage.local.get(SETTINGS_STORAGE_KEY);
-  const candidate = stored[SETTINGS_STORAGE_KEY] as Partial<TinySubSettings> | undefined;
-  const locale = resolveLocale(candidate?.locale);
-  currentLocale = locale;
-  return {
-    locale,
-    lang: candidate?.lang ?? DEFAULT_SETTINGS.lang,
-    translateTo: candidate?.translateTo ?? DEFAULT_SETTINGS.translateTo,
-    fontSizePx: candidate?.fontSizePx ?? DEFAULT_SETTINGS.fontSizePx,
-    backdrop: candidate?.backdrop ?? DEFAULT_SETTINGS.backdrop,
-  };
-}
-
-async function saveSettings(settings: TinySubSettings): Promise<void> {
+async function persistSettings(settings: TinySubSettings): Promise<void> {
   currentLocale = settings.locale;
-  await chrome.storage.local.set({ [SETTINGS_STORAGE_KEY]: settings });
+  currentTranslateTo = settings.translateTo;
+  currentTranslationMode = settings.translationMode;
+  await saveSavedSettings(settings);
 }
 
 async function beginCapturePipeline(
@@ -89,19 +93,15 @@ async function beginCapturePipeline(
   currentLang = lang;
   detectedLang = lang === 'auto' ? null : lang;
   currentTranslateTo = settings.translateTo;
+  currentTranslationMode = settings.translationMode;
   translationState = settings.translateTo === 'off' ? 'off' : 'downloading';
+  translationEngine = 'none';
   currentStatus = 'loading';
   lastErrorMessage = null;
   sessionStartedAt = Date.now();
   await resetSessionTranscript(tabId, lang, title);
 
-  await sendToOverlay(tabId, {
-    target: 'overlay',
-    type: 'OVERLAY_STYLE',
-    fontSizePx: settings.fontSizePx,
-    backdrop: settings.backdrop,
-    locale: settings.locale,
-  });
+  await syncOverlayStyle(tabId, settings);
   await sendToOverlay(tabId, { target: 'overlay', type: 'OVERLAY_STATUS', status: 'loading' });
   await chrome.runtime.sendMessage({
     target: 'offscreen',
@@ -110,27 +110,25 @@ async function beginCapturePipeline(
     streamId,
     lang,
     translateTo: settings.translateTo,
+    translationMode: settings.translationMode,
   } satisfies RuntimeMessage);
   return getSnapshot();
 }
 
-async function startTabSubtitles(
-  tabId: number,
-  lang: TinyAsrInputLanguage,
-  title = '',
-  translateTo?: TranslationTargetLanguage,
-): Promise<TabSessionSnapshot> {
+async function startTabSubtitles(options: StartTabOptions): Promise<TabSessionSnapshot> {
+  const { tabId, lang, title = '', translateTo, translationMode } = options;
   if (activeTabId !== null && activeTabId !== tabId) {
     await stopTabSubtitles();
   }
 
-  const settings = await loadSettings();
+  const settings = await loadSavedSettings();
   const nextSettings: TinySubSettings = {
     ...settings,
     lang,
     translateTo: translateTo ?? settings.translateTo,
+    translationMode: translationMode ?? settings.translationMode,
   };
-  await saveSettings(nextSettings);
+  await persistSettings(nextSettings);
   const copy = getMessages(nextSettings.locale).overlay;
 
   try {
@@ -160,6 +158,7 @@ async function stopTabSubtitles(): Promise<TabSessionSnapshot> {
   currentStatus = 'idle';
   detectedLang = null;
   translationState = 'off';
+  translationEngine = 'none';
   lastErrorMessage = null;
 
   try {
@@ -193,6 +192,7 @@ async function handleOffscreenStatus(
   lastErrorMessage = message.errorMessage ?? null;
   if (message.detectedLang !== undefined) detectedLang = message.detectedLang;
   if (message.translationState !== undefined) translationState = message.translationState;
+  if (message.translationEngine !== undefined) translationEngine = message.translationEngine;
 
   if (message.status === 'error') {
     activeTabId = null;
@@ -277,25 +277,29 @@ async function handleBackgroundMessage(
     case 'GET_STATUS':
       return getSnapshot();
     case 'START_TAB_SUBTITLES':
-      return startTabSubtitles(message.tabId, message.lang, message.title, message.translateTo);
+      return startTabSubtitles({
+        tabId: message.tabId,
+        lang: message.lang,
+        title: message.title,
+        translateTo: message.translateTo,
+        translationMode: message.translationMode,
+      });
     case 'STOP_TAB_SUBTITLES':
       return stopTabSubtitles();
     case 'UPDATE_SETTINGS':
-      await saveSettings(message.settings);
-      currentTranslateTo = message.settings.translateTo;
+      await persistSettings(message.settings);
       if (activeTabId !== null) {
-        await sendToOverlay(activeTabId, {
-          target: 'overlay',
-          type: 'OVERLAY_STYLE',
-          fontSizePx: message.settings.fontSizePx,
-          backdrop: message.settings.backdrop,
-          locale: message.settings.locale,
-        });
-        await pushTranslationTargetToOffscreen(message.settings.translateTo);
+        await syncOverlayStyle(activeTabId, message.settings);
+        await pushTranslationTargetToOffscreen(
+          message.settings.translateTo,
+          message.settings.translationMode,
+        );
       }
       return { ok: true };
     case 'RETRY_TRANSLATION':
-      if (activeTabId !== null) await pushTranslationTargetToOffscreen(currentTranslateTo);
+      if (activeTabId !== null) {
+        await pushTranslationTargetToOffscreen(currentTranslateTo, currentTranslationMode);
+      }
       return { ok: true };
     case 'SEEK_TAB_VIDEO':
       return seekTabVideo(message.tabId, message.seconds);

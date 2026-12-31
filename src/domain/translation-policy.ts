@@ -1,6 +1,8 @@
 import {
   LANGUAGE_PACKS,
+  type SubtitleDisplayMode,
   type TinyAsrLanguageCode,
+  type TranslationMode,
   type TranslationTargetLanguage,
 } from './tinyasr.types';
 
@@ -9,8 +11,14 @@ export interface TranslationPair {
   readonly targetLanguage: string;
 }
 
+export interface OverlayVisibility {
+  readonly hideBox: boolean;
+  readonly showOriginal: boolean;
+  readonly showTranslated: boolean;
+  readonly translatedPrimary: boolean;
+}
+
 const SUPPORTED_CODES = new Set<string>(LANGUAGE_PACKS.map((pack) => pack.code));
-const MIN_LIVE_WORDS_TO_APPEND = 2;
 
 export const LID_CANDIDATES_CSV = LANGUAGE_PACKS.map((pack) => pack.code).join(',');
 
@@ -33,6 +41,58 @@ export function resolveTranslationPair(
   return { sourceLanguage, targetLanguage };
 }
 
+export function resolveTranslationMode(value: unknown): TranslationMode {
+  return value === 'fast' ? 'fast' : 'ai';
+}
+
+export function resolveSubtitleDisplayMode(value: unknown): SubtitleDisplayMode {
+  if (value === 'both' || value === 'original' || value === 'translated' || value === 'hidden') {
+    return value;
+  }
+  return 'both';
+}
+
+export function resolveEffectiveDisplayMode(
+  displayMode: SubtitleDisplayMode,
+  translateTo: TranslationTargetLanguage,
+): SubtitleDisplayMode {
+  if (displayMode === 'hidden') return 'hidden';
+  if (translateTo === 'off') return 'original';
+  return displayMode;
+}
+
+export function resolveOverlayVisibility(
+  displayMode: SubtitleDisplayMode,
+  hasOriginal: boolean,
+  hasTranslated: boolean,
+): OverlayVisibility {
+  if (displayMode === 'hidden') {
+    return { hideBox: true, showOriginal: false, showTranslated: false, translatedPrimary: false };
+  }
+  if (displayMode === 'original') {
+    return {
+      hideBox: !hasOriginal,
+      showOriginal: hasOriginal,
+      showTranslated: false,
+      translatedPrimary: false,
+    };
+  }
+  if (displayMode === 'translated') {
+    return {
+      hideBox: !hasTranslated,
+      showOriginal: false,
+      showTranslated: hasTranslated,
+      translatedPrimary: true,
+    };
+  }
+  return {
+    hideBox: !hasOriginal && !hasTranslated,
+    showOriginal: hasOriginal,
+    showTranslated: hasTranslated,
+    translatedPrimary: false,
+  };
+}
+
 export function resolveSupportedLidLanguage(rawCode: string): TinyAsrLanguageCode | null {
   const trimmed = rawCode.trim();
   if (!trimmed) return null;
@@ -44,18 +104,7 @@ export function resolveSupportedLidLanguage(rawCode: string): TinyAsrLanguageCod
   return null;
 }
 
-function countWords(text: string): number {
-  const trimmed = text.trim();
-  if (!trimmed) return 0;
-  return trimmed.split(/\s+/).length;
-}
-
-/** Ưu tiên dịch theo cụm câu hoàn chỉnh để tránh bản dịch bị giật/cứng vì mảnh 1 từ chưa dứt. */
-export function buildOverlayTranslationSource(committedLine: string, liveLine: string): string {
-  const committed = committedLine.trim();
-  const live = liveLine.trim();
-  if (!committed) return countWords(live) >= MIN_LIVE_WORDS_TO_APPEND ? live : '';
-  if (!live) return committed;
-  if (countWords(live) < MIN_LIVE_WORDS_TO_APPEND) return committed;
-  return `${committed} ${live}`;
+/** Chỉ dịch phần câu đã chốt để tránh dính lỗi đồng âm trên chữ xám đang đoán dở. */
+export function buildOverlayTranslationSource(committedLine: string): string {
+  return committedLine.trim();
 }

@@ -1,5 +1,13 @@
-import { Captions, Download, PanelRightOpen, Play, Square } from 'lucide-react';
-import { useMemo, type ReactElement } from 'react';
+import {
+  Captions,
+  ChevronDown,
+  Download,
+  PanelRightOpen,
+  Play,
+  SlidersHorizontal,
+  Square,
+} from 'lucide-react';
+import { useMemo, useState, type ReactElement } from 'react';
 import { getMessages, type AppMessages } from '../../domain/i18n';
 import {
   getLanguagePack,
@@ -10,15 +18,22 @@ import {
   type TinyAsrInputLanguage,
   type TinyAsrLanguageCode,
   type TinySubSettings,
+  type TranslationMode,
   type TranslationState,
   type TranslationTargetLanguage,
 } from '../../domain/tinyasr.types';
 import { Button } from '../components/button';
+import { DisplayModeControl } from '../components/display-mode-control';
 import { InlineAlert } from '../components/inline-alert';
 import { LocaleToggle } from '../components/locale-toggle';
-import { SegmentedGroup, type SegmentedOption } from '../components/segmented-group';
+import {
+  InlineSegmentedSwitch,
+  SegmentedGroup,
+  type SegmentedOption,
+} from '../components/segmented-group';
 import { Select, type SelectOption } from '../components/select';
 import { StatusPill } from '../components/status-pill';
+import { cn } from '../lib/cn';
 import { usePopupSession } from './use-popup-session';
 
 function PopupHeader(props: {
@@ -60,6 +75,10 @@ function buildPopupOptions(copy: AppMessages['popup']) {
     { value: 'off', label: copy.translateOffLabel, badge: 'OFF' },
     ...LANGUAGE_PACKS.map((pack) => ({ value: pack.code, label: pack.label, badge: pack.badge })),
   ];
+  const translationModeOptions: readonly SegmentedOption<TranslationMode>[] = [
+    { value: 'fast', label: copy.translationModeFastShort, title: copy.translationModeFast },
+    { value: 'ai', label: copy.translationModeAiShort, title: copy.translationModeAi },
+  ];
   const fontSizeOptions: readonly SegmentedOption<number>[] = [
     { value: 16, label: copy.fontSmall },
     { value: 20, label: copy.fontMedium },
@@ -71,16 +90,92 @@ function buildPopupOptions(copy: AppMessages['popup']) {
     { value: 'solid', label: copy.backdropSolid },
     { value: 'outline', label: copy.backdropOutline },
   ];
-  return { languageOptions, translateOptions, fontSizeOptions, backdropOptions };
+  return {
+    languageOptions,
+    translateOptions,
+    translationModeOptions,
+    fontSizeOptions,
+    backdropOptions,
+  };
 }
 
-function PopupSettingsCard({
-  settings,
-  copy,
-  lockLanguage,
-  onUpdate,
-}: PopupSettingsCardProps): ReactElement {
+function resolveBackdropLabel(backdrop: SubtitleBackdropStyle, copy: AppMessages['popup']): string {
+  if (backdrop === 'solid') return copy.backdropSolid;
+  if (backdrop === 'outline') return copy.backdropOutline;
+  return copy.backdropGlass;
+}
+
+function PopupAppearanceAccordion(props: {
+  readonly settings: TinySubSettings;
+  readonly copy: AppMessages['popup'];
+  readonly fontSizeOptions: readonly SegmentedOption<number>[];
+  readonly backdropOptions: readonly SegmentedOption<SubtitleBackdropStyle>[];
+  readonly onUpdate: (patch: Partial<TinySubSettings>) => void;
+}): ReactElement {
+  const [open, setOpen] = useState(false);
+  const summary = `${props.settings.fontSizePx}px · ${resolveBackdropLabel(props.settings.backdrop, props.copy)}`;
+
+  return (
+    <div className="border-t border-border-subtle pt-2.5">
+      <Button
+        variant="plain"
+        size="none"
+        fullWidth
+        aria-expanded={open}
+        onClick={() => setOpen((prev) => !prev)}
+        className="justify-between rounded-lg px-2 py-1.5 text-xs text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary"
+      >
+        <span className="inline-flex items-center gap-1.5 font-medium">
+          <SlidersHorizontal className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
+          <span>{props.copy.appearanceLabel}</span>
+        </span>
+        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-ink-muted tabular-nums">
+          <span>{summary}</span>
+          <ChevronDown
+            className={cn(
+              'h-3.5 w-3.5 transition-transform duration-150 ease-out',
+              open ? 'rotate-180' : '',
+            )}
+            aria-hidden="true"
+          />
+        </span>
+      </Button>
+
+      {open && (
+        <div className="mt-2.5 flex flex-col gap-2.5">
+          <SegmentedGroup
+            label={props.copy.fontSizeLabel}
+            valueLabel={`${props.settings.fontSizePx}px`}
+            options={props.fontSizeOptions}
+            value={props.settings.fontSizePx}
+            onChange={(fontSizePx) => props.onUpdate({ fontSizePx })}
+          />
+          <SegmentedGroup
+            label={props.copy.backdropLabel}
+            options={props.backdropOptions}
+            value={props.settings.backdrop}
+            onChange={(backdrop) => props.onUpdate({ backdrop })}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PopupSettingsCard({ settings, copy, lockLanguage, onUpdate }: PopupSettingsCardProps): ReactElement {
   const opts = useMemo(() => buildPopupOptions(copy), [copy]);
+  const bilingual = settings.translateTo !== 'off';
+  let modePill: ReactElement | undefined;
+  if (bilingual) {
+    modePill = (
+      <InlineSegmentedSwitch
+        ariaLabel={copy.translationModeLabel}
+        options={opts.translationModeOptions}
+        value={settings.translationMode}
+        onChange={(translationMode) => onUpdate({ translationMode })}
+      />
+    );
+  }
 
   return (
     <section
@@ -98,24 +193,25 @@ function PopupSettingsCard({
       />
       <Select
         label={copy.translateLabel}
+        labelAction={modePill}
         options={opts.translateOptions}
         value={settings.translateTo}
         searchPlaceholder={copy.searchTargetPlaceholder}
         emptyLabel={copy.noLangMatch}
         onChange={(translateTo) => onUpdate({ translateTo })}
       />
-      <SegmentedGroup
-        label={copy.fontSizeLabel}
-        valueLabel={`${settings.fontSizePx}px`}
-        options={opts.fontSizeOptions}
-        value={settings.fontSizePx}
-        onChange={(fontSizePx) => onUpdate({ fontSizePx })}
+      <DisplayModeControl
+        locale={settings.locale}
+        value={settings.displayMode}
+        bilingual={bilingual}
+        onChange={(displayMode) => onUpdate({ displayMode })}
       />
-      <SegmentedGroup
-        label={copy.backdropLabel}
-        options={opts.backdropOptions}
-        value={settings.backdrop}
-        onChange={(backdrop) => onUpdate({ backdrop })}
+      <PopupAppearanceAccordion
+        settings={settings}
+        copy={copy}
+        fontSizeOptions={opts.fontSizeOptions}
+        backdropOptions={opts.backdropOptions}
+        onUpdate={onUpdate}
       />
     </section>
   );

@@ -11,6 +11,22 @@ export interface AppMessages {
     readonly translateLabel: string;
     readonly translateOffLabel: string;
     readonly searchTargetPlaceholder: string;
+    readonly translationModeLabel: string;
+    readonly translationModeFast: string;
+    readonly translationModeAi: string;
+    readonly translationModeFastShort: string;
+    readonly translationModeAiShort: string;
+    readonly displayModeLabel: string;
+    readonly displayModeBoth: string;
+    readonly displayModeOriginal: string;
+    readonly displayModeTranslated: string;
+    readonly displayModeHidden: string;
+    readonly displayModeShow: string;
+    readonly displayToggleOriginal: string;
+    readonly displayToggleTranslated: string;
+    readonly displayToggleOriginalShort: string;
+    readonly displayToggleTranslatedShort: string;
+    readonly appearanceLabel: string;
     readonly noLangMatch: string;
     readonly fontSizeLabel: string;
     readonly fontSmall: string;
@@ -84,6 +100,22 @@ const VI_MESSAGES: AppMessages = {
     translateLabel: 'Dịch song ngữ (trên máy)',
     translateOffLabel: 'Tắt dịch (Ngôn ngữ gốc)',
     searchTargetPlaceholder: 'Chọn ngôn ngữ dịch…',
+    translationModeLabel: 'Chế độ dịch',
+    translationModeFast: 'Nhanh & Nhẹ',
+    translationModeAi: 'Tự nhiên (AI)',
+    translationModeFastShort: 'Nhanh',
+    translationModeAiShort: 'AI',
+    displayModeLabel: 'Hiển thị trên video',
+    displayModeBoth: 'Cả hai',
+    displayModeOriginal: 'Chỉ gốc',
+    displayModeTranslated: 'Chỉ dịch',
+    displayModeHidden: 'Ẩn',
+    displayModeShow: 'Hiện',
+    displayToggleOriginal: 'Phụ đề gốc',
+    displayToggleTranslated: 'Bản dịch',
+    displayToggleOriginalShort: 'Gốc',
+    displayToggleTranslatedShort: 'Dịch',
+    appearanceLabel: 'Giao diện phụ đề',
     noLangMatch: 'Không tìm thấy ngôn ngữ phù hợp',
     fontSizeLabel: 'Cỡ chữ phụ đề',
     fontSmall: 'Nhỏ',
@@ -157,6 +189,22 @@ const EN_MESSAGES: AppMessages = {
     translateLabel: 'Bilingual translation (on-device)',
     translateOffLabel: 'Off (Original only)',
     searchTargetPlaceholder: 'Search target language…',
+    translationModeLabel: 'Translation mode',
+    translationModeFast: 'Fast & Light',
+    translationModeAi: 'Natural (AI)',
+    translationModeFastShort: 'Fast',
+    translationModeAiShort: 'AI',
+    displayModeLabel: 'Video subtitles',
+    displayModeBoth: 'Both',
+    displayModeOriginal: 'Original',
+    displayModeTranslated: 'Trans.',
+    displayModeHidden: 'Hide',
+    displayModeShow: 'Show',
+    displayToggleOriginal: 'Original',
+    displayToggleTranslated: 'Translation',
+    displayToggleOriginalShort: 'Orig.',
+    displayToggleTranslatedShort: 'Trans.',
+    appearanceLabel: 'Subtitle style',
     noLangMatch: 'No matching language',
     fontSizeLabel: 'Subtitle size',
     fontSmall: 'Small',

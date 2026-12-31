@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { WorkerEvent } from '../../domain/tinyasr.types';
+import type { ChromeLanguageModelSession } from '../gemini-nano-translator';
 import { TinyAsrWorkerController, type TinyAsrWasmExports } from '../tinyasr-wasm.bridge';
 import { TinyLidWasmBridge, type TinyLidWasmExports } from '../tinylid-wasm.bridge';
 import {
@@ -141,11 +142,11 @@ describe('engine/translator.service', () => {
       },
     };
 
-    expect(await inspectTranslationState('en', 'vi', mockScope)).toBe('needs_download');
+    expect(await inspectTranslationState('en', 'vi', { scope: mockScope })).toBe('needs_download');
     const service = new OnDeviceTranslatorService(mockScope);
     expect(await service.configure('en', 'vi')).toBe('needs_download');
 
-    expect(await prepareTranslationPack('en', 'vi', mockScope)).toBe('ready');
+    expect(await prepareTranslationPack('en', 'vi', { scope: mockScope })).toBe('ready');
     expect(destroySpy).toHaveBeenCalledTimes(1);
 
     expect(await service.configure('en', 'vi')).toBe('ready');
@@ -159,7 +160,7 @@ describe('engine/translator.service', () => {
 
   it('degrades gracefully when Translator API is missing or unavailable (TC-07)', async () => {
     expect(getChromeTranslatorApi({})).toBeNull();
-    expect(await prepareTranslationPack('en', 'vi', {})).toBe('unavailable');
+    expect(await prepareTranslationPack('en', 'vi', { scope: {} })).toBe('unavailable');
 
     const unavailableScope = {
       Translator: {
@@ -170,5 +171,120 @@ describe('engine/translator.service', () => {
     const service = new OnDeviceTranslatorService(unavailableScope);
     expect(await service.configure('en', 'vi')).toBe('unavailable');
     expect(await service.translate('Hello')).toBe('');
+  });
+
+  it('prefers Chrome LanguageModel (Gemini Nano) with clone isolation and falls back to Translator on error', async () => {
+    const cloneDestroySpy = vi.fn();
+    const baseDestroySpy = vi.fn();
+    const fallbackDestroySpy = vi.fn();
+    let mode: 'ok' | 'clone_throw' | 'echo' = 'ok';
+
+    const mockScope = {
+      LanguageModel: {
+        availability: vi.fn(async () => 'available' as const),
+        create: vi.fn(async () => ({
+          prompt: vi.fn(),
+          destroy: baseDestroySpy,
+          clone: vi.fn(async () => {
+            if (mode === 'clone_throw') throw new Error('clone unsupported');
+            return {
+              prompt: vi.fn(async (input: string) =>
+                mode === 'echo' ? input : `"AI:${input}"`,
+              ),
+              destroy: cloneDestroySpy,
+            };
+          }),
+        })),
+      },
+      Translator: {
+        availability: vi.fn(async () => 'available' as const),
+        create: vi.fn(async () => ({
+          translate: vi.fn(async (input: string) => `NMT:${input}`),
+          destroy: fallbackDestroySpy,
+        })),
+      },
+    };
+
+    const service = new OnDeviceTranslatorService(mockScope);
+    expect(await service.configure('en', 'vi', 'ai')).toBe('ready');
+    expect(service.getActiveEngine()).toBe('nano');
+    expect(mockScope.LanguageModel.availability).toHaveBeenCalledWith({
+      expectedInputs: [{ type: 'text', languages: ['en'] }],
+      expectedOutputs: [{ type: 'text', languages: ['en'] }],
+    });
+    expect(mockScope.LanguageModel.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        expectedInputs: [{ type: 'text', languages: ['en'] }],
+        expectedOutputs: [{ type: 'text', languages: ['en'] }],
+      }),
+    );
+
+    expect(await service.translate('Hello world')).toBe('AI:Hello world');
+    expect(cloneDestroySpy).toHaveBeenCalledTimes(1);
+
+    mode = 'clone_throw';
+    expect(await service.translate('Second sentence')).toBe('NMT:Second sentence');
+
+    mode = 'echo';
+    expect(await service.translate('Third sentence')).toBe('NMT:Third sentence');
+    expect(cloneDestroySpy).toHaveBeenCalledTimes(2);
+
+    // Live switch to 'fast' immediately disposes Nano session and switches engine to Translator (TC-M5)
+    expect(await service.configure('en', 'vi', 'fast')).toBe('ready');
+    expect(service.getActiveEngine()).toBe('translator');
+    expect(baseDestroySpy).toHaveBeenCalledTimes(1);
+    expect(await service.translate('Fast line')).toBe('NMT:Fast line');
+
+    service.dispose();
+    expect(fallbackDestroySpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('skips LanguageModel completely in fast mode and destroys late Nano sessions on race (TC-M2, TC-M3, TC-M4)', async () => {
+    const nanoAvail = vi.fn(async () => 'available' as const);
+    const deferred: { resolve: ((session: ChromeLanguageModelSession) => void) | null } = {
+      resolve: null,
+    };
+    const lateNanoDestroy = vi.fn();
+    const nanoCreate = vi.fn(
+      () =>
+        new Promise<ChromeLanguageModelSession>((resolve) => {
+          deferred.resolve = resolve;
+        }),
+    );
+
+    const mockScope = {
+      LanguageModel: { availability: nanoAvail, create: nanoCreate },
+      Translator: {
+        availability: vi.fn(async () => 'available' as const),
+        create: vi.fn(async () => ({
+          translate: vi.fn(async (input: string) => `FAST:${input}`),
+          destroy: vi.fn(),
+        })),
+      },
+    };
+
+    expect(await inspectTranslationState('en', 'vi', { mode: 'fast', scope: mockScope })).toBe('ready');
+    expect(await prepareTranslationPack('en', 'vi', { mode: 'fast', scope: mockScope })).toBe('ready');
+    expect(nanoAvail).not.toHaveBeenCalled();
+    expect(nanoCreate).not.toHaveBeenCalled();
+
+    const service = new OnDeviceTranslatorService(mockScope);
+    expect(await service.configure('en', 'vi', 'fast')).toBe('ready');
+    expect(service.getActiveEngine()).toBe('translator');
+    expect(nanoCreate).not.toHaveBeenCalled();
+
+    // Start slow 'ai' configure, then switch back to 'fast' before Nano finishes creating
+    const pendingAi = service.configure('en', 'vi', 'ai');
+    await Promise.resolve();
+    expect(await service.configure('en', 'vi', 'fast')).toBe('ready');
+    expect(service.getActiveEngine()).toBe('translator');
+
+    deferred.resolve?.({ prompt: vi.fn(), destroy: lateNanoDestroy });
+    await pendingAi;
+    expect(lateNanoDestroy).toHaveBeenCalledTimes(1);
+    expect(service.getActiveEngine()).toBe('translator');
+    expect(await service.translate('Zero leak')).toBe('FAST:Zero leak');
+
+    service.dispose();
   });
 });

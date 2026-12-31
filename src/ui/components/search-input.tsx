@@ -20,7 +20,7 @@ export interface SearchInputProps {
 
 const VARIANT_CLASSES: Readonly<Record<SearchInputVariant, string>> = {
   outlined:
-    'h-9 rounded-xl border border-border-strong bg-surface-card px-2.5 focus-within:ring-2 focus-within:ring-accent-ring',
+    'h-9 rounded-xl border border-border-strong bg-surface-card px-2.5 transition-[border-color,box-shadow] duration-150 ease-out hover:border-accent-ring/60 focus-within:ring-2 focus-within:ring-accent-ring',
   embedded: 'border-b border-border-subtle px-2.5 py-2 focus-within:bg-surface-subtle',
 };
 

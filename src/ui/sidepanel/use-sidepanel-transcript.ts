@@ -7,14 +7,21 @@ import {
   type AppLocale,
   type RuntimeMessage,
   type SessionTranscriptRecord,
+  type SubtitleDisplayMode,
   type SubtitleSessionStatus,
   type TabSessionSnapshot,
   type TinyAsrLanguageCode,
   type TinySubSettings,
   type TranscriptCue,
+  type TranslationEngine,
+  type TranslationMode,
   type TranslationState,
   type TranslationTargetLanguage,
 } from '../../domain/tinyasr.types';
+import {
+  resolveSubtitleDisplayMode,
+  resolveTranslationMode,
+} from '../../domain/translation-policy';
 import { prepareTranslationPack } from '../../engine/translator.service';
 
 const SETTINGS_STORAGE_KEY = 'tinysub_settings';
@@ -25,6 +32,11 @@ interface LivePreviewState {
   readonly translatedLine: string;
 }
 
+interface SyncedUiPrefs {
+  readonly locale: AppLocale;
+  readonly displayMode: SubtitleDisplayMode;
+}
+
 const EMPTY_LIVE_PREVIEW: LivePreviewState = { liveLine: '', translatedLine: '' };
 
 const INITIAL_SNAPSHOT: TabSessionSnapshot = {
@@ -33,7 +45,9 @@ const INITIAL_SNAPSHOT: TabSessionSnapshot = {
   lang: DEFAULT_SETTINGS.lang,
   detectedLang: null,
   translateTo: DEFAULT_SETTINGS.translateTo,
+  translationMode: DEFAULT_SETTINGS.translationMode,
   translationState: 'off',
+  translationEngine: 'none',
   errorMessage: null,
 };
 
@@ -56,14 +70,35 @@ async function readSavedSettings(): Promise<TinySubSettings> {
     locale: resolveLocale(saved?.locale),
     lang: saved?.lang ?? DEFAULT_SETTINGS.lang,
     translateTo: saved?.translateTo ?? DEFAULT_SETTINGS.translateTo,
+    translationMode: resolveTranslationMode(saved?.translationMode),
+    displayMode: resolveSubtitleDisplayMode(saved?.displayMode),
     fontSizePx: saved?.fontSizePx ?? DEFAULT_SETTINGS.fontSizePx,
     backdrop: saved?.backdrop ?? DEFAULT_SETTINGS.backdrop,
   };
 }
 
+async function persistSettingsPatch(patch: Partial<TinySubSettings>): Promise<void> {
+  const saved = await readSavedSettings();
+  await sendBackground({
+    target: 'background',
+    type: 'UPDATE_SETTINGS',
+    settings: { ...saved, ...patch },
+  });
+}
+
+async function requestTabSeek(tabId: number, seconds: number): Promise<boolean> {
+  const res = await sendBackground<{ readonly ok: boolean }>({
+    target: 'background',
+    type: 'SEEK_TAB_VIDEO',
+    tabId,
+    seconds,
+  });
+  return res.ok;
+}
+
 function attachTranscriptListeners(
   onRecord: (record: SessionTranscriptRecord) => void,
-  onLocale: (locale: AppLocale) => void,
+  onPrefs: (prefs: SyncedUiPrefs) => void,
   onPreview: (preview: LivePreviewState) => void,
 ): () => void {
   const handleStorageChange = (
@@ -79,7 +114,12 @@ function attachTranscriptListeners(
     }
     if (areaName === 'local') {
       const saved = changes[SETTINGS_STORAGE_KEY]?.newValue as Partial<TinySubSettings> | undefined;
-      if (saved?.locale) onLocale(resolveLocale(saved.locale));
+      if (saved) {
+        onPrefs({
+          locale: resolveLocale(saved.locale),
+          displayMode: resolveSubtitleDisplayMode(saved.displayMode),
+        });
+      }
     }
   };
 
@@ -100,11 +140,11 @@ function attachTranscriptListeners(
 
 function useTranscriptSubscriptions(handlers: {
   readonly onRecord: (record: SessionTranscriptRecord) => void;
-  readonly onLocale: (locale: AppLocale) => void;
+  readonly onPrefs: (prefs: SyncedUiPrefs) => void;
   readonly onSnapshot: (snap: TabSessionSnapshot) => void;
   readonly onPreview: (preview: LivePreviewState) => void;
 }): void {
-  const { onRecord, onLocale, onSnapshot, onPreview } = handlers;
+  const { onRecord, onPrefs, onSnapshot, onPreview } = handlers;
 
   useEffect(() => {
     let disposed = false;
@@ -117,12 +157,12 @@ function useTranscriptSubscriptions(handlers: {
       ]);
       if (disposed) return;
       onRecord(stored);
-      onLocale(savedSettings.locale);
+      onPrefs({ locale: savedSettings.locale, displayMode: savedSettings.displayMode });
       onSnapshot(snapshot);
     };
     void hydrate();
 
-    const detachListeners = attachTranscriptListeners(onRecord, onLocale, onPreview);
+    const detachListeners = attachTranscriptListeners(onRecord, onPrefs, onPreview);
     const pollId = window.setInterval(() => {
       void sendBackground<TabSessionSnapshot>({ target: 'background', type: 'GET_STATUS' })
         .then((snap) => {
@@ -140,21 +180,24 @@ function useTranscriptSubscriptions(handlers: {
       window.clearInterval(pollId);
       detachListeners();
     };
-  }, [onRecord, onLocale, onSnapshot, onPreview]);
+  }, [onRecord, onPrefs, onSnapshot, onPreview]);
 }
 
 export interface SidePanelTranscriptState {
   readonly record: SessionTranscriptRecord;
   readonly locale: AppLocale;
+  readonly displayMode: SubtitleDisplayMode;
   readonly status: SubtitleSessionStatus;
   readonly detectedLang: TinyAsrLanguageCode | null;
   readonly translateTo: TranslationTargetLanguage;
   readonly translationState: TranslationState;
+  readonly translationEngine: TranslationEngine;
   readonly downloadingPack: boolean;
   readonly liveLine: string;
   readonly liveTranslatedLine: string;
   readonly actionError: string | null;
   readonly toggleLocale: () => Promise<void>;
+  readonly setDisplayMode: (mode: SubtitleDisplayMode) => Promise<void>;
   readonly seekToCue: (cue: TranscriptCue) => Promise<void>;
   readonly toggleBookmark: (cueId: string) => Promise<void>;
   readonly clearTranscript: () => Promise<void>;
@@ -167,32 +210,37 @@ interface TranscriptActionParams {
   readonly locale: AppLocale;
   readonly detectedLang: TinyAsrLanguageCode | null;
   readonly translateTo: TranslationTargetLanguage;
-  readonly setLocale: (locale: AppLocale) => void;
+  readonly translationMode: TranslationMode;
+  readonly setPrefs: (updater: (cur: SyncedUiPrefs) => SyncedUiPrefs) => void;
   readonly setActionError: (msg: string | null) => void;
 }
 
 function useTranscriptActions(params: TranscriptActionParams) {
-  const { tabId, locale, detectedLang, translateTo, setLocale, setActionError } = params;
+  const { tabId, locale, detectedLang, translateTo, translationMode } = params;
+  const { setPrefs, setActionError } = params;
   const [downloadingPack, setDownloadingPack] = useState(false);
 
   const toggleLocale = useCallback(async (): Promise<void> => {
     const nextLocale: AppLocale = locale === 'vi' ? 'en' : 'vi';
-    setLocale(nextLocale);
-    const saved = await readSavedSettings();
-    await sendBackground({ target: 'background', type: 'UPDATE_SETTINGS', settings: { ...saved, locale: nextLocale } });
-  }, [locale, setLocale]);
+    setPrefs((cur) => ({ ...cur, locale: nextLocale }));
+    await persistSettingsPatch({ locale: nextLocale });
+  }, [locale, setPrefs]);
+
+  const setDisplayMode = useCallback(
+    async (mode: SubtitleDisplayMode): Promise<void> => {
+      setPrefs((cur) => ({ ...cur, displayMode: mode }));
+      await persistSettingsPatch({ displayMode: mode });
+    },
+    [setPrefs],
+  );
 
   const seekToCue = useCallback(
     async (cue: TranscriptCue): Promise<void> => {
       if (!cue.seekable || tabId === null) return;
       setActionError(null);
-      const res = await sendBackground<{ readonly ok: boolean }>({
-        target: 'background',
-        type: 'SEEK_TAB_VIDEO',
-        tabId,
-        seconds: cue.startSec,
-      });
-      if (!res.ok) setActionError(getMessages(locale).sidepanel.seekFailedError);
+      if (!(await requestTabSeek(tabId, cue.startSec))) {
+        setActionError(getMessages(locale).sidepanel.seekFailedError);
+      }
     },
     [tabId, locale, setActionError],
   );
@@ -212,20 +260,23 @@ function useTranscriptActions(params: TranscriptActionParams) {
     setDownloadingPack(true);
     setActionError(null);
     try {
-      const state = await prepareTranslationPack(detectedLang, translateTo);
+      const state = await prepareTranslationPack(detectedLang, translateTo, { mode: translationMode });
       if (state === 'unavailable') setActionError(getMessages(locale).popup.translationUnavailable);
       else await sendBackground({ target: 'background', type: 'RETRY_TRANSLATION' });
     } finally {
       setDownloadingPack(false);
     }
-  }, [detectedLang, translateTo, locale, setActionError]);
+  }, [detectedLang, translateTo, translationMode, locale, setActionError]);
 
-  return { downloadingPack, toggleLocale, seekToCue, toggleBookmark, clearTranscript, downloadTranslationPack };
+  return { downloadingPack, toggleLocale, setDisplayMode, seekToCue, toggleBookmark, clearTranscript, downloadTranslationPack };
 }
 
 export function useSidePanelTranscript(): SidePanelTranscriptState {
   const [record, setRecord] = useState<SessionTranscriptRecord>(EMPTY_SESSION_TRANSCRIPT);
-  const [locale, setLocale] = useState<AppLocale>(() => detectDefaultLocale());
+  const [prefs, setPrefs] = useState<SyncedUiPrefs>(() => ({
+    locale: detectDefaultLocale(),
+    displayMode: DEFAULT_SETTINGS.displayMode,
+  }));
   const [snapshot, setSnapshot] = useState<TabSessionSnapshot>(INITIAL_SNAPSHOT);
   const [preview, setPreview] = useState<LivePreviewState>(EMPTY_LIVE_PREVIEW);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -237,27 +288,30 @@ export function useSidePanelTranscript(): SidePanelTranscriptState {
 
   useTranscriptSubscriptions({
     onRecord: setRecord,
-    onLocale: setLocale,
+    onPrefs: setPrefs,
     onSnapshot: handleSnapshot,
     onPreview: setPreview,
   });
 
   const actions = useTranscriptActions({
     tabId: record.tabId,
-    locale,
+    locale: prefs.locale,
     detectedLang: snapshot.detectedLang,
     translateTo: snapshot.translateTo,
-    setLocale,
+    translationMode: snapshot.translationMode,
+    setPrefs,
     setActionError,
   });
 
   return {
     record,
-    locale,
+    locale: prefs.locale,
+    displayMode: prefs.displayMode,
     status: snapshot.status,
     detectedLang: snapshot.detectedLang,
     translateTo: snapshot.translateTo,
     translationState: snapshot.translationState,
+    translationEngine: snapshot.translationEngine,
     liveLine: preview.liveLine,
     liveTranslatedLine: preview.translatedLine,
     actionError,

@@ -4,6 +4,7 @@ import { cn } from '../lib/cn';
 export interface SegmentedOption<T extends string | number> {
   readonly value: T;
   readonly label: string;
+  readonly title?: string;
 }
 
 export interface SegmentedGroupProps<T extends string | number> {
@@ -40,18 +41,19 @@ function SegmentedItem<T extends string | number>({
 }: SegmentedItemProps<T>): ReactElement {
   const activeStyle = isSelected
     ? 'bg-surface-elevated text-ink-primary shadow-xs border border-border-strong font-semibold'
-    : 'border border-transparent text-ink-muted hover:text-ink-primary';
+    : 'border border-transparent text-ink-muted hover:bg-surface-hover/75 hover:text-ink-primary';
 
   return (
     <button
       type="button"
       role="radio"
       aria-checked={isSelected}
+      title={option.title}
       disabled={disabled}
       onClick={() => onSelect(option.value)}
       onKeyDown={onKeyDown}
       className={cn(
-        'h-7 rounded-lg px-2 text-xs font-medium select-none cursor-pointer tabular-nums',
+        'h-7 rounded-lg px-1.5 text-xs font-medium whitespace-nowrap select-none cursor-pointer tabular-nums',
         'transition-[background-color,color,box-shadow,border-color] duration-150 ease-out',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring',
         'disabled:opacity-50 disabled:cursor-not-allowed',
@@ -113,6 +115,53 @@ export function SegmentedGroup<T extends string | number>({
           />
         ))}
       </div>
+    </div>
+  );
+}
+
+export interface InlineSegmentedSwitchProps<T extends string> {
+  readonly ariaLabel: string;
+  readonly options: readonly SegmentedOption<T>[];
+  readonly value: T;
+  readonly onChange: (value: T) => void;
+}
+
+export function InlineSegmentedSwitch<T extends string>({
+  ariaLabel,
+  options,
+  value,
+  onChange,
+}: InlineSegmentedSwitchProps<T>): ReactElement {
+  return (
+    <div
+      role="radiogroup"
+      aria-label={ariaLabel}
+      className="inline-flex items-center gap-0.5 rounded-lg border border-border-subtle bg-surface-subtle p-0.5"
+    >
+      {options.map((option) => {
+        const selected = option.value === value;
+        const tone = selected
+          ? 'bg-surface-elevated text-accent-ink shadow-xs font-semibold'
+          : 'text-ink-muted hover:bg-surface-hover/80 hover:text-ink-primary font-medium';
+        return (
+          <button
+            key={option.value}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            title={option.title}
+            onClick={() => onChange(option.value)}
+            className={cn(
+              'h-5 rounded-md px-2 text-[10.5px] leading-none whitespace-nowrap cursor-pointer select-none',
+              'transition-[background-color,color,box-shadow] duration-150 ease-out',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring',
+              tone,
+            )}
+          >
+            {option.label}
+          </button>
+        );
+      })}
     </div>
   );
 }

@@ -8,6 +8,7 @@ import {
   useState,
   type KeyboardEvent,
   type ReactElement,
+  type ReactNode,
   type RefObject,
 } from 'react';
 import { cn } from '../lib/cn';
@@ -17,6 +18,7 @@ export type { SelectOption } from './select-popover';
 
 export interface SelectProps<T extends string> {
   readonly label: string;
+  readonly labelAction?: ReactNode;
   readonly options: readonly SelectOption<T>[];
   readonly value: T;
   readonly onChange: (value: T) => void;
@@ -104,7 +106,7 @@ function SelectTrigger<T extends string>({
       }}
       className={cn(
         'flex h-9 w-full items-center gap-2 rounded-xl border px-2.5 text-left text-[13px] cursor-pointer',
-        'bg-surface-card text-ink-primary border-border-strong hover:border-accent-ring',
+        'bg-surface-card text-ink-primary border-border-strong hover:bg-surface-subtle/70 hover:border-accent-ring',
         'transition-[border-color,background-color,box-shadow] duration-150 ease-out',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring',
         'disabled:opacity-55 disabled:cursor-not-allowed disabled:hover:border-border-strong',
@@ -251,6 +253,7 @@ function useSelectState<T extends string>(params: UseSelectStateParams<T>) {
 
 export function Select<T extends string>({
   label,
+  labelAction,
   options,
   value,
   onChange,
@@ -269,9 +272,12 @@ export function Select<T extends string>({
 
   return (
     <div ref={rootRef} className={cn('relative flex flex-col gap-1.5', className)}>
-      <span id={labelId} className="text-xs font-medium text-ink-secondary">
-        {label}
-      </span>
+      <div className="flex items-center justify-between gap-2">
+        <span id={labelId} className="text-xs font-medium text-ink-secondary">
+          {label}
+        </span>
+        {labelAction}
+      </div>
       <SelectTrigger
         triggerRef={triggerRef}
         labelId={labelId}

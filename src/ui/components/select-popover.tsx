@@ -52,7 +52,7 @@ function SelectOptionRow<T extends string>({
         'flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs cursor-pointer',
         'transition-[background-color,color] duration-100 ease-out',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring',
-        isHighlighted ? 'bg-surface-subtle text-ink-primary' : 'text-ink-secondary',
+        isHighlighted ? 'bg-surface-hover/75 text-ink-primary' : 'text-ink-secondary hover:bg-surface-hover/75 hover:text-ink-primary',
         isSelected ? 'font-semibold text-ink-primary' : 'font-medium',
       )}
     >

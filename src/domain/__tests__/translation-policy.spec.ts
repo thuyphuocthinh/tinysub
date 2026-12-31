@@ -6,7 +6,11 @@ import type { TranscriptCue } from '../tinyasr.types';
 import {
   buildOverlayTranslationSource,
   LID_CANDIDATES_CSV,
+  resolveEffectiveDisplayMode,
+  resolveOverlayVisibility,
+  resolveSubtitleDisplayMode,
   resolveSupportedLidLanguage,
+  resolveTranslationMode,
   resolveTranslationPair,
   toTranslatorBcp47,
 } from '../translation-policy';
@@ -22,6 +26,58 @@ describe('domain/translation-policy & bilingual export', () => {
     expect(resolveTranslationPair('zh-Hans', 'vi')).toEqual({
       sourceLanguage: 'zh',
       targetLanguage: 'vi',
+    });
+  });
+
+  it('resolves translation mode safely with ai default (TC-M1)', () => {
+    expect(resolveTranslationMode('fast')).toBe('fast');
+    expect(resolveTranslationMode('ai')).toBe('ai');
+    expect(resolveTranslationMode(undefined)).toBe('ai');
+    expect(resolveTranslationMode('unknown')).toBe('ai');
+  });
+
+  it('resolves subtitle display modes and overlay visibility across all 4 states (TC-V1..TC-V5)', () => {
+    expect(resolveSubtitleDisplayMode('both')).toBe('both');
+    expect(resolveSubtitleDisplayMode('original')).toBe('original');
+    expect(resolveSubtitleDisplayMode('translated')).toBe('translated');
+    expect(resolveSubtitleDisplayMode('hidden')).toBe('hidden');
+    expect(resolveSubtitleDisplayMode(undefined)).toBe('both');
+    expect(resolveSubtitleDisplayMode('legacy')).toBe('both');
+
+    expect(resolveEffectiveDisplayMode('translated', 'off')).toBe('original');
+    expect(resolveEffectiveDisplayMode('both', 'off')).toBe('original');
+    expect(resolveEffectiveDisplayMode('hidden', 'off')).toBe('hidden');
+    expect(resolveEffectiveDisplayMode('translated', 'vi')).toBe('translated');
+
+    expect(resolveOverlayVisibility('both', true, true)).toEqual({
+      hideBox: false,
+      showOriginal: true,
+      showTranslated: true,
+      translatedPrimary: false,
+    });
+    expect(resolveOverlayVisibility('original', true, true)).toEqual({
+      hideBox: false,
+      showOriginal: true,
+      showTranslated: false,
+      translatedPrimary: false,
+    });
+    expect(resolveOverlayVisibility('translated', true, true)).toEqual({
+      hideBox: false,
+      showOriginal: false,
+      showTranslated: true,
+      translatedPrimary: true,
+    });
+    expect(resolveOverlayVisibility('translated', true, false)).toEqual({
+      hideBox: true,
+      showOriginal: false,
+      showTranslated: false,
+      translatedPrimary: true,
+    });
+    expect(resolveOverlayVisibility('hidden', true, true)).toEqual({
+      hideBox: true,
+      showOriginal: false,
+      showTranslated: false,
+      translatedPrimary: false,
     });
   });
 
@@ -82,15 +138,9 @@ describe('domain/translation-policy & bilingual export', () => {
     );
   });
 
-  it('builds cohesive overlay translation sources skipping 1-word live tails', () => {
-    expect(buildOverlayTranslationSource('', 'Hi')).toBe('');
-    expect(buildOverlayTranslationSource('', 'Hello everyone')).toBe('Hello everyone');
-    expect(buildOverlayTranslationSource('We are starting now.', 'and')).toBe(
-      'We are starting now.',
-    );
-    expect(buildOverlayTranslationSource('We are starting now.', 'let us check')).toBe(
-      'We are starting now. let us check',
-    );
+  it('uses committedLine only for overlay translation source to avoid homophone slips', () => {
+    expect(buildOverlayTranslationSource('')).toBe('');
+    expect(buildOverlayTranslationSource('  We are starting now.  ')).toBe('We are starting now.');
   });
 
   it('resolves VI and EN UI locales and returns complete message tables', () => {
@@ -103,6 +153,10 @@ describe('domain/translation-policy & bilingual export', () => {
     const vi = getMessages('vi');
     const en = getMessages('en');
     expect(vi.popup.startButton).not.toBe(en.popup.startButton);
+    expect(vi.popup.translationModeFast).toBe('Nhanh & Nhẹ');
+    expect(en.popup.translationModeFast).toBe('Fast & Light');
+    expect(vi.popup.displayModeTranslated).toBe('Chỉ dịch');
+    expect(en.popup.displayModeTranslated).toBe('Trans.');
     expect(vi.overlay.jumpedTo('01:20')).toBe('Tua tới 01:20');
     expect(en.overlay.jumpedTo('01:20')).toBe('Jumped to 01:20');
     expect(en.sidepanel.tabBookmarks(3)).toBe('Saved (3)');

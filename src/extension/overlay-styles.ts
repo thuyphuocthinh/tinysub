@@ -75,6 +75,12 @@ export const OVERLAY_STYLES = `
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+.ts-box[data-translated-primary='true'] .ts-translated {
+  margin-top: 0;
+  color: #f8fafc;
+  font-size: 1em;
+  line-height: 1.45;
+}
 .ts-status {
   color: #99f6e4;
   font-size: 14px;

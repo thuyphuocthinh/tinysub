@@ -4,20 +4,24 @@ import { getMessages, type AppMessages } from '../../domain/i18n';
 import {
   getLanguagePack,
   type AppLocale,
+  type SubtitleDisplayMode,
   type SubtitleSessionStatus,
   type TinyAsrLanguageCode,
   type TranscriptCue,
+  type TranslationEngine,
   type TranslationState,
   type TranslationTargetLanguage,
 } from '../../domain/tinyasr.types';
+import { resolveEffectiveDisplayMode } from '../../domain/translation-policy';
 import { Button } from '../components/button';
+import { DisplayModeControl } from '../components/display-mode-control';
 import { EmptyState } from '../components/empty-state';
 import { InlineAlert } from '../components/inline-alert';
 import { LocaleToggle } from '../components/locale-toggle';
 import { SearchInput } from '../components/search-input';
 import { SegmentedGroup, type SegmentedOption } from '../components/segmented-group';
 import { StatusPill } from '../components/status-pill';
-import { CueCard } from './cue-card';
+import { CueCard, LivePreviewBubble } from './cue-card';
 import { ExportBar } from './export-bar';
 import { useSidePanelTranscript } from './use-sidepanel-transcript';
 
@@ -50,27 +54,21 @@ function resolveEmptyCopy(
   query: string,
   tab: FilterTab,
 ): { readonly variant: EmptyVariant; readonly title: string; readonly description: string } {
-  if (query.trim()) {
-    return { variant: 'search', title: copy.emptySearchTitle, description: copy.emptySearchDesc };
-  }
-  if (tab === 'bookmarks') {
-    return {
-      variant: 'bookmarks',
-      title: copy.emptyBookmarksTitle,
-      description: copy.emptyBookmarksDesc,
-    };
-  }
+  if (query.trim()) return { variant: 'search', title: copy.emptySearchTitle, description: copy.emptySearchDesc };
+  if (tab === 'bookmarks') return { variant: 'bookmarks', title: copy.emptyBookmarksTitle, description: copy.emptyBookmarksDesc };
   return { variant: 'idle', title: copy.emptyIdleTitle, description: copy.emptyIdleDesc };
 }
 
 function formatLanguageChip(
   detectedLang: TinyAsrLanguageCode | null,
   translateTo: TranslationTargetLanguage,
+  engine: TranslationEngine,
 ): string | null {
   if (!detectedLang) return null;
   const sourceBadge = getLanguagePack(detectedLang).badge;
   if (translateTo === 'off' || translateTo === detectedLang) return sourceBadge;
-  return `${sourceBadge} → ${getLanguagePack(translateTo).badge}`;
+  const pairLabel = `${sourceBadge} → ${getLanguagePack(translateTo).badge}`;
+  return engine === 'nano' ? `${pairLabel} · AI` : pairLabel;
 }
 
 function SidePanelHeader(props: {
@@ -120,13 +118,17 @@ function SidePanelHeader(props: {
 }
 
 function SidePanelFilters(props: {
+  readonly locale: AppLocale;
   readonly copy: AppMessages['sidepanel'];
   readonly query: string;
   readonly tab: FilterTab;
   readonly totalCount: number;
   readonly bookmarkCount: number;
+  readonly displayMode: SubtitleDisplayMode;
+  readonly bilingual: boolean;
   readonly onQueryChange: (value: string) => void;
   readonly onTabChange: (tab: FilterTab) => void;
+  readonly onDisplayModeChange: (mode: SubtitleDisplayMode) => void;
 }): ReactElement {
   const options: readonly SegmentedOption<FilterTab>[] = [
     { value: 'all', label: props.copy.tabAll(props.totalCount) },
@@ -147,6 +149,13 @@ function SidePanelFilters(props: {
         options={options}
         value={props.tab}
         onChange={props.onTabChange}
+      />
+      <DisplayModeControl
+        locale={props.locale}
+        value={props.displayMode}
+        bilingual={props.bilingual}
+        compact
+        onChange={props.onDisplayModeChange}
       />
     </div>
   );
@@ -193,25 +202,9 @@ function ErrorBanner(props: {
   );
 }
 
-function LivePreviewBubble(props: {
-  readonly liveLine: string;
-  readonly translatedLine: string;
-}): ReactElement {
-  return (
-    <div
-      aria-live="polite"
-      className="flex flex-col gap-1 rounded-xl border border-dashed border-accent-border bg-accent-soft/50 px-3 py-2 text-xs leading-relaxed text-ink-primary"
-    >
-      <span>{props.liveLine}</span>
-      {props.translatedLine && (
-        <span className="font-medium text-accent-ink">{props.translatedLine}</span>
-      )}
-    </div>
-  );
-}
-
 interface TranscriptViewportProps {
   readonly locale: AppLocale;
+  readonly displayMode: SubtitleDisplayMode;
   readonly cues: readonly TranscriptCue[];
   readonly totalCount: number;
   readonly status: SubtitleSessionStatus;
@@ -250,25 +243,11 @@ function TranscriptViewport(props: TranscriptViewportProps): ReactElement {
 
   return (
     <div className="relative min-h-0 flex-1">
-      <div
-        ref={listRef}
-        onScroll={handleScroll}
-        className="flex h-full flex-col gap-2 overflow-y-auto overscroll-contain px-3.5 py-3"
-      >
+      <div ref={listRef} onScroll={handleScroll} className="flex h-full flex-col gap-2 overflow-y-auto overscroll-contain px-3.5 py-3">
         {props.actionError && (
-          <ErrorBanner
-            message={props.actionError}
-            dismissLabel={messages.sidepanel.dismissNoticeLabel}
-            onClose={props.onClearError}
-          />
+          <ErrorBanner message={props.actionError} dismissLabel={messages.sidepanel.dismissNoticeLabel} onClose={props.onClearError} />
         )}
-        <TranslationBanner
-          copy={messages.popup}
-          state={props.translationState}
-          downloading={props.downloadingPack}
-          detectedLang={props.detectedLang}
-          onDownload={props.onDownloadPack}
-        />
+        <TranslationBanner copy={messages.popup} state={props.translationState} downloading={props.downloadingPack} detectedLang={props.detectedLang} onDownload={props.onDownloadPack} />
         {props.status === 'loading' && props.totalCount === 0 && (
           <InlineAlert tone="loading">{messages.popup.loadingCopy}</InlineAlert>
         )}
@@ -276,9 +255,9 @@ function TranscriptViewport(props: TranscriptViewportProps): ReactElement {
           <EmptyState icon={renderEmptyIcon(empty.variant)} title={empty.title} description={empty.description} />
         )}
         {props.cues.map((cue) => (
-          <CueCard key={cue.id} cue={cue} locale={props.locale} onSeek={props.onSeek} onToggleBookmark={props.onToggleBookmark} />
+          <CueCard key={cue.id} cue={cue} locale={props.locale} displayMode={props.displayMode} onSeek={props.onSeek} onToggleBookmark={props.onToggleBookmark} />
         ))}
-        {showLive && <LivePreviewBubble liveLine={props.liveLine} translatedLine={props.liveTranslatedLine} />}
+        {showLive && <LivePreviewBubble liveLine={props.liveLine} translatedLine={props.liveTranslatedLine} displayMode={props.displayMode} />}
       </div>
       {!autoScroll && props.cues.length > 0 && (
         <Button variant="primary" size="sm" onClick={() => setAutoScroll(true)} className="absolute right-4 bottom-3 shadow-md">
@@ -297,30 +276,38 @@ export function SidePanelApp(): ReactElement {
   const cues = session.record.cues;
   const copy = getMessages(session.locale).sidepanel;
 
+  const bilingual = session.translateTo !== 'off';
+  const effectiveDisplayMode = resolveEffectiveDisplayMode(session.displayMode, session.translateTo);
   const bookmarkCount = useMemo(() => cues.filter((cue) => cue.bookmarked).length, [cues]);
   const visibleCues = useMemo(() => filterCues(cues, tab, query), [cues, tab, query]);
+  const languageChip = formatLanguageChip(session.detectedLang, session.translateTo, session.translationEngine);
 
   return (
     <div className="flex h-screen flex-col bg-surface-page text-ink-primary">
       <SidePanelHeader
         locale={session.locale}
         status={session.status}
-        languageChip={formatLanguageChip(session.detectedLang, session.translateTo)}
+        languageChip={languageChip}
         hasCues={cues.length > 0}
         onToggleLocale={() => void session.toggleLocale()}
         onClear={() => void session.clearTranscript()}
       />
       <SidePanelFilters
+        locale={session.locale}
         copy={copy}
         query={query}
         tab={tab}
         totalCount={cues.length}
         bookmarkCount={bookmarkCount}
+        displayMode={session.displayMode}
+        bilingual={bilingual}
         onQueryChange={setQuery}
         onTabChange={setTab}
+        onDisplayModeChange={(mode) => void session.setDisplayMode(mode)}
       />
       <TranscriptViewport
         locale={session.locale}
+        displayMode={effectiveDisplayMode}
         cues={visibleCues}
         totalCount={cues.length}
         status={session.status}

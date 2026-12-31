@@ -15,12 +15,18 @@ export type TinyAsrInputLanguage = 'auto' | TinyAsrLanguageCode;
 
 export type TranslationTargetLanguage = 'off' | TinyAsrLanguageCode;
 
+export type TranslationMode = 'ai' | 'fast';
+
+export type SubtitleDisplayMode = 'both' | 'original' | 'translated' | 'hidden';
+
 export type TranslationState =
   | 'off'
   | 'ready'
   | 'downloading'
   | 'needs_download'
   | 'unavailable';
+
+export type TranslationEngine = 'nano' | 'translator' | 'none';
 
 export type AppLocale = 'vi' | 'en';
 
@@ -90,6 +96,8 @@ export interface TinySubSettings {
   readonly locale: AppLocale;
   readonly lang: TinyAsrInputLanguage;
   readonly translateTo: TranslationTargetLanguage;
+  readonly translationMode: TranslationMode;
+  readonly displayMode: SubtitleDisplayMode;
   readonly fontSizePx: number;
   readonly backdrop: SubtitleBackdropStyle;
 }
@@ -100,7 +108,9 @@ export interface TabSessionSnapshot {
   readonly lang: TinyAsrInputLanguage;
   readonly detectedLang: TinyAsrLanguageCode | null;
   readonly translateTo: TranslationTargetLanguage;
+  readonly translationMode: TranslationMode;
   readonly translationState: TranslationState;
+  readonly translationEngine: TranslationEngine;
   readonly errorMessage: string | null;
 }
 
@@ -141,6 +151,7 @@ export type RuntimeMessage =
       readonly tabId: number;
       readonly lang: TinyAsrInputLanguage;
       readonly translateTo?: TranslationTargetLanguage;
+      readonly translationMode?: TranslationMode;
       readonly title?: string;
     }
   | { readonly target: 'background'; readonly type: 'STOP_TAB_SUBTITLES' }
@@ -161,11 +172,13 @@ export type RuntimeMessage =
       readonly streamId: string;
       readonly lang: TinyAsrInputLanguage;
       readonly translateTo: TranslationTargetLanguage;
+      readonly translationMode: TranslationMode;
     }
   | {
       readonly target: 'offscreen';
       readonly type: 'OFFSCREEN_SET_TRANSLATION';
       readonly translateTo: TranslationTargetLanguage;
+      readonly translationMode: TranslationMode;
     }
   | {
       readonly target: 'offscreen';
@@ -180,6 +193,7 @@ export type RuntimeMessage =
       readonly status: SubtitleSessionStatus;
       readonly detectedLang?: TinyAsrLanguageCode | null;
       readonly translationState?: TranslationState;
+      readonly translationEngine?: TranslationEngine;
       readonly errorMessage?: string | null;
     }
   | {
@@ -197,6 +211,7 @@ export type RuntimeMessage =
       readonly type: 'OVERLAY_STYLE';
       readonly fontSizePx: number;
       readonly backdrop: SubtitleBackdropStyle;
+      readonly displayMode?: SubtitleDisplayMode;
       readonly locale?: AppLocale;
     }
   | { readonly target: 'overlay'; readonly type: 'OVERLAY_HIDE' }
@@ -222,6 +237,8 @@ export const DEFAULT_SETTINGS: TinySubSettings = {
   locale: 'vi',
   lang: 'en',
   translateTo: 'off',
+  translationMode: 'ai',
+  displayMode: 'both',
   fontSizePx: 20,
   backdrop: 'glass',
 };

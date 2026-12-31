@@ -1,11 +1,39 @@
-import type {
-  RuntimeMessage,
-  TranslationTargetLanguage,
-  VideoTimeSnapshot,
+import { resolveLocale } from '../domain/i18n';
+import {
+  DEFAULT_SETTINGS,
+  type RuntimeMessage,
+  type TinySubSettings,
+  type TranslationMode,
+  type TranslationTargetLanguage,
+  type VideoTimeSnapshot,
 } from '../domain/tinyasr.types';
+import {
+  resolveEffectiveDisplayMode,
+  resolveSubtitleDisplayMode,
+  resolveTranslationMode,
+} from '../domain/translation-policy';
 
 const OFFSCREEN_PATH = 'offscreen.html';
+const SETTINGS_STORAGE_KEY = 'tinysub_settings';
 const FALLBACK_VIDEO_TIME: VideoTimeSnapshot = { currentTime: 0, seekable: false };
+
+export async function loadSavedSettings(): Promise<TinySubSettings> {
+  const stored = await chrome.storage.local.get(SETTINGS_STORAGE_KEY);
+  const candidate = stored[SETTINGS_STORAGE_KEY] as Partial<TinySubSettings> | undefined;
+  return {
+    locale: resolveLocale(candidate?.locale),
+    lang: candidate?.lang ?? DEFAULT_SETTINGS.lang,
+    translateTo: candidate?.translateTo ?? DEFAULT_SETTINGS.translateTo,
+    translationMode: resolveTranslationMode(candidate?.translationMode),
+    displayMode: resolveSubtitleDisplayMode(candidate?.displayMode),
+    fontSizePx: candidate?.fontSizePx ?? DEFAULT_SETTINGS.fontSizePx,
+    backdrop: candidate?.backdrop ?? DEFAULT_SETTINGS.backdrop,
+  };
+}
+
+export async function saveSavedSettings(settings: TinySubSettings): Promise<void> {
+  await chrome.storage.local.set({ [SETTINGS_STORAGE_KEY]: settings });
+}
 
 export async function ensureOffscreenDocument(): Promise<void> {
   const contexts = await chrome.runtime.getContexts({
@@ -31,6 +59,17 @@ export function getTabMediaStreamId(targetTabId: number): Promise<string> {
       }
       resolve(streamId);
     });
+  });
+}
+
+export async function syncOverlayStyle(tabId: number, settings: TinySubSettings): Promise<void> {
+  await sendToOverlay(tabId, {
+    target: 'overlay',
+    type: 'OVERLAY_STYLE',
+    fontSizePx: settings.fontSizePx,
+    backdrop: settings.backdrop,
+    displayMode: resolveEffectiveDisplayMode(settings.displayMode, settings.translateTo),
+    locale: settings.locale,
   });
 }
 
@@ -90,12 +129,14 @@ export async function sendToSidePanel(
 
 export async function pushTranslationTargetToOffscreen(
   translateTo: TranslationTargetLanguage,
+  translationMode: TranslationMode,
 ): Promise<void> {
   try {
     await chrome.runtime.sendMessage({
       target: 'offscreen',
       type: 'OFFSCREEN_SET_TRANSLATION',
       translateTo,
+      translationMode,
     } satisfies RuntimeMessage);
   } catch (error: unknown) {
     console.warn('TinySub offscreen translation update skipped:', error);

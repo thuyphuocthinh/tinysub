@@ -1,11 +1,13 @@
 import { extractCommittedChunk } from '../domain/cue-builder';
 import {
+  DEFAULT_SETTINGS,
   getLanguagePack,
   type RuntimeMessage,
   type SubtitleSessionStatus,
   type TinyAsrInputLanguage,
   type TinyAsrLanguageCode,
   type TinyAsrStreamEvent,
+  type TranslationMode,
   type TranslationState,
   type TranslationTargetLanguage,
 } from '../domain/tinyasr.types';
@@ -20,6 +22,14 @@ import { LiveSubtitleTranslator } from './live-translator';
 import { openTabAudioCapture, type ActiveTabAudioCapture } from './offscreen-audio';
 import { OffscreenWorkerClient } from './offscreen-worker';
 
+interface OffscreenStartOptions {
+  readonly tabId: number;
+  readonly streamId: string;
+  readonly lang: TinyAsrInputLanguage;
+  readonly translateTo: TranslationTargetLanguage;
+  readonly translationMode: TranslationMode;
+}
+
 class OffscreenSubtitleRunner {
   private readonly workerClient: OffscreenWorkerClient;
   private readonly translator = new LiveSubtitleTranslator();
@@ -29,6 +39,7 @@ class OffscreenSubtitleRunner {
   private activeTabId: number | null = null;
   private concreteLang: TinyAsrLanguageCode | null = null;
   private translateTo: TranslationTargetLanguage = 'off';
+  private translationMode: TranslationMode = DEFAULT_SETTINGS.translationMode;
 
   constructor() {
     this.workerClient = new OffscreenWorkerClient({
@@ -48,17 +59,14 @@ class OffscreenSubtitleRunner {
     });
   }
 
-  async start(
-    tabId: number,
-    streamId: string,
-    lang: TinyAsrInputLanguage,
-    translateTo: TranslationTargetLanguage,
-  ): Promise<void> {
+  async start(options: OffscreenStartOptions): Promise<void> {
+    const { tabId, streamId, lang, translateTo, translationMode } = options;
     this.stop();
     const controller = new AbortController();
     this.abortController = controller;
     this.activeTabId = tabId;
     this.translateTo = translateTo;
+    this.translationMode = translationMode;
     this.concreteLang = lang === 'auto' ? null : lang;
     this.transcript = EMPTY_LIVE_TRANSCRIPT;
     this.notifyStatus(tabId, 'loading', null, translateTo === 'off' ? 'off' : 'downloading');
@@ -79,12 +87,28 @@ class OffscreenSubtitleRunner {
     }
   }
 
-  async setTranslationTarget(translateTo: TranslationTargetLanguage): Promise<void> {
+  setTranslationConfig(
+    translateTo: TranslationTargetLanguage,
+    translationMode: TranslationMode,
+  ): void {
     this.translateTo = translateTo;
-    if (this.activeTabId === null) return;
-    const state = await this.translator.configure(this.concreteLang, translateTo);
-    const status: SubtitleSessionStatus = this.concreteLang ? 'listening' : 'loading';
-    this.notifyStatus(this.activeTabId, status, this.concreteLang, state);
+    this.translationMode = translationMode;
+    const tabId = this.activeTabId;
+    const signal = this.abortController?.signal;
+    if (tabId === null || !signal || signal.aborted) return;
+
+    if (!this.concreteLang) {
+      const state: TranslationState = translateTo === 'off' ? 'off' : 'downloading';
+      this.notifyStatus(tabId, 'loading', null, state);
+      return;
+    }
+    if (translateTo === 'off') {
+      this.translator.dispose();
+      this.notifyStatus(tabId, 'listening', this.concreteLang, 'off');
+      return;
+    }
+    this.notifyStatus(tabId, 'listening', this.concreteLang, 'downloading');
+    this.configureTranslatorInBackground(tabId, this.concreteLang, signal);
   }
 
   async translateText(text: string): Promise<string> {
@@ -131,10 +155,7 @@ class OffscreenSubtitleRunner {
     signal: AbortSignal,
   ): Promise<void> {
     const pack = getLanguagePack(lang);
-    const [, translationState] = await Promise.all([
-      this.workerClient.ensureModel(lang, signal),
-      this.translator.configure(lang, this.translateTo),
-    ]);
+    await this.workerClient.ensureModel(lang, signal);
     if (signal.aborted) return;
 
     const capture = await openTabAudioCapture(tabId, streamId, (samples) => {
@@ -151,7 +172,10 @@ class OffscreenSubtitleRunner {
       lang: pack.code,
       inputSampleRate: capture.sampleRate,
     });
-    this.notifyStatus(tabId, 'listening', lang, translationState);
+    const initialTranslationState: TranslationState =
+      this.translateTo === 'off' ? 'off' : 'downloading';
+    this.notifyStatus(tabId, 'listening', lang, initialTranslationState);
+    this.configureTranslatorInBackground(tabId, lang, signal);
   }
 
   private async handleDetectedLanguage(lang: TinyAsrLanguageCode): Promise<void> {
@@ -163,10 +187,7 @@ class OffscreenSubtitleRunner {
     this.concreteLang = lang;
     try {
       const pack = getLanguagePack(lang);
-      const [, translationState] = await Promise.all([
-        this.workerClient.ensureModel(lang, signal),
-        this.translator.configure(lang, this.translateTo),
-      ]);
+      await this.workerClient.ensureModel(lang, signal);
       if (signal.aborted) return;
 
       this.workerClient.post({
@@ -176,7 +197,10 @@ class OffscreenSubtitleRunner {
         inputSampleRate: capture.sampleRate,
         replayBuffered: true,
       });
-      this.notifyStatus(tabId, 'listening', lang, translationState);
+      const initialTranslationState: TranslationState =
+        this.translateTo === 'off' ? 'off' : 'downloading';
+      this.notifyStatus(tabId, 'listening', lang, initialTranslationState);
+      this.configureTranslatorInBackground(tabId, lang, signal);
     } catch (error: unknown) {
       if (signal.aborted) return;
       this.cleanupCaptureOnly();
@@ -186,12 +210,35 @@ class OffscreenSubtitleRunner {
     }
   }
 
-  private handleAsrEvents(tabId: number, events: readonly TinyAsrStreamEvent[]): void {
-    this.transcript = applyStreamEvents(this.transcript, events);
-    const display = buildSubtitleDisplay(this.transcript);
-    const committedChunk = extractCommittedChunk(events);
-    const overlaySource = buildOverlayTranslationSource(display.committedLine, display.liveLine);
+  private configureTranslatorInBackground(
+    tabId: number,
+    lang: TinyAsrLanguageCode,
+    signal: AbortSignal,
+  ): void {
+    const target = this.translateTo;
+    const mode = this.translationMode;
+    if (target === 'off') {
+      this.translator.dispose();
+      return;
+    }
 
+    void this.translator
+      .configure(lang, target, mode)
+      .then((state) => {
+        if (signal.aborted || this.activeTabId !== tabId) return;
+        if (this.translateTo !== target || this.translationMode !== mode) return;
+        this.notifyStatus(tabId, 'listening', lang, state);
+        if (state === 'ready') {
+          const display = buildSubtitleDisplay(this.transcript);
+          this.requestOverlayLiveTranslation(tabId, buildOverlayTranslationSource(display.committedLine));
+        }
+      })
+      .catch((error: unknown) => {
+        console.warn('TinySub background translator warmup skipped:', error);
+      });
+  }
+
+  private requestOverlayLiveTranslation(tabId: number, overlaySource: string): void {
     this.translator.requestLive(overlaySource, (translatedLine) => {
       if (this.activeTabId !== tabId) return;
       this.sendRuntime({
@@ -201,7 +248,15 @@ class OffscreenSubtitleRunner {
         payload: { ...buildSubtitleDisplay(this.transcript), translatedLine },
       });
     });
+  }
 
+  private handleAsrEvents(tabId: number, events: readonly TinyAsrStreamEvent[]): void {
+    this.transcript = applyStreamEvents(this.transcript, events);
+    const display = buildSubtitleDisplay(this.transcript);
+    const committedChunk = extractCommittedChunk(events);
+    const overlaySource = buildOverlayTranslationSource(display.committedLine);
+
+    this.requestOverlayLiveTranslation(tabId, overlaySource);
     this.sendRuntime({
       target: 'background',
       type: 'OFFSCREEN_SUBTITLE',
@@ -236,6 +291,7 @@ class OffscreenSubtitleRunner {
       status,
       detectedLang,
       translationState,
+      translationEngine: this.translator.getEngine(),
       errorMessage: errorMessage ?? null,
     });
   }
@@ -246,12 +302,18 @@ const runner = new OffscreenSubtitleRunner();
 chrome.runtime.onMessage.addListener((message: RuntimeMessage, _sender, sendResponse) => {
   if (!message || message.target !== 'offscreen') return false;
   if (message.type === 'OFFSCREEN_START') {
-    void runner.start(message.tabId, message.streamId, message.lang, message.translateTo);
+    void runner.start({
+      tabId: message.tabId,
+      streamId: message.streamId,
+      lang: message.lang,
+      translateTo: message.translateTo,
+      translationMode: message.translationMode,
+    });
     sendResponse({ ok: true });
     return false;
   }
   if (message.type === 'OFFSCREEN_SET_TRANSLATION') {
-    void runner.setTranslationTarget(message.translateTo);
+    runner.setTranslationConfig(message.translateTo, message.translationMode);
     sendResponse({ ok: true });
     return false;
   }
