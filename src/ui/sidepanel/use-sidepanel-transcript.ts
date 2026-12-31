@@ -18,6 +18,7 @@ import {
   type TranslationState,
   type TranslationTargetLanguage,
 } from '../../domain/tinyasr.types';
+import { normalizeRecord } from '../../domain/transcript-history';
 import {
   resolveSubtitleDisplayMode,
   resolveTranslationMode,
@@ -59,8 +60,7 @@ async function sendBackground<T>(
 
 async function readStoredTranscript(): Promise<SessionTranscriptRecord> {
   const stored = await chrome.storage.session.get(SESSION_TRANSCRIPT_STORAGE_KEY);
-  const candidate = stored[SESSION_TRANSCRIPT_STORAGE_KEY] as SessionTranscriptRecord | undefined;
-  return candidate ?? EMPTY_SESSION_TRANSCRIPT;
+  return normalizeRecord(stored[SESSION_TRANSCRIPT_STORAGE_KEY]);
 }
 
 async function readSavedSettings(): Promise<TinySubSettings> {
@@ -106,10 +106,8 @@ function attachTranscriptListeners(
     areaName: string,
   ): void => {
     if (areaName === 'session') {
-      const updated = changes[SESSION_TRANSCRIPT_STORAGE_KEY]?.newValue as
-        | SessionTranscriptRecord
-        | undefined;
-      if (updated) onRecord(updated);
+      const updated: unknown = changes[SESSION_TRANSCRIPT_STORAGE_KEY]?.newValue;
+      if (updated) onRecord(normalizeRecord(updated));
       return;
     }
     if (areaName === 'local') {
@@ -200,7 +198,6 @@ export interface SidePanelTranscriptState {
   readonly setDisplayMode: (mode: SubtitleDisplayMode) => Promise<void>;
   readonly seekToCue: (cue: TranscriptCue) => Promise<void>;
   readonly toggleBookmark: (cueId: string) => Promise<void>;
-  readonly clearTranscript: () => Promise<void>;
   readonly downloadTranslationPack: () => Promise<void>;
   readonly clearError: () => void;
 }
@@ -250,11 +247,6 @@ function useTranscriptActions(params: TranscriptActionParams) {
     [],
   );
 
-  const clearTranscript = useCallback(async (): Promise<void> => {
-    setActionError(null);
-    await sendBackground({ target: 'background', type: 'CLEAR_TRANSCRIPT' });
-  }, [setActionError]);
-
   const downloadTranslationPack = useCallback(async (): Promise<void> => {
     if (!detectedLang || translateTo === 'off') return;
     setDownloadingPack(true);
@@ -268,7 +260,7 @@ function useTranscriptActions(params: TranscriptActionParams) {
     }
   }, [detectedLang, translateTo, translationMode, locale, setActionError]);
 
-  return { downloadingPack, toggleLocale, setDisplayMode, seekToCue, toggleBookmark, clearTranscript, downloadTranslationPack };
+  return { downloadingPack, toggleLocale, setDisplayMode, seekToCue, toggleBookmark, downloadTranslationPack };
 }
 
 export function useSidePanelTranscript(): SidePanelTranscriptState {

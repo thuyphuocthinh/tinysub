@@ -52,6 +52,13 @@ function createResetButton(locale: AppLocale, onResetPosition: () => void): HTML
   return btn;
 }
 
+export function clearOverlayText(dom: OverlayDomRefs): void {
+  dom.committedEl.textContent = '';
+  dom.liveEl.textContent = '';
+  dom.translatedEl.textContent = '';
+  dom.translatedEl.hidden = true;
+}
+
 export function mountOverlayShadowDom(options: MountOverlayOptions): OverlayDomRefs {
   document.getElementById(OVERLAY_HOST_ID)?.remove();
 
@@ -80,7 +87,10 @@ export function mountOverlayShadowDom(options: MountOverlayOptions): OverlayDomR
   committedEl.className = 'ts-committed';
   const liveEl = document.createElement('span');
   liveEl.className = 'ts-live';
-  textWrap.append(statusEl, committedEl, liveEl);
+  // Khung cha neo nội dung xuống đáy: thiếu chỗ thì dòng cũ nhất bị che, chữ mới nhất luôn hiện.
+  const textFlow = document.createElement('div');
+  textFlow.append(statusEl, committedEl, liveEl);
+  textWrap.append(textFlow);
 
   const translatedEl = document.createElement('div');
   translatedEl.className = 'ts-translated';

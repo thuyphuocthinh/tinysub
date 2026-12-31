@@ -17,10 +17,11 @@ import {
   type TranslationTargetLanguage,
 } from '../domain/tinyasr.types';
 import {
-  appendSessionCue,
   bookmarkSessionLatestCue,
+  clearAllTranscripts,
   clearSessionTranscript,
-  resetSessionTranscript,
+  flushTranscriptHistory,
+  restoreClearedTranscript,
   toggleSessionCueBookmark,
   updateSessionCueTranslation,
 } from './session-store';
@@ -29,7 +30,6 @@ import {
   getTabMediaStreamId,
   loadSavedSettings,
   pushTranslationTargetToOffscreen,
-  queryTabVideoTime,
   reinjectActiveOverlay,
   requestOffscreenTranslation,
   saveSavedSettings,
@@ -38,6 +38,7 @@ import {
   sendToSidePanel,
   syncOverlayStyle,
 } from './tab-bridge';
+import { followVideoChange, openTranscript, recordCommittedChunk } from './transcript-recorder';
 
 const BOOKMARK_COMMAND = 'bookmark-current-cue';
 
@@ -59,7 +60,6 @@ let currentTranslationMode: TranslationMode = DEFAULT_SETTINGS.translationMode;
 let translationState: TranslationState = 'off';
 let translationEngine: TranslationEngine = 'none';
 let lastErrorMessage: string | null = null;
-let sessionStartedAt = 0;
 
 function getSnapshot(): TabSessionSnapshot {
   return {
@@ -99,8 +99,7 @@ async function beginCapturePipeline(
   translationEngine = 'none';
   currentStatus = 'loading';
   lastErrorMessage = null;
-  sessionStartedAt = Date.now();
-  await resetSessionTranscript(tabId, lang, title);
+  await openTranscript(tabId, lang, title);
 
   await syncOverlayStyle(tabId, settings);
   await sendToOverlay(tabId, { target: 'overlay', type: 'OVERLAY_STATUS', status: 'loading' });
@@ -172,6 +171,7 @@ async function stopTabSubtitles(): Promise<TabSessionSnapshot> {
   }
 
   if (prevTabId !== null) {
+    await flushTranscriptHistory();
     await sendToOverlay(prevTabId, { target: 'overlay', type: 'OVERLAY_HIDE' });
     void sendToSidePanel({
       target: 'sidepanel',
@@ -236,17 +236,7 @@ async function handleOffscreenSubtitle(
   });
 
   if (!committedChunk) return;
-  const videoTime = await queryTabVideoTime(tabId);
-  const elapsedSec = sessionStartedAt > 0 ? Math.max(0, (Date.now() - sessionStartedAt) / 1_000) : 0;
-  const { cue } = await appendSessionCue({
-    tabId,
-    lang: detectedLang ?? currentLang,
-    chunk: committedChunk,
-    videoTime,
-    elapsedSec,
-    now: Date.now(),
-  });
-
+  const cue = await recordCommittedChunk(tabId, detectedLang ?? currentLang, committedChunk);
   if (cue && translationState === 'ready') {
     const translated = await requestOffscreenTranslation(cue.text);
     if (translated) await updateSessionCueTranslation(cue.id, translated);
@@ -300,7 +290,12 @@ async function handleBackgroundMessage(
       await toggleSessionCueBookmark(message.cueId);
       return { ok: true };
     case 'CLEAR_TRANSCRIPT':
-      await clearSessionTranscript();
+      return clearSessionTranscript();
+    case 'RESTORE_TRANSCRIPT':
+      await restoreClearedTranscript();
+      return { ok: true };
+    case 'CLEAR_ALL_TRANSCRIPTS':
+      await clearAllTranscripts();
       return { ok: true };
     case 'OFFSCREEN_STATUS':
       await handleOffscreenStatus(message);
@@ -337,7 +332,9 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 });
 
 chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
-  if (tabId !== activeTabId || changeInfo.status !== 'complete') return;
+  if (tabId !== activeTabId) return;
+  if (changeInfo.url) void followVideoChange(tabId, detectedLang ?? currentLang, changeInfo.url);
+  if (changeInfo.status !== 'complete') return;
   void loadSavedSettings().then(async (settings) => {
     if (activeTabId !== tabId) return;
     const restored = await reinjectActiveOverlay(tabId, settings, currentStatus);

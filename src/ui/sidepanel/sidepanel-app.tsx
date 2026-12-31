@@ -19,11 +19,14 @@ import { EmptyState } from '../components/empty-state';
 import { InlineAlert } from '../components/inline-alert';
 import { SearchInput } from '../components/search-input';
 import { SegmentedGroup, type SegmentedOption } from '../components/segmented-group';
+import { WaitingSpeechNotice } from '../components/waiting-speech-notice';
 import { CueCard, LivePreviewBubble } from './cue-card';
 import { ExportBar } from './export-bar';
+import { HistoryNotices, SessionHistoryView } from './session-history';
 import { SidePanelHeader, useSyncedWorkspace } from './sidepanel-header';
 import { StudioPanel } from './studio/studio-panel';
 import { useSidePanelTranscript } from './use-sidepanel-transcript';
+import { useTranscriptHistory } from './use-transcript-history';
 
 type FilterTab = 'all' | 'bookmarks';
 type EmptyVariant = 'search' | 'bookmarks' | 'idle';
@@ -158,6 +161,8 @@ interface TranscriptViewportProps {
   readonly query: string;
   readonly liveLine: string;
   readonly liveTranslatedLine: string;
+  readonly historyCount: number;
+  readonly onOpenHistory: () => void;
   readonly actionError: string | null;
   readonly onClearError: () => void;
   readonly onDownloadPack: () => void;
@@ -182,6 +187,9 @@ function TranscriptViewport(props: TranscriptViewportProps): ReactElement {
   };
 
   const empty = resolveEmptyCopy(messages.sidepanel, props.query, props.tab);
+  const isWaiting =
+    props.totalCount === 0 && (props.status === 'loading' || props.status === 'detecting');
+  const offerHistory = empty.variant === 'idle' && props.historyCount > 0;
   const showLive = Boolean(props.liveLine && props.tab === 'all' && !props.query.trim());
 
   return (
@@ -194,8 +202,18 @@ function TranscriptViewport(props: TranscriptViewportProps): ReactElement {
         {props.status === 'loading' && props.totalCount === 0 && (
           <InlineAlert tone="loading">{messages.popup.loadingCopy}</InlineAlert>
         )}
-        {props.cues.length === 0 && props.status !== 'loading' && (
-          <EmptyState icon={renderEmptyIcon(empty.variant)} title={empty.title} description={empty.description} />
+        {props.status === 'detecting' && <WaitingSpeechNotice locale={props.locale} />}
+        {props.cues.length === 0 && !isWaiting && (
+          <EmptyState
+            icon={renderEmptyIcon(empty.variant)}
+            title={empty.title}
+            description={empty.description}
+            action={offerHistory && (
+              <Button variant="soft" size="sm" className="mt-2" onClick={props.onOpenHistory}>
+                {messages.history.openCount(props.historyCount)}
+              </Button>
+            )}
+          />
         )}
         {props.cues.map((cue) => (
           <CueCard key={cue.id} cue={cue} locale={props.locale} displayMode={props.displayMode} onSeek={props.onSeek} onToggleBookmark={props.onToggleBookmark} />
@@ -214,6 +232,8 @@ function TranscriptViewport(props: TranscriptViewportProps): ReactElement {
 
 function LiveWorkspaceBody(props: {
   readonly session: ReturnType<typeof useSidePanelTranscript>;
+  readonly historyCount: number;
+  readonly onOpenHistory: () => void;
 }): ReactElement {
   const { session } = props;
   const [query, setQuery] = useState('');
@@ -254,6 +274,8 @@ function LiveWorkspaceBody(props: {
         query={query}
         liveLine={session.liveLine}
         liveTranslatedLine={session.liveTranslatedLine}
+        historyCount={props.historyCount}
+        onOpenHistory={props.onOpenHistory}
         actionError={session.actionError}
         onClearError={session.clearError}
         onDownloadPack={() => void session.downloadTranslationPack()}
@@ -267,7 +289,11 @@ function LiveWorkspaceBody(props: {
 
 export function SidePanelApp(): ReactElement {
   const session = useSidePanelTranscript();
+  const history = useTranscriptHistory(session.record.id);
   const [workspace, setWorkspace] = useSyncedWorkspace();
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const hasCues = session.record.cues.length > 0;
+  const isLive = workspace === 'live';
   const languageChip = formatLanguageChip(session.detectedLang, session.translateTo, session.translationEngine);
 
   return (
@@ -277,13 +303,27 @@ export function SidePanelApp(): ReactElement {
         workspace={workspace}
         status={session.status}
         languageChip={languageChip}
-        hasCues={session.record.cues.length > 0}
+        hasCues={hasCues}
+        historyOpen={historyOpen}
+        onToggleHistory={() => setHistoryOpen((open) => !open)}
         onWorkspaceChange={setWorkspace}
         onToggleLocale={() => void session.toggleLocale()}
-        onClear={() => void session.clearTranscript()}
+        onClear={() => void history.clearCurrent()}
       />
       {workspace === 'studio' && <StudioPanel locale={session.locale} />}
-      {workspace === 'live' && <LiveWorkspaceBody session={session} />}
+      {isLive && <HistoryNotices locale={session.locale} history={history} />}
+      {isLive && historyOpen && (
+        <SessionHistoryView
+          locale={session.locale}
+          history={history}
+          hasCurrentCues={hasCues}
+          onBack={() => setHistoryOpen(false)}
+          onToggleBookmark={(id) => void session.toggleBookmark(id)}
+        />
+      )}
+      {isLive && !historyOpen && (
+        <LiveWorkspaceBody session={session} historyCount={history.sessions.length} onOpenHistory={() => setHistoryOpen(true)} />
+      )}
     </div>
   );
 }

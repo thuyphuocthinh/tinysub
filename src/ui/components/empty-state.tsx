@@ -5,6 +5,7 @@ export interface EmptyStateProps {
   readonly icon: ReactNode;
   readonly title: string;
   readonly description: string;
+  readonly action?: ReactNode;
   readonly className?: string;
 }
 
@@ -12,6 +13,7 @@ export function EmptyState({
   icon,
   title,
   description,
+  action,
   className,
 }: EmptyStateProps): ReactElement {
   return (
@@ -26,6 +28,7 @@ export function EmptyState({
       </span>
       <p className="m-0 font-semibold text-ink-secondary">{title}</p>
       <p className="m-0 max-w-[240px] leading-relaxed">{description}</p>
+      {action}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { resolveLocale } from '../domain/i18n';
 import {
   DEFAULT_SETTINGS,
+  isRunningStatus,
   type RuntimeMessage,
   type SubtitleSessionStatus,
   type TinySubSettings,
@@ -152,7 +153,7 @@ export async function reinjectActiveOverlay(
   try {
     await chrome.scripting.executeScript({ target: { tabId }, files: ['content-overlay.js'] });
     await syncOverlayStyle(tabId, settings);
-    if (status === 'loading' || status === 'listening') {
+    if (isRunningStatus(status)) {
       await sendToOverlay(tabId, { target: 'overlay', type: 'OVERLAY_STATUS', status });
     }
     return true;

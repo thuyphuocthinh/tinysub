@@ -14,7 +14,8 @@ export interface CueCardProps {
   readonly cue: TranscriptCue;
   readonly locale: AppLocale;
   readonly displayMode: SubtitleDisplayMode;
-  readonly onSeek: (cue: TranscriptCue) => void;
+  /** Bỏ trống khi xem phiên cũ: video đó có thể không còn mở. */
+  readonly onSeek?: (cue: TranscriptCue) => void;
   readonly onToggleBookmark: (cueId: string) => void;
 }
 
@@ -52,10 +53,12 @@ function CueBody(props: {
 export function CueCard({ cue, locale, displayMode, onSeek, onToggleBookmark }: CueCardProps): ReactElement {
   const copy = getMessages(locale).sidepanel;
   const timestamp = formatDisplayTimestamp(cue.startSec);
+  const canSeek = cue.seekable && onSeek !== undefined;
+  const seekTitle = canSeek ? copy.seekTooltip(timestamp) : copy.nonSeekableTooltip;
   const cardTone = cue.bookmarked
     ? 'border-accent-border bg-accent-soft/45 hover:bg-accent-soft/75'
     : 'border-border-subtle bg-surface-card hover:bg-surface-subtle/75 hover:border-accent-border';
-  const stampTone = cue.seekable
+  const stampTone = canSeek
     ? 'bg-accent-soft text-accent-ink border border-accent-border transition-colors duration-150 group-hover:bg-accent-border/40'
     : 'bg-surface-subtle text-ink-muted border border-border-subtle';
 
@@ -69,16 +72,16 @@ export function CueCard({ cue, locale, displayMode, onSeek, onToggleBookmark }: 
       <Button
         variant="plain"
         size="none"
-        disabled={!cue.seekable}
-        onClick={() => onSeek(cue)}
-        title={cue.seekable ? copy.seekTooltip(timestamp) : copy.nonSeekableTooltip}
+        disabled={!canSeek}
+        onClick={() => onSeek?.(cue)}
+        title={onSeek ? seekTitle : undefined}
         className={cn(
           'min-w-0 flex-1 flex-col items-start justify-start gap-1 rounded-xl p-2.5 pr-1 text-left whitespace-normal disabled:opacity-100',
-          cue.seekable ? 'cursor-pointer' : 'cursor-default',
+          canSeek ? 'cursor-pointer' : 'cursor-default',
         )}
       >
         <span className={cn('inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums', stampTone)}>
-          {cue.seekable && <Play className="h-2.5 w-2.5 fill-current" aria-hidden="true" />}
+          {canSeek && <Play className="h-2.5 w-2.5 fill-current" aria-hidden="true" />}
           <span>{timestamp}</span>
         </span>
         <CueBody text={cue.text} translatedText={cue.translatedText} displayMode={displayMode} />

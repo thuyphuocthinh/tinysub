@@ -23,6 +23,7 @@ import { LocaleToggle } from '../components/locale-toggle';
 import { InlineSegmentedSwitch, type SegmentedOption } from '../components/segmented-group';
 import { Select, type SelectOption } from '../components/select';
 import { StatusPill } from '../components/status-pill';
+import { WaitingSpeechNotice } from '../components/waiting-speech-notice';
 import { PopupAppearanceAccordion } from './popup-appearance';
 import { usePopupSession } from './use-popup-session';
 
@@ -180,6 +181,7 @@ function PopupSettingsCard(props: PopupSettingsCardProps): ReactElement {
 }
 
 function PopupNotices(props: {
+  readonly locale: AppLocale;
   readonly copy: AppMessages['popup'];
   readonly displayStatus: SubtitleSessionStatus;
   readonly errorMessage: string | null;
@@ -195,6 +197,7 @@ function PopupNotices(props: {
   if (props.displayStatus === 'loading' || props.preparingTranslation) {
     return <InlineAlert tone="loading">{props.copy.loadingCopy}</InlineAlert>;
   }
+  if (props.displayStatus === 'detecting') return <WaitingSpeechNotice locale={props.locale} />;
   if (props.localNotice || props.translationState === 'unavailable') {
     return (
       <InlineAlert tone="warning">{props.localNotice ?? props.copy.translationUnavailable}</InlineAlert>
@@ -309,6 +312,7 @@ export function PopupApp(): ReactElement {
         onUpdate={(patch) => void session.updateSettings(patch)}
       />
       <PopupNotices
+        locale={session.settings.locale}
         copy={copy}
         displayStatus={session.displayStatus}
         errorMessage={session.errorMessage}

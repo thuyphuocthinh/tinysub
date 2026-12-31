@@ -1,4 +1,9 @@
 import {
+  EN_HISTORY_MESSAGES,
+  VI_HISTORY_MESSAGES,
+  type HistoryMessages,
+} from './i18n-history';
+import {
   EN_STUDIO_MESSAGES,
   VI_STUDIO_MESSAGES,
   type StudioMessages,
@@ -78,10 +83,11 @@ export interface AppMessages {
     readonly cueCount: (count: number) => string;
   };
   readonly studio: StudioMessages;
+  readonly history: HistoryMessages;
+  readonly speechWait: { readonly title: string; readonly hint: string };
   readonly overlay: {
     readonly regionAriaLabel: string;
-    readonly loading: string;
-    readonly listening: string;
+    readonly status: Readonly<Record<SubtitleSessionStatus, string>>;
     readonly resetPositionLabel: string;
     readonly jumpedTo: (time: string) => string;
     readonly bookmarkedToast: string;
@@ -94,11 +100,22 @@ export interface AppMessages {
   };
 }
 
+const VI_SPEECH_WAIT = {
+  title: 'Đang chờ tiếng nói…',
+  hint: 'Hãy phát video, hoặc tắt phụ đề rồi chọn ngôn ngữ.',
+} as const;
+
+const EN_SPEECH_WAIT = {
+  title: 'Waiting for speech…',
+  hint: 'Play the video, or stop subtitles and choose a language.',
+} as const;
+
 const VI_MESSAGES: AppMessages = {
   localeToggleLabel: 'Chuyển sang tiếng Anh',
   status: {
     idle: 'Sẵn sàng',
     loading: 'Đang tải…',
+    detecting: 'Chờ tiếng nói',
     listening: 'Đang nghe',
     error: 'Lỗi',
   },
@@ -172,10 +189,17 @@ const VI_MESSAGES: AppMessages = {
     cueCount: (count) => `${count} câu`,
   },
   studio: VI_STUDIO_MESSAGES,
+  history: VI_HISTORY_MESSAGES,
+  speechWait: VI_SPEECH_WAIT,
   overlay: {
     regionAriaLabel: 'Phụ đề trực tiếp',
-    loading: 'Đang tải…',
-    listening: 'Đang nghe…',
+    status: {
+      idle: '',
+      loading: 'Đang tải…',
+      detecting: VI_SPEECH_WAIT.title,
+      listening: 'Đang nghe…',
+      error: '',
+    },
     resetPositionLabel: 'Căn giữa lại phụ đề',
     jumpedTo: (time) => `Tua tới ${time}`,
     bookmarkedToast: 'Đã ghim câu phụ đề',
@@ -193,6 +217,7 @@ const EN_MESSAGES: AppMessages = {
   status: {
     idle: 'Ready',
     loading: 'Loading…',
+    detecting: 'Waiting for speech',
     listening: 'Listening',
     error: 'Error',
   },
@@ -266,10 +291,17 @@ const EN_MESSAGES: AppMessages = {
     cueCount: (count) => `${count} cues`,
   },
   studio: EN_STUDIO_MESSAGES,
+  history: EN_HISTORY_MESSAGES,
+  speechWait: EN_SPEECH_WAIT,
   overlay: {
     regionAriaLabel: 'Live subtitles',
-    loading: 'Loading…',
-    listening: 'Listening…',
+    status: {
+      idle: '',
+      loading: 'Loading…',
+      detecting: EN_SPEECH_WAIT.title,
+      listening: 'Listening…',
+      error: '',
+    },
     resetPositionLabel: 'Reset subtitle position',
     jumpedTo: (time) => `Jumped to ${time}`,
     bookmarkedToast: 'Bookmarked cue',

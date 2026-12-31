@@ -28,6 +28,14 @@ describe('domain/overlay-geometry', () => {
     expect(g2.bottomPx).toBe(g1.bottomPx + 200);
   });
 
+  it('keeps the whole box inside the video, padding and border included', () => {
+    const boxWidth = (videoWidth: number): number =>
+      computeAnchoredOverlayGeometry(makeRect(0, 0, videoWidth, 500), VIEWPORT, 0, 0).maxWidthPx + 38;
+    expect(boxWidth(420)).toBeLessThanOrEqual(420);
+    expect(boxWidth(640)).toBeLessThanOrEqual(640);
+    expect(boxWidth(1100)).toBe(798);
+  });
+
   it('hides overlay and toast when video is scrolled off-screen instead of floating over page', () => {
     const scrolledAbove = makeRect(60, -430, 800, 450); // only 20px visible
     expect(computeAnchoredOverlayGeometry(scrolledAbove, VIEWPORT, 0, 0).visible).toBe(false);

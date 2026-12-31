@@ -17,6 +17,10 @@ const STATUS_VISUALS: Readonly<Record<SubtitleSessionStatus, StatusVisual>> = {
     pillClass: 'bg-accent-soft text-accent-ink border-accent-border',
     dotClass: 'bg-accent-ring animate-pulse',
   },
+  detecting: {
+    pillClass: 'bg-accent-soft text-accent-ink border-accent-border',
+    dotClass: 'bg-accent-ring',
+  },
   listening: {
     pillClass: 'bg-accent-soft text-accent-ink border-accent-border',
     dotClass: 'bg-accent-ring animate-pulse',

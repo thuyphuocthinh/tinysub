@@ -101,7 +101,7 @@ class OffscreenSubtitleRunner {
 
     if (!this.concreteLang) {
       const state: TranslationState = translateTo === 'off' ? 'off' : 'downloading';
-      this.notifyStatus(tabId, 'loading', null, state);
+      this.notifyStatus(tabId, this.capture ? 'detecting' : 'loading', null, state);
       return;
     }
     if (translateTo === 'off') {
@@ -148,6 +148,7 @@ class OffscreenSubtitleRunner {
       inputSampleRate: capture.sampleRate,
       candidates: LID_CANDIDATES_CSV,
     });
+    this.notifyStatus(tabId, 'detecting', null, this.translateTo === 'off' ? 'off' : 'downloading');
   }
 
   private async startFixedLanguageMode(
@@ -187,6 +188,8 @@ class OffscreenSubtitleRunner {
     if (tabId === null || !capture || !signal || signal.aborted) return;
 
     this.concreteLang = lang;
+    const waitingState: TranslationState = this.translateTo === 'off' ? 'off' : 'downloading';
+    this.notifyStatus(tabId, 'loading', lang, waitingState);
     try {
       const pack = getLanguagePack(lang);
       await this.workerClient.ensureModel(lang, signal);

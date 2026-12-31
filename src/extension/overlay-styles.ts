@@ -13,6 +13,7 @@ export const OVERLAY_STYLES = `
 .ts-box {
   position: fixed;
   transform: translateX(-50%);
+  width: max-content;
   padding: 10px 18px;
   border-radius: 12px;
   color: #f8fafc;
@@ -22,7 +23,12 @@ export const OVERLAY_STYLES = `
   cursor: grab;
   user-select: none;
   touch-action: none;
-  transition: opacity 150ms ease, background-color 150ms ease;
+  transition: opacity 120ms ease, background-color 150ms ease;
+}
+.ts-box[data-idle='true'] {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 400ms ease, visibility 400ms;
 }
 .ts-box:active {
   cursor: grabbing;
@@ -49,11 +55,16 @@ export const OVERLAY_STYLES = `
     1px 1px 0 rgba(0, 0, 0, 0.85),
     -1px -1px 0 rgba(0, 0, 0, 0.85);
 }
-.ts-text {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+.ts-text,
+.ts-translated {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
   overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.ts-text {
+  max-height: 2lh;
 }
 .ts-committed {
   color: #f8fafc;
@@ -69,10 +80,7 @@ export const OVERLAY_STYLES = `
   font-size: 0.88em;
   font-weight: 500;
   line-height: 1.4;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  max-height: 3lh;
 }
 .ts-box[data-translated-primary='true'] .ts-translated {
   margin-top: 0;
@@ -136,6 +144,7 @@ export const OVERLAY_STYLES = `
 }
 @media (prefers-reduced-motion: reduce) {
   .ts-box,
+  .ts-box[data-idle='true'],
   .ts-reset {
     transition: none;
   }

@@ -29,12 +29,24 @@ describe('extension/background overlay status', () => {
       },
       scripting: { executeScript: async () => [] },
       storage: { local: area, session: area },
-      tabs: { sendMessage: sendToTab, onRemoved: event, onUpdated: event },
+      tabs: {
+        get: async () => ({ title: 'Video', url: 'https://site.dev/a', incognito: false }),
+        sendMessage: sendToTab,
+        onRemoved: event,
+        onUpdated: event,
+      },
       commands: { onCommand: event },
     });
     await import('../background');
     const send = (message: RuntimeMessage) =>
       new Promise((resolve) => listeners.forEach((listener) => listener(message, {}, resolve)));
+    const detecting: RuntimeMessage = {
+      target: 'background',
+      type: 'OFFSCREEN_STATUS',
+      tabId: 7,
+      status: 'detecting',
+      detectedLang: null,
+    };
     const listening = (translationState: 'downloading' | 'ready'): RuntimeMessage => ({
       target: 'background',
       type: 'OFFSCREEN_STATUS',
@@ -44,14 +56,16 @@ describe('extension/background overlay status', () => {
       translationState,
     });
 
-    await send({ target: 'background', type: 'START_TAB_SUBTITLES', tabId: 7, lang: 'en' });
+    await send({ target: 'background', type: 'START_TAB_SUBTITLES', tabId: 7, lang: 'auto' });
+    await send(detecting);
+    expect(await send({ target: 'background', type: 'GET_STATUS' })).toMatchObject({ status: 'detecting' });
     for (const state of ['downloading', 'ready', 'downloading', 'ready'] as const) {
       await send(listening(state));
     }
     const statuses = toOverlay.flatMap((message) =>
       message.type === 'OVERLAY_STATUS' ? [message.status] : [],
     );
-    expect(statuses).toEqual(['loading', 'listening']);
+    expect(statuses).toEqual(['loading', 'detecting', 'listening']);
     expect(await send({ target: 'background', type: 'GET_STATUS' })).toMatchObject({
       translationState: 'ready',
     });

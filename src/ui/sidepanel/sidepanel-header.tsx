@@ -1,4 +1,4 @@
-import { Captions, Trash2 } from 'lucide-react';
+import { Captions, History, Trash2 } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
 import { getMessages } from '../../domain/i18n';
 import {
@@ -50,11 +50,14 @@ export function SidePanelHeader(props: {
   readonly status: SubtitleSessionStatus;
   readonly languageChip: string | null;
   readonly hasCues: boolean;
+  readonly historyOpen: boolean;
+  readonly onToggleHistory: () => void;
   readonly onWorkspaceChange: (mode: SidePanelWorkspace) => void;
   readonly onToggleLocale: () => void;
   readonly onClear: () => void;
 }): ReactElement {
-  const copy = getMessages(props.locale).sidepanel;
+  const { sidepanel: copy, history } = getMessages(props.locale);
+  const isLive = props.workspace === 'live';
   const workspaceOptions: readonly SegmentedOption<SidePanelWorkspace>[] = [
     { value: 'live', label: copy.modeLive },
     { value: 'studio', label: copy.modeStudio },
@@ -78,18 +81,23 @@ export function SidePanelHeader(props: {
         </div>
         <div className="flex items-center gap-1">
           <LocaleToggle locale={props.locale} onToggle={props.onToggleLocale} />
-          {props.workspace === 'live' && (
-            <>
-              <StatusPill status={props.status} locale={props.locale} />
-              <Button variant="ghost" size="icon" disabled={!props.hasCues} onClick={props.onClear} aria-label={copy.clearTranscriptLabel} title={copy.clearTranscriptLabel}>
-                <Trash2 className="h-4 w-4" aria-hidden="true" />
-              </Button>
-            </>
-          )}
+          {isLive && <StatusPill status={props.status} locale={props.locale} />}
         </div>
       </div>
 
-      <InlineSegmentedSwitch ariaLabel="Workspace" options={workspaceOptions} value={props.workspace} onChange={props.onWorkspaceChange} />
+      <div className="flex items-center justify-between gap-2">
+        <InlineSegmentedSwitch ariaLabel="Workspace" options={workspaceOptions} value={props.workspace} onChange={props.onWorkspaceChange} />
+        {isLive && (
+          <div className="flex items-center gap-1">
+            <Button variant={props.historyOpen ? 'soft' : 'ghost'} size="icon" aria-pressed={props.historyOpen} onClick={props.onToggleHistory} aria-label={history.openLabel} title={history.openLabel}>
+              <History className="h-4 w-4" aria-hidden="true" />
+            </Button>
+            <Button variant="ghost" size="icon" disabled={!props.hasCues || props.historyOpen} onClick={props.onClear} aria-label={copy.clearTranscriptLabel} title={copy.clearTranscriptLabel}>
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          </div>
+        )}
+      </div>
     </header>
   );
 }

@@ -151,13 +151,19 @@ export function splitCueForSubtitleFormat(
   return distributeTimedGroups(groups, startSec, endSec);
 }
 
+/** Tua lại khiến câu được ghi lệch thứ tự; tệp phụ đề phải đi theo thời gian video. */
+function sortForExport(cues: readonly TranscriptCue[]): readonly TranscriptCue[] {
+  if (!cues.every((cue) => cue.seekable)) return cues;
+  return [...cues].sort((a, b) => a.startSec - b.startSec);
+}
+
 function collectExportSegments(
   cues: readonly TranscriptCue[],
   options: SubtitleExportOptions,
 ): FormattedCueSegment[] {
   const includeTranslation = options.includeTranslation ?? true;
   const segments: FormattedCueSegment[] = [];
-  for (const cue of cues) {
+  for (const cue of sortForExport(cues)) {
     segments.push(
       ...splitCueForSubtitleFormat(
         cue,
@@ -204,7 +210,7 @@ export function exportToMarkdown(
   const heading = options.title?.trim() ? `# ${options.title.trim()}\n\n` : '';
   if (filtered.length === 0) return heading.trimEnd();
 
-  const lines = filtered.map((cue) => {
+  const lines = sortForExport(filtered).map((cue) => {
     const stamp = formatDisplayTimestamp(cue.startSec);
     const primary = cue.bookmarked ? `- **[${stamp}]** ★ ${cue.text}` : `- [${stamp}] ${cue.text}`;
     const trans = cue.translatedText?.trim();

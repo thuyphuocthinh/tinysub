@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { getMessages, resolveLocale } from '../../domain/i18n';
 import {
   DEFAULT_SETTINGS,
+  isRunningStatus,
   type AppLocale,
   type RuntimeMessage,
   type SubtitleSessionStatus,
@@ -87,7 +88,7 @@ async function readSavedSettings(): Promise<TinySubSettings> {
 
 function isRunningOnTab(snapshot: TabSessionSnapshot, activeTabId: number | null): boolean {
   if (activeTabId === null || snapshot.tabId !== activeTabId) return false;
-  return snapshot.status === 'loading' || snapshot.status === 'listening';
+  return isRunningStatus(snapshot.status);
 }
 
 function resolveDisplayStatus(

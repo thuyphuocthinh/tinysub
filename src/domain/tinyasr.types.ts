@@ -58,7 +58,8 @@ export type TinyAsrStreamEvent =
       readonly tail: readonly TinyAsrWord[];
     };
 
-export type SubtitleSessionStatus = 'idle' | 'loading' | 'listening' | 'error';
+/** `detecting`: đã nghe được âm thanh nhưng chưa đủ tiếng nói để nhận ra ngôn ngữ (chế độ Auto). */
+export type SubtitleSessionStatus = 'idle' | 'loading' | 'detecting' | 'listening' | 'error';
 
 export interface SubtitleDisplayPayload {
   readonly committedLine: string;
@@ -88,9 +89,15 @@ export interface TranscriptCue {
 }
 
 export interface SessionTranscriptRecord {
+  readonly id: string;
   readonly tabId: number | null;
   readonly lang: TinyAsrInputLanguage;
   readonly title: string;
+  /** Định danh video để ghi tiếp khi mở lại; null khi không đọc được địa chỉ trang. */
+  readonly videoKey: string | null;
+  readonly startedAt: number;
+  /** Phiên của cửa sổ ẩn danh: không bao giờ ghi xuống ổ đĩa. */
+  readonly isPrivate: boolean;
   readonly cues: readonly TranscriptCue[];
 }
 
@@ -190,6 +197,8 @@ export type RuntimeMessage =
     }
   | { readonly target: 'background'; readonly type: 'TOGGLE_CUE_BOOKMARK'; readonly cueId: string }
   | { readonly target: 'background'; readonly type: 'CLEAR_TRANSCRIPT' }
+  | { readonly target: 'background'; readonly type: 'RESTORE_TRANSCRIPT' }
+  | { readonly target: 'background'; readonly type: 'CLEAR_ALL_TRANSCRIPTS' }
   | {
       readonly target: 'offscreen';
       readonly type: 'OFFSCREEN_START';
@@ -257,6 +266,8 @@ const GH_PAGES_BASE = 'https://dkaraush.github.io/tinyasr';
 export const TINYASR_CACHE_NAME = 'tinysub-assets-v1';
 export const TINYASR_TARGET_SAMPLE_RATE = 16_000;
 export const SESSION_TRANSCRIPT_STORAGE_KEY = 'tinysub_session_transcript';
+export const TRANSCRIPT_HISTORY_STORAGE_KEY = 'tinysub_transcript_history';
+export const HISTORY_SAVE_FAILED_KEY = 'tinysub_history_save_failed';
 export const SIDE_PANEL_WORKSPACE_KEY = 'tinysub_sidepanel_workspace';
 
 export const DEFAULT_SETTINGS: TinySubSettings = {
@@ -270,9 +281,13 @@ export const DEFAULT_SETTINGS: TinySubSettings = {
 };
 
 export const EMPTY_SESSION_TRANSCRIPT: SessionTranscriptRecord = {
+  id: '',
   tabId: null,
   lang: DEFAULT_SETTINGS.lang,
   title: '',
+  videoKey: null,
+  startedAt: 0,
+  isPrivate: false,
   cues: [],
 };
 
@@ -308,6 +323,11 @@ export const LANGUAGE_PACKS: readonly LanguageModelPack[] = [
   { code: 'th', badge: 'TH', label: 'ไทย (Thai)', file: 'th-lo.tzf', urls: modelUrls('th-lo.tzf') },
   { code: 'id', badge: 'ID', label: 'Bahasa Indonesia', file: 'id-ms.tzf', urls: modelUrls('id-ms.tzf') },
 ];
+
+/** Phiên đang chiếm tab: đang tải, đang chờ tiếng nói hoặc đang nghe. */
+export function isRunningStatus(status: SubtitleSessionStatus): boolean {
+  return status === 'loading' || status === 'detecting' || status === 'listening';
+}
 
 export function getLanguagePack(code: TinyAsrLanguageCode): LanguageModelPack {
   return LANGUAGE_PACKS.find((item) => item.code === code) ?? DEFAULT_LANGUAGE_PACK;

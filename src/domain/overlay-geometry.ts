@@ -6,6 +6,9 @@ const VIDEO_EDGE_PADDING_PX = 12;
 const MIN_OVERLAY_HEIGHT_PX = 52;
 const MAX_OVERLAY_WIDTH_PX = 760;
 const MIN_OVERLAY_WIDTH_PX = 240;
+/** Phần đệm và viền hai bên của .ts-box, nằm ngoài max-width của nội dung. */
+const BOX_CHROME_WIDTH_PX = 38;
+const MAX_BOX_WIDTH_PX = MAX_OVERLAY_WIDTH_PX + BOX_CHROME_WIDTH_PX;
 const MIN_VISIBLE_ANCHOR_HEIGHT_PX = 64;
 const MIN_VISIBLE_ANCHOR_WIDTH_PX = 140;
 const SHRINK_HOLD_MS = 6_000;
@@ -71,11 +74,11 @@ function computeViewportFallbackGeometry(
   dragOffsetX: number,
   dragOffsetY: number,
 ): OverlayGeometry {
-  const maxWidth = Math.max(
+  const boxWidth = Math.max(
     MIN_OVERLAY_WIDTH_PX,
-    Math.min(viewport.width * 0.82, MAX_OVERLAY_WIDTH_PX),
+    Math.min(viewport.width * 0.82, MAX_BOX_WIDTH_PX),
   );
-  const halfWidth = maxWidth / 2;
+  const halfWidth = boxWidth / 2;
   const clampedX = clamp(
     viewport.width / 2 + dragOffsetX,
     halfWidth + 8,
@@ -89,7 +92,7 @@ function computeViewportFallbackGeometry(
   return {
     visible: true,
     leftPx: Math.round(clampedX),
-    maxWidthPx: Math.round(maxWidth),
+    maxWidthPx: Math.round(boxWidth - BOX_CHROME_WIDTH_PX),
     bottomPx: Math.round(clampedBottom),
   };
 }
@@ -116,8 +119,8 @@ export function computeAnchoredOverlayGeometry(
   }
 
   const availableWidth = Math.min(anchor.width, viewport.width) - 32;
-  const maxWidth = clamp(availableWidth, MIN_OVERLAY_WIDTH_PX, MAX_OVERLAY_WIDTH_PX);
-  const halfWidth = maxWidth / 2;
+  const boxWidth = clamp(availableWidth, MIN_OVERLAY_WIDTH_PX, MAX_BOX_WIDTH_PX);
+  const halfWidth = boxWidth / 2;
   const centerX = anchor.left + anchor.width / 2;
   const minX = Math.max(8, anchor.left + 8) + halfWidth;
   const maxX = Math.min(viewport.width - 8, anchor.right - 8) - halfWidth;
@@ -134,7 +137,7 @@ export function computeAnchoredOverlayGeometry(
   return {
     visible: true,
     leftPx: Math.round(clampedX),
-    maxWidthPx: Math.round(maxWidth),
+    maxWidthPx: Math.round(boxWidth - BOX_CHROME_WIDTH_PX),
     bottomPx: Math.round(clampedBottom),
   };
 }
