@@ -1,5 +1,7 @@
+import { detectDefaultLocale, getMessages } from '../domain/i18n';
 import { formatDisplayTimestamp } from '../domain/subtitle-exporter';
 import type {
+  AppLocale,
   RuntimeMessage,
   SubtitleBackdropStyle,
   SubtitleDisplayPayload,
@@ -37,6 +39,7 @@ class SubtitleOverlayController {
   private rafScheduled = false;
   private fontSizePx = DEFAULT_FONT_SIZE_PX;
   private backdrop: SubtitleBackdropStyle = 'glass';
+  private locale: AppLocale = detectDefaultLocale();
   private dragOffsetX = 0;
   private dragOffsetY = 0;
   private dragStartX = 0;
@@ -65,8 +68,9 @@ class SubtitleOverlayController {
       this.translatedEl.textContent = '';
       this.translatedEl.hidden = true;
     }
+    const copy = getMessages(this.locale).overlay;
     this.statusEl.hidden = false;
-    this.statusEl.textContent = status === 'loading' ? 'Đang tải…' : 'Đang nghe…';
+    this.statusEl.textContent = status === 'loading' ? copy.loading : copy.listening;
     this.syncPosition();
   }
 
@@ -87,12 +91,19 @@ class SubtitleOverlayController {
     this.scheduleSync();
   }
 
-  applyStyle(fontSizePx: number, backdrop: SubtitleBackdropStyle): void {
+  applyStyle(fontSizePx: number, backdrop: SubtitleBackdropStyle, locale?: AppLocale): void {
     this.fontSizePx = Math.max(14, Math.min(36, Math.round(fontSizePx)));
     this.backdrop = backdrop;
+    if (locale) this.locale = locale;
+    const copy = getMessages(this.locale).overlay;
     if (this.box) {
       this.box.style.fontSize = `${this.fontSizePx}px`;
       this.box.dataset.backdrop = this.backdrop;
+      this.box.setAttribute('aria-label', copy.regionAriaLabel);
+    }
+    if (this.resetBtn) {
+      this.resetBtn.setAttribute('aria-label', copy.resetPositionLabel);
+      this.resetBtn.title = copy.resetPositionLabel;
     }
   }
 
@@ -109,7 +120,7 @@ class SubtitleOverlayController {
     if (!media) return false;
     const clamped = Math.max(0, seconds);
     media.currentTime = clamped;
-    this.showToast(`Tua tới ${formatDisplayTimestamp(clamped)}`);
+    this.showToast(getMessages(this.locale).overlay.jumpedTo(formatDisplayTimestamp(clamped)));
     return true;
   }
 
@@ -204,8 +215,9 @@ class SubtitleOverlayController {
     btn.type = 'button';
     btn.className = 'ts-reset';
     btn.hidden = true;
-    btn.setAttribute('aria-label', 'Căn giữa lại phụ đề');
-    btn.title = 'Căn giữa lại phụ đề';
+    const resetLabel = getMessages(this.locale).overlay.resetPositionLabel;
+    btn.setAttribute('aria-label', resetLabel);
+    btn.title = resetLabel;
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('viewBox', '0 0 24 24');
     svg.setAttribute('fill', 'none');
@@ -300,7 +312,8 @@ if (!typedWindow.__TINYSUB_OVERLAY_ACTIVE__) {
     if (!message || message.target !== 'overlay') return false;
     if (message.type === 'OVERLAY_STATUS') overlay.showStatus(message.status);
     else if (message.type === 'OVERLAY_UPDATE') overlay.updateText(message.payload);
-    else if (message.type === 'OVERLAY_STYLE') overlay.applyStyle(message.fontSizePx, message.backdrop);
+    else if (message.type === 'OVERLAY_STYLE')
+      overlay.applyStyle(message.fontSizePx, message.backdrop, message.locale);
     else if (message.type === 'OVERLAY_HIDE') overlay.hide();
     else if (message.type === 'OVERLAY_GET_VIDEO_TIME') {
       sendResponse(overlay.getVideoTime());

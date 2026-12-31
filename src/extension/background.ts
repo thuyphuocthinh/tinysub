@@ -1,6 +1,8 @@
+import { detectDefaultLocale, getMessages, resolveLocale } from '../domain/i18n';
 import {
   DEFAULT_SETTINGS,
   getLanguagePack,
+  type AppLocale,
   type CommittedSpeechChunk,
   type RuntimeMessage,
   type SubtitleDisplayPayload,
@@ -18,11 +20,14 @@ import {
   clearSessionTranscript,
   resetSessionTranscript,
   toggleSessionCueBookmark,
+  updateSessionCueTranslation,
 } from './session-store';
 import {
   ensureOffscreenDocument,
   getTabMediaStreamId,
+  pushTranslationTargetToOffscreen,
   queryTabVideoTime,
+  requestOffscreenTranslation,
   seekTabVideo,
   sendToOverlay,
   sendToSidePanel,
@@ -33,6 +38,7 @@ const BOOKMARK_COMMAND = 'bookmark-current-cue';
 
 let activeTabId: number | null = null;
 let currentStatus: SubtitleSessionStatus = 'idle';
+let currentLocale: AppLocale = detectDefaultLocale();
 let currentLang: TinyAsrInputLanguage = DEFAULT_SETTINGS.lang;
 let detectedLang: TinyAsrLanguageCode | null = null;
 let currentTranslateTo: TranslationTargetLanguage = DEFAULT_SETTINGS.translateTo;
@@ -55,7 +61,10 @@ function getSnapshot(): TabSessionSnapshot {
 async function loadSettings(): Promise<TinySubSettings> {
   const stored = await chrome.storage.local.get(SETTINGS_STORAGE_KEY);
   const candidate = stored[SETTINGS_STORAGE_KEY] as Partial<TinySubSettings> | undefined;
+  const locale = resolveLocale(candidate?.locale);
+  currentLocale = locale;
   return {
+    locale,
     lang: candidate?.lang ?? DEFAULT_SETTINGS.lang,
     translateTo: candidate?.translateTo ?? DEFAULT_SETTINGS.translateTo,
     fontSizePx: candidate?.fontSizePx ?? DEFAULT_SETTINGS.fontSizePx,
@@ -64,22 +73,8 @@ async function loadSettings(): Promise<TinySubSettings> {
 }
 
 async function saveSettings(settings: TinySubSettings): Promise<void> {
+  currentLocale = settings.locale;
   await chrome.storage.local.set({ [SETTINGS_STORAGE_KEY]: settings });
-}
-
-async function pushTranslationTargetToOffscreen(
-  translateTo: TranslationTargetLanguage,
-): Promise<void> {
-  if (activeTabId === null) return;
-  try {
-    await chrome.runtime.sendMessage({
-      target: 'offscreen',
-      type: 'OFFSCREEN_SET_TRANSLATION',
-      translateTo,
-    } satisfies RuntimeMessage);
-  } catch (error: unknown) {
-    console.warn('TinySub offscreen translation update skipped:', error);
-  }
 }
 
 async function beginCapturePipeline(
@@ -105,6 +100,7 @@ async function beginCapturePipeline(
     type: 'OVERLAY_STYLE',
     fontSizePx: settings.fontSizePx,
     backdrop: settings.backdrop,
+    locale: settings.locale,
   });
   await sendToOverlay(tabId, { target: 'overlay', type: 'OVERLAY_STATUS', status: 'loading' });
   await chrome.runtime.sendMessage({
@@ -135,6 +131,7 @@ async function startTabSubtitles(
     translateTo: translateTo ?? settings.translateTo,
   };
   await saveSettings(nextSettings);
+  const copy = getMessages(nextSettings.locale).overlay;
 
   try {
     await chrome.scripting.executeScript({ target: { tabId }, files: ['content-overlay.js'] });
@@ -142,7 +139,7 @@ async function startTabSubtitles(
     console.warn('TinySub cannot inject into tab:', error);
     activeTabId = null;
     currentStatus = 'error';
-    lastErrorMessage = 'Trang này không hỗ trợ phụ đề trực tiếp.';
+    lastErrorMessage = copy.unsupportedPageError;
     return getSnapshot();
   }
 
@@ -151,8 +148,7 @@ async function startTabSubtitles(
   } catch (error: unknown) {
     activeTabId = null;
     currentStatus = 'error';
-    lastErrorMessage =
-      error instanceof Error ? error.message : 'Không thể bắt âm thanh của tab này.';
+    lastErrorMessage = error instanceof Error ? error.message : copy.captureAudioError;
     await sendToOverlay(tabId, { target: 'overlay', type: 'OVERLAY_HIDE' });
     return getSnapshot();
   }
@@ -217,7 +213,7 @@ async function handleOffscreenStatus(
     await sendToOverlay(message.tabId, {
       target: 'overlay',
       type: 'OVERLAY_TOAST',
-      message: `Đã nhận diện: ${label}`,
+      message: getMessages(currentLocale).overlay.detectedLangToast(label),
     });
   }
 }
@@ -226,7 +222,6 @@ async function handleOffscreenSubtitle(
   tabId: number,
   payload: SubtitleDisplayPayload,
   committedChunk?: CommittedSpeechChunk | null,
-  translatedCueText?: string,
 ): Promise<void> {
   if (activeTabId !== tabId) return;
   await sendToOverlay(tabId, { target: 'overlay', type: 'OVERLAY_UPDATE', payload });
@@ -241,23 +236,37 @@ async function handleOffscreenSubtitle(
   if (!committedChunk) return;
   const videoTime = await queryTabVideoTime(tabId);
   const elapsedSec = sessionStartedAt > 0 ? Math.max(0, (Date.now() - sessionStartedAt) / 1_000) : 0;
-  await appendSessionCue({
+  const { cue } = await appendSessionCue({
     tabId,
     lang: detectedLang ?? currentLang,
     chunk: committedChunk,
-    translatedText: translatedCueText,
     videoTime,
     elapsedSec,
     now: Date.now(),
   });
+
+  if (cue && translationState === 'ready') {
+    const translated = await requestOffscreenTranslation(cue.text);
+    if (translated) {
+      await updateSessionCueTranslation(cue.id, translated);
+      if (activeTabId === tabId) {
+        await sendToOverlay(tabId, {
+          target: 'overlay',
+          type: 'OVERLAY_UPDATE',
+          payload: { ...payload, translatedLine: translated },
+        });
+      }
+    }
+  }
 }
 
 async function handleBookmarkCommand(): Promise<void> {
   const result = await bookmarkSessionLatestCue();
   if (activeTabId === null) return;
-  let toastText = 'Chưa có câu phụ đề để ghim';
-  if (result.changed) toastText = 'Đã ghim câu phụ đề';
-  else if (result.hasCue) toastText = 'Câu mới nhất đã được ghim';
+  const copy = getMessages(currentLocale).overlay;
+  let toastText = copy.noCueToBookmarkToast;
+  if (result.changed) toastText = copy.bookmarkedToast;
+  else if (result.hasCue) toastText = copy.alreadyBookmarkedToast;
   await sendToOverlay(activeTabId, { target: 'overlay', type: 'OVERLAY_TOAST', message: toastText });
 }
 
@@ -280,12 +289,13 @@ async function handleBackgroundMessage(
           type: 'OVERLAY_STYLE',
           fontSizePx: message.settings.fontSizePx,
           backdrop: message.settings.backdrop,
+          locale: message.settings.locale,
         });
         await pushTranslationTargetToOffscreen(message.settings.translateTo);
       }
       return { ok: true };
     case 'RETRY_TRANSLATION':
-      await pushTranslationTargetToOffscreen(currentTranslateTo);
+      if (activeTabId !== null) await pushTranslationTargetToOffscreen(currentTranslateTo);
       return { ok: true };
     case 'SEEK_TAB_VIDEO':
       return seekTabVideo(message.tabId, message.seconds);
@@ -299,12 +309,7 @@ async function handleBackgroundMessage(
       await handleOffscreenStatus(message);
       return { ok: true };
     case 'OFFSCREEN_SUBTITLE':
-      await handleOffscreenSubtitle(
-        message.tabId,
-        message.payload,
-        message.committedChunk,
-        message.translatedCueText,
-      );
+      await handleOffscreenSubtitle(message.tabId, message.payload, message.committedChunk);
       return { ok: true };
   }
 }

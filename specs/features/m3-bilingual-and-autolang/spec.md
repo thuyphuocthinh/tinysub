@@ -29,9 +29,10 @@ Given the existing domain types in `src/domain/tinyasr.types.ts`
 When extending settings, cues, overlay payloads, and worker commands for M3
 Then:
 - `TinyAsrInputLanguage = 'auto' | TinyAsrLanguageCode` and `TranslationTargetLanguage = 'off' | TinyAsrLanguageCode`.
-- `TinySubSettings` adds `translateTo: TranslationTargetLanguage` (default `'off'`).
+- `TinySubSettings` adds `translateTo: TranslationTargetLanguage` (default `'off'`) and `locale: AppLocale` (`'vi' | 'en'`, defaulting from `navigator.language`).
 - `SubtitleDisplayPayload` adds optional `translatedLine?: string`, `TranscriptCue` adds optional `translatedText?: string`, and `TabSessionSnapshot` reports `detectedLang: TinyAsrLanguageCode | null` and `translationState: TranslationState` (`'off' | 'ready' | 'downloading' | 'needs_download' | 'unavailable'`).
-- `src/domain/translation-policy.ts` normalizes BCP-47 language codes for Chrome `Translator` API (`zh-Hans` ↔ `zh`, skips when `source === target`) and stays pure TypeScript with 0 Chrome/React dependencies.
+- `src/domain/translation-policy.ts` normalizes BCP-47 language codes for Chrome `Translator` API (`zh-Hans` ↔ `zh`, skips when `source === target`), builds sentence-aware overlay translation input (`buildOverlayTranslationSource`), and stays pure TypeScript with 0 Chrome/React dependencies.
+- `src/domain/i18n.ts` provides a complete type-safe `vi` / `en` message dictionary shared across Popup, Side Panel, Background, and Overlay.
 
 ### AC-2: On-Device Spoken Language Identification (`tinylid` WASM Bridge)
 Given `tinyasr-relaxed.wasm` / `tinyasr.wasm` exports `tinylid_alloc`, `tinylid_dealloc`, `tinylid_load`, `tinylid_free`, `tinylid_set_vad`, `tinylid_detect`
@@ -46,7 +47,7 @@ Given the user selects a target language (`translateTo !== 'off'`)
 When clicking Start or choosing a translation target in Popup / Side Panel and streaming subtitles in `offscreen.ts`
 Then:
 - `src/engine/translator.service.ts` detects `'Translator' in globalThis`, checks `Translator.availability({ sourceLanguage, targetLanguage })`, creates & caches a single translator per pair (calling `destroy()` on pair change or stop), and translates with an in-memory LRU cache.
-- When `availability === 'downloadable'`, Popup or Side Panel invokes `Translator.create()` inside a direct user click gesture; when `'available'`, `offscreen.ts` translates live overlay lines (throttled) and committed cues continuously even after Popup closes.
+- When `availability === 'downloadable'`, Popup or Side Panel invokes `Translator.create()` inside a direct user click gesture; when `'available'`, `offscreen.ts` translates cohesive merged full sentences (`OFFSCREEN_TRANSLATE_TEXT` → `setCueTranslation`) for Side Panel/exports and smoothed sentence-context overlay lines continuously even after Popup closes.
 - When `Translator` is unsupported or pair is `'unavailable'`, live original subtitles continue unaffected and UI surfaces a calm non-technical notice.
 
 ### AC-4: Bilingual Overlay, Side Panel & Exporter Integration
@@ -61,7 +62,7 @@ Then:
 Given the extension UI rules and architecture boundaries
 When running `pnpm arch`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`, and `npx speckit-ai hygiene`
 Then:
-- Zero raw `<button>`, `<input>`, `<select>` exist outside `src/ui/components/**`; Popup's language & target-translation pickers reuse `<Select>`.
+- Zero raw `<button>`, `<input>`, `<select>` exist outside `src/ui/components/**`; Popup's language & target-translation pickers reuse `<Select>`, and both Popup & Side Panel provide a shared `VI | EN` locale switcher persisted in `chrome.storage.local` and synced live to the Overlay.
 - Zero React imports exist outside `src/ui/`; `dist/content-overlay.js` stays a pure zero-React IIFE.
 - Unit tests cover `translation-policy.ts`, `tinylid-wasm.bridge.ts`, `translator.service.ts`, and bilingual exports; all gates pass with 0 errors and 0 warnings.
 
@@ -83,3 +84,4 @@ Then:
 
 <!-- Lines are appended by `speckit-ai done`. Do not edit by hand. -->
 - 2026-12-31 · m3-bilingual-and-autolang · Users watching foreign-language videos want zero-cost on-device bilingual subtitles (original + Vietnamese/target lan... · review: code, test · chi tiết: .history/2026-12-31-m3-bilingual-and-autolang
+- 2026-12-31 · m3-i18n-and-sentence-translation · Qua trải nghiệm thực tế M3: · review: code, test · chi tiết: .history/2026-12-31-m3-i18n-and-sentence-translation

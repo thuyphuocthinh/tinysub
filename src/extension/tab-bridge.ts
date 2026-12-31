@@ -1,4 +1,8 @@
-import type { RuntimeMessage, VideoTimeSnapshot } from '../domain/tinyasr.types';
+import type {
+  RuntimeMessage,
+  TranslationTargetLanguage,
+  VideoTimeSnapshot,
+} from '../domain/tinyasr.types';
 
 const OFFSCREEN_PATH = 'offscreen.html';
 const FALLBACK_VIDEO_TIME: VideoTimeSnapshot = { currentTime: 0, seekable: false };
@@ -81,5 +85,33 @@ export async function sendToSidePanel(
     if (!text.includes('Receiving end does not exist')) {
       console.warn('TinySub sidepanel broadcast warning:', error);
     }
+  }
+}
+
+export async function pushTranslationTargetToOffscreen(
+  translateTo: TranslationTargetLanguage,
+): Promise<void> {
+  try {
+    await chrome.runtime.sendMessage({
+      target: 'offscreen',
+      type: 'OFFSCREEN_SET_TRANSLATION',
+      translateTo,
+    } satisfies RuntimeMessage);
+  } catch (error: unknown) {
+    console.warn('TinySub offscreen translation update skipped:', error);
+  }
+}
+
+export async function requestOffscreenTranslation(text: string): Promise<string> {
+  try {
+    const response = (await chrome.runtime.sendMessage({
+      target: 'offscreen',
+      type: 'OFFSCREEN_TRANSLATE_TEXT',
+      text,
+    } satisfies RuntimeMessage)) as { translated?: string } | undefined;
+    return response?.translated?.trim() ?? '';
+  } catch (error: unknown) {
+    console.warn('TinySub full-sentence translation skipped:', error);
+    return '';
   }
 }

@@ -1,6 +1,7 @@
 import {
   bookmarkLatestCue,
   mergeCommittedCue,
+  setCueTranslation,
   toggleCueBookmark,
 } from '../domain/cue-builder';
 import {
@@ -9,6 +10,7 @@ import {
   type CommittedSpeechChunk,
   type SessionTranscriptRecord,
   type TinyAsrInputLanguage,
+  type TranscriptCue,
   type VideoTimeSnapshot,
 } from '../domain/tinyasr.types';
 
@@ -55,7 +57,12 @@ export interface AppendCueParams {
   readonly now: number;
 }
 
-export function appendSessionCue(params: AppendCueParams): Promise<SessionTranscriptRecord> {
+export interface AppendCueResult {
+  readonly record: SessionTranscriptRecord;
+  readonly cue: TranscriptCue | null;
+}
+
+export function appendSessionCue(params: AppendCueParams): Promise<AppendCueResult> {
   return enqueue(async () => {
     const current = await readSessionTranscript();
     const endSec = params.videoTime.seekable ? params.videoTime.currentTime : params.elapsedSec;
@@ -73,6 +80,21 @@ export function appendSessionCue(params: AppendCueParams): Promise<SessionTransc
       tabId: params.tabId,
       lang: params.lang,
       cues: nextCues,
+    };
+    await writeSessionTranscript(next);
+    return { record: next, cue: nextCues[nextCues.length - 1] ?? null };
+  });
+}
+
+export function updateSessionCueTranslation(
+  cueId: string,
+  translatedText: string,
+): Promise<SessionTranscriptRecord> {
+  return enqueue(async () => {
+    const current = await readSessionTranscript();
+    const next: SessionTranscriptRecord = {
+      ...current,
+      cues: setCueTranslation(current.cues, cueId, translatedText),
     };
     await writeSessionTranscript(next);
     return next;

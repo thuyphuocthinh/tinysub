@@ -1,12 +1,14 @@
 import { Download } from 'lucide-react';
 import type { ReactElement } from 'react';
+import { getMessages } from '../../domain/i18n';
 import { exportToMarkdown, exportToSrt, exportToVtt } from '../../domain/subtitle-exporter';
-import type { TranscriptCue } from '../../domain/tinyasr.types';
+import type { AppLocale, TranscriptCue } from '../../domain/tinyasr.types';
 import { Button } from '../components/button';
 
 export interface ExportBarProps {
   readonly cues: readonly TranscriptCue[];
   readonly title: string;
+  readonly locale: AppLocale;
   readonly bookmarksOnly: boolean;
 }
 
@@ -30,7 +32,8 @@ function downloadTextFile(content: string, filename: string, mimeType: string): 
   window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
 }
 
-export function ExportBar({ cues, title, bookmarksOnly }: ExportBarProps): ReactElement {
+export function ExportBar({ cues, title, locale, bookmarksOnly }: ExportBarProps): ReactElement {
+  const copy = getMessages(locale).sidepanel;
   const targetCues = bookmarksOnly ? cues.filter((cue) => cue.bookmarked) : cues;
   const disabled = targetCues.length === 0;
 
@@ -51,16 +54,16 @@ export function ExportBar({ cues, title, bookmarksOnly }: ExportBarProps): React
     <footer className="flex flex-col gap-2 border-t border-border-subtle bg-surface-card px-3.5 py-2.5">
       <div className="flex items-center justify-between gap-2 text-[11px] text-ink-muted">
         <span>
-          Nhấn{' '}
+          {copy.shortcutPrefix}{' '}
           <kbd
             translate="no"
             className="rounded border border-border-strong bg-surface-subtle px-1 py-0.5 font-mono text-[10px] text-ink-primary"
           >
             Alt+B
           </kbd>{' '}
-          để ghim nhanh
+          {copy.shortcutSuffix}
         </span>
-        <span className="tabular-nums font-medium">{targetCues.length} câu</span>
+        <span className="tabular-nums font-medium">{copy.cueCount(targetCues.length)}</span>
       </div>
 
       <div className="grid grid-cols-3 gap-1.5">

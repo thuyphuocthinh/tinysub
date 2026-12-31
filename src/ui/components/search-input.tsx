@@ -10,6 +10,7 @@ export interface SearchInputProps {
   readonly onChange: (next: string) => void;
   readonly placeholder: string;
   readonly ariaLabel?: string;
+  readonly clearLabel?: string;
   readonly name?: string;
   readonly variant?: SearchInputVariant;
   readonly clearable?: boolean;
@@ -28,6 +29,7 @@ export function SearchInput({
   onChange,
   placeholder,
   ariaLabel,
+  clearLabel = 'Clear',
   name = 'search',
   variant = 'outlined',
   clearable = true,
@@ -54,7 +56,7 @@ export function SearchInput({
           variant="ghost"
           size="icon"
           onClick={() => onChange('')}
-          aria-label="Xóa từ khóa tìm kiếm"
+          aria-label={clearLabel}
           className="h-5 w-5 rounded-md focus-visible:ring-offset-0"
         >
           <X className="h-3.5 w-3.5" aria-hidden="true" />

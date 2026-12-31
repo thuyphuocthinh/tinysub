@@ -1,0 +1,234 @@
+import type { AppLocale, SubtitleSessionStatus } from './tinyasr.types';
+
+export interface AppMessages {
+  readonly localeToggleLabel: string;
+  readonly status: Readonly<Record<SubtitleSessionStatus, string>>;
+  readonly popup: {
+    readonly settingsAriaLabel: string;
+    readonly videoLangLabel: string;
+    readonly autoLangLabel: string;
+    readonly searchLangPlaceholder: string;
+    readonly translateLabel: string;
+    readonly translateOffLabel: string;
+    readonly searchTargetPlaceholder: string;
+    readonly noLangMatch: string;
+    readonly fontSizeLabel: string;
+    readonly fontSmall: string;
+    readonly fontMedium: string;
+    readonly fontLarge: string;
+    readonly fontXLarge: string;
+    readonly backdropLabel: string;
+    readonly backdropGlass: string;
+    readonly backdropSolid: string;
+    readonly backdropOutline: string;
+    readonly startButton: string;
+    readonly stopButton: string;
+    readonly openSidePanelButton: string;
+    readonly loadingCopy: string;
+    readonly downloadPackFor: (langLabel: string) => string;
+    readonly translationUnavailable: string;
+  };
+  readonly sidepanel: {
+    readonly clearTranscriptLabel: string;
+    readonly searchPlaceholder: string;
+    readonly clearSearchLabel: string;
+    readonly filterLabel: string;
+    readonly tabAll: (count: number) => string;
+    readonly tabBookmarks: (count: number) => string;
+    readonly emptySearchTitle: string;
+    readonly emptySearchDesc: string;
+    readonly emptyBookmarksTitle: string;
+    readonly emptyBookmarksDesc: string;
+    readonly emptyIdleTitle: string;
+    readonly emptyIdleDesc: string;
+    readonly dismissNoticeLabel: string;
+    readonly latestButton: string;
+    readonly seekTooltip: (time: string) => string;
+    readonly nonSeekableTooltip: string;
+    readonly addBookmarkLabel: string;
+    readonly removeBookmarkLabel: string;
+    readonly seekFailedError: string;
+    readonly shortcutPrefix: string;
+    readonly shortcutSuffix: string;
+    readonly cueCount: (count: number) => string;
+  };
+  readonly overlay: {
+    readonly regionAriaLabel: string;
+    readonly loading: string;
+    readonly listening: string;
+    readonly resetPositionLabel: string;
+    readonly jumpedTo: (time: string) => string;
+    readonly bookmarkedToast: string;
+    readonly alreadyBookmarkedToast: string;
+    readonly noCueToBookmarkToast: string;
+    readonly detectedLangToast: (langLabel: string) => string;
+    readonly unsupportedPageError: string;
+    readonly captureAudioError: string;
+    readonly audioProcessError: string;
+  };
+}
+
+const VI_MESSAGES: AppMessages = {
+  localeToggleLabel: 'Chuyển sang tiếng Anh',
+  status: {
+    idle: 'Sẵn sàng',
+    loading: 'Đang tải…',
+    listening: 'Đang nghe',
+    error: 'Lỗi',
+  },
+  popup: {
+    settingsAriaLabel: 'Cấu hình phụ đề',
+    videoLangLabel: 'Ngôn ngữ trong video',
+    autoLangLabel: 'Tự động nhận diện (Auto)',
+    searchLangPlaceholder: 'Tìm ngôn ngữ…',
+    translateLabel: 'Dịch song ngữ (trên máy)',
+    translateOffLabel: 'Tắt dịch (Ngôn ngữ gốc)',
+    searchTargetPlaceholder: 'Chọn ngôn ngữ dịch…',
+    noLangMatch: 'Không tìm thấy ngôn ngữ phù hợp',
+    fontSizeLabel: 'Cỡ chữ phụ đề',
+    fontSmall: 'Nhỏ',
+    fontMedium: 'Vừa',
+    fontLarge: 'Lớn',
+    fontXLarge: 'Rất lớn',
+    backdropLabel: 'Kiểu nền phụ đề',
+    backdropGlass: 'Kính mờ',
+    backdropSolid: 'Nền tối',
+    backdropOutline: 'Viền chữ',
+    startButton: 'Bật phụ đề trực tiếp',
+    stopButton: 'Dừng phụ đề',
+    openSidePanelButton: 'Mở lịch sử & ghi chú',
+    loadingCopy: 'Đang tải…',
+    downloadPackFor: (langLabel) => `Tải gói dịch cho ${langLabel}`,
+    translationUnavailable: 'Trình duyệt hiện chưa hỗ trợ dịch ngoại tuyến cho cặp ngôn ngữ này.',
+  },
+  sidepanel: {
+    clearTranscriptLabel: 'Xóa lịch sử phụ đề',
+    searchPlaceholder: 'Tìm trong lịch sử phụ đề…',
+    clearSearchLabel: 'Xóa từ khóa tìm kiếm',
+    filterLabel: 'Lọc phụ đề',
+    tabAll: (count) => `Tất cả (${count})`,
+    tabBookmarks: (count) => `Đã ghim (${count})`,
+    emptySearchTitle: 'Không tìm thấy câu phù hợp',
+    emptySearchDesc: 'Thử đổi từ khóa tìm kiếm khác.',
+    emptyBookmarksTitle: 'Chưa có câu nào được ghim',
+    emptyBookmarksDesc: 'Bấm biểu tượng ghim hoặc nhấn Alt+B khi xem video.',
+    emptyIdleTitle: 'Chưa có lịch sử phụ đề',
+    emptyIdleDesc: 'Mở biểu tượng TinySub trên thanh công cụ và bấm Bật phụ đề trực tiếp.',
+    dismissNoticeLabel: 'Đóng thông báo',
+    latestButton: 'Mới nhất',
+    seekTooltip: (time) => `Tua video tới ${time}`,
+    nonSeekableTooltip: 'Tab này không có video tua được',
+    addBookmarkLabel: 'Ghim câu này',
+    removeBookmarkLabel: 'Bỏ ghim câu này',
+    seekFailedError: 'Không thể tua video trên tab này (tab có thể đã đóng hoặc tải lại).',
+    shortcutPrefix: 'Nhấn',
+    shortcutSuffix: 'để ghim nhanh',
+    cueCount: (count) => `${count} câu`,
+  },
+  overlay: {
+    regionAriaLabel: 'Phụ đề trực tiếp',
+    loading: 'Đang tải…',
+    listening: 'Đang nghe…',
+    resetPositionLabel: 'Căn giữa lại phụ đề',
+    jumpedTo: (time) => `Tua tới ${time}`,
+    bookmarkedToast: 'Đã ghim câu phụ đề',
+    alreadyBookmarkedToast: 'Câu mới nhất đã được ghim',
+    noCueToBookmarkToast: 'Chưa có câu phụ đề để ghim',
+    detectedLangToast: (langLabel) => `Đã nhận diện: ${langLabel}`,
+    unsupportedPageError: 'Trang này không hỗ trợ phụ đề trực tiếp.',
+    captureAudioError: 'Không thể bắt âm thanh của tab này.',
+    audioProcessError: 'Không thể xử lý âm thanh lúc này.',
+  },
+};
+
+const EN_MESSAGES: AppMessages = {
+  localeToggleLabel: 'Switch to Vietnamese',
+  status: {
+    idle: 'Ready',
+    loading: 'Loading…',
+    listening: 'Listening',
+    error: 'Error',
+  },
+  popup: {
+    settingsAriaLabel: 'Subtitle settings',
+    videoLangLabel: 'Video language',
+    autoLangLabel: 'Auto-detect language',
+    searchLangPlaceholder: 'Search languages…',
+    translateLabel: 'Bilingual translation (on-device)',
+    translateOffLabel: 'Off (Original only)',
+    searchTargetPlaceholder: 'Search target language…',
+    noLangMatch: 'No matching language',
+    fontSizeLabel: 'Subtitle size',
+    fontSmall: 'Small',
+    fontMedium: 'Medium',
+    fontLarge: 'Large',
+    fontXLarge: 'XL',
+    backdropLabel: 'Subtitle backdrop',
+    backdropGlass: 'Glass',
+    backdropSolid: 'Solid',
+    backdropOutline: 'Outline',
+    startButton: 'Start live subtitles',
+    stopButton: 'Stop subtitles',
+    openSidePanelButton: 'Open transcript & notes',
+    loadingCopy: 'Loading…',
+    downloadPackFor: (langLabel) => `Download translation pack for ${langLabel}`,
+    translationUnavailable: 'Offline translation for this language pair is not supported here.',
+  },
+  sidepanel: {
+    clearTranscriptLabel: 'Clear transcript history',
+    searchPlaceholder: 'Search transcript…',
+    clearSearchLabel: 'Clear search query',
+    filterLabel: 'Filter cues',
+    tabAll: (count) => `All (${count})`,
+    tabBookmarks: (count) => `Saved (${count})`,
+    emptySearchTitle: 'No matching lines',
+    emptySearchDesc: 'Try a different search keyword.',
+    emptyBookmarksTitle: 'No bookmarked lines yet',
+    emptyBookmarksDesc: 'Click the bookmark icon or press Alt+B while watching.',
+    emptyIdleTitle: 'No transcript yet',
+    emptyIdleDesc: 'Open TinySub from the toolbar and click Start live subtitles.',
+    dismissNoticeLabel: 'Dismiss notice',
+    latestButton: 'Latest',
+    seekTooltip: (time) => `Jump to ${time}`,
+    nonSeekableTooltip: 'This tab has no seekable video',
+    addBookmarkLabel: 'Bookmark cue',
+    removeBookmarkLabel: 'Remove bookmark',
+    seekFailedError: 'Could not seek video on this tab (tab may have closed or reloaded).',
+    shortcutPrefix: 'Press',
+    shortcutSuffix: 'to quick bookmark',
+    cueCount: (count) => `${count} cues`,
+  },
+  overlay: {
+    regionAriaLabel: 'Live subtitles',
+    loading: 'Loading…',
+    listening: 'Listening…',
+    resetPositionLabel: 'Reset subtitle position',
+    jumpedTo: (time) => `Jumped to ${time}`,
+    bookmarkedToast: 'Bookmarked cue',
+    alreadyBookmarkedToast: 'Latest cue already bookmarked',
+    noCueToBookmarkToast: 'No subtitle cue to bookmark yet',
+    detectedLangToast: (langLabel) => `Detected: ${langLabel}`,
+    unsupportedPageError: 'Live subtitles are not supported on this page.',
+    captureAudioError: 'Could not capture audio from this tab.',
+    audioProcessError: 'Could not process audio right now.',
+  },
+};
+
+const MESSAGE_TABLES: Readonly<Record<AppLocale, AppMessages>> = {
+  vi: VI_MESSAGES,
+  en: EN_MESSAGES,
+};
+
+export function detectDefaultLocale(languageTag?: string): AppLocale {
+  const raw = languageTag ?? (typeof navigator !== 'undefined' ? navigator.language : 'vi');
+  return raw.toLowerCase().startsWith('vi') ? 'vi' : 'en';
+}
+
+export function resolveLocale(value: unknown): AppLocale {
+  if (value === 'vi' || value === 'en') return value;
+  return detectDefaultLocale();
+}
+
+export function getMessages(locale: AppLocale): AppMessages {
+  return MESSAGE_TABLES[locale];
+}

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { getMessages, resolveLocale } from '../../domain/i18n';
 import {
   DEFAULT_SETTINGS,
+  type AppLocale,
   type RuntimeMessage,
   type SubtitleSessionStatus,
   type TabSessionSnapshot,
@@ -14,7 +16,6 @@ import { prepareTranslationPack } from '../../engine/translator.service';
 const SETTINGS_STORAGE_KEY = 'tinysub_settings';
 const STATUS_POLL_INTERVAL_MS = 500;
 const FONT_SIZE_PRESETS = [16, 20, 24, 28] as const;
-const UNAVAILABLE_NOTICE = 'Trình duyệt hiện chưa hỗ trợ dịch ngoại tuyến cho cặp ngôn ngữ này.';
 
 const INITIAL_SNAPSHOT: TabSessionSnapshot = {
   tabId: null,
@@ -57,6 +58,7 @@ async function readSavedSettings(): Promise<TinySubSettings> {
   const stored = await chrome.storage.local.get(SETTINGS_STORAGE_KEY);
   const saved = stored[SETTINGS_STORAGE_KEY] as Partial<TinySubSettings> | undefined;
   return {
+    locale: resolveLocale(saved?.locale),
     lang: saved?.lang ?? DEFAULT_SETTINGS.lang,
     translateTo: saved?.translateTo ?? DEFAULT_SETTINGS.translateTo,
     fontSizePx: snapFontSizeToPreset(saved?.fontSizePx ?? DEFAULT_SETTINGS.fontSizePx),
@@ -152,6 +154,7 @@ function useSessionSync(params: {
 async function prepareForPair(
   source: TinyAsrLanguageCode | null,
   target: TranslationTargetLanguage,
+  locale: AppLocale,
   onPreparing: (flag: boolean) => void,
   onNotice: (text: string | null) => void,
 ): Promise<TranslationState> {
@@ -159,7 +162,7 @@ async function prepareForPair(
   onPreparing(true);
   try {
     const state = await prepareTranslationPack(source, target);
-    if (state === 'unavailable') onNotice(UNAVAILABLE_NOTICE);
+    if (state === 'unavailable') onNotice(getMessages(locale).popup.translationUnavailable);
     return state;
   } finally {
     onPreparing(false);
@@ -206,8 +209,8 @@ function usePopupActions(params: PopupActionsParams) {
       setSettings(next);
       setLocalNotice(null);
       if (patch.translateTo !== undefined && patch.translateTo !== 'off') {
-        const source = next.lang === 'auto' ? detectedLang : next.lang;
-        await prepareForPair(source, patch.translateTo, setPreparingTranslation, setLocalNotice);
+        const src = next.lang === 'auto' ? detectedLang : next.lang;
+        await prepareForPair(src, patch.translateTo, next.locale, setPreparingTranslation, setLocalNotice);
       }
       await sendBackground({ target: 'background', type: 'UPDATE_SETTINGS', settings: next });
     },
@@ -221,7 +224,7 @@ function usePopupActions(params: PopupActionsParams) {
     try {
       const cur = settingsRef.current;
       if (!runningHere && cur.lang !== 'auto' && cur.translateTo !== 'off') {
-        await prepareForPair(cur.lang, cur.translateTo, setPreparingTranslation, setLocalNotice);
+        await prepareForPair(cur.lang, cur.translateTo, cur.locale, setPreparingTranslation, setLocalNotice);
       }
       setSnapshot(await requestToggle(tabMeta, runningHere, cur));
     } finally {
@@ -230,12 +233,8 @@ function usePopupActions(params: PopupActionsParams) {
   }, [tabMeta, busy, runningHere, settingsRef, setSnapshot, setPreparingTranslation, setLocalNotice]);
 
   const downloadTranslationPack = useCallback(async (): Promise<void> => {
-    const state = await prepareForPair(
-      detectedLang,
-      settingsRef.current.translateTo,
-      setPreparingTranslation,
-      setLocalNotice,
-    );
+    const cur = settingsRef.current;
+    const state = await prepareForPair(detectedLang, cur.translateTo, cur.locale, setPreparingTranslation, setLocalNotice);
     if (state === 'ready') await sendBackground({ target: 'background', type: 'RETRY_TRANSLATION' });
   }, [detectedLang, settingsRef, setPreparingTranslation, setLocalNotice]);
 

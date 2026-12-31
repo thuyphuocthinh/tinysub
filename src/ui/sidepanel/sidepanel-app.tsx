@@ -1,7 +1,9 @@
 import { ArrowDown, Bookmark, Captions, Download, Search, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { getMessages, type AppMessages } from '../../domain/i18n';
 import {
   getLanguagePack,
+  type AppLocale,
   type SubtitleSessionStatus,
   type TinyAsrLanguageCode,
   type TranscriptCue,
@@ -11,6 +13,7 @@ import {
 import { Button } from '../components/button';
 import { EmptyState } from '../components/empty-state';
 import { InlineAlert } from '../components/inline-alert';
+import { LocaleToggle } from '../components/locale-toggle';
 import { SearchInput } from '../components/search-input';
 import { SegmentedGroup, type SegmentedOption } from '../components/segmented-group';
 import { StatusPill } from '../components/status-pill';
@@ -20,21 +23,6 @@ import { useSidePanelTranscript } from './use-sidepanel-transcript';
 
 type FilterTab = 'all' | 'bookmarks';
 type EmptyVariant = 'search' | 'bookmarks' | 'idle';
-
-const EMPTY_COPY: Readonly<Record<EmptyVariant, { title: string; description: string }>> = {
-  search: {
-    title: 'Không tìm thấy câu phù hợp',
-    description: 'Thử đổi từ khóa tìm kiếm khác.',
-  },
-  bookmarks: {
-    title: 'Chưa có câu nào được ghim',
-    description: 'Bấm biểu tượng ghim hoặc nhấn Alt+B khi xem video.',
-  },
-  idle: {
-    title: 'Chưa có lịch sử phụ đề',
-    description: 'Mở biểu tượng TinySub trên thanh công cụ và bấm Bật phụ đề trực tiếp.',
-  },
-};
 
 function filterCues(
   cues: readonly TranscriptCue[],
@@ -57,10 +45,22 @@ function renderEmptyIcon(variant: EmptyVariant): ReactElement {
   return <Captions className="h-6 w-6" />;
 }
 
-function resolveEmptyVariant(query: string, tab: FilterTab): EmptyVariant {
-  if (query.trim()) return 'search';
-  if (tab === 'bookmarks') return 'bookmarks';
-  return 'idle';
+function resolveEmptyCopy(
+  copy: AppMessages['sidepanel'],
+  query: string,
+  tab: FilterTab,
+): { readonly variant: EmptyVariant; readonly title: string; readonly description: string } {
+  if (query.trim()) {
+    return { variant: 'search', title: copy.emptySearchTitle, description: copy.emptySearchDesc };
+  }
+  if (tab === 'bookmarks') {
+    return {
+      variant: 'bookmarks',
+      title: copy.emptyBookmarksTitle,
+      description: copy.emptyBookmarksDesc,
+    };
+  }
+  return { variant: 'idle', title: copy.emptyIdleTitle, description: copy.emptyIdleDesc };
 }
 
 function formatLanguageChip(
@@ -74,14 +74,17 @@ function formatLanguageChip(
 }
 
 function SidePanelHeader(props: {
+  readonly locale: AppLocale;
   readonly status: SubtitleSessionStatus;
   readonly languageChip: string | null;
   readonly hasCues: boolean;
+  readonly onToggleLocale: () => void;
   readonly onClear: () => void;
 }): ReactElement {
+  const clearLabel = getMessages(props.locale).sidepanel.clearTranscriptLabel;
   return (
     <header className="flex items-center justify-between gap-2 border-b border-border-subtle bg-surface-card px-3.5 py-2.5">
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5">
         <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-accent-border bg-accent-soft text-accent-ink">
           <Captions className="h-4 w-4" aria-hidden="true" />
         </span>
@@ -98,15 +101,16 @@ function SidePanelHeader(props: {
         )}
       </div>
 
-      <div className="flex items-center gap-1.5">
-        <StatusPill status={props.status} />
+      <div className="flex items-center gap-1">
+        <LocaleToggle locale={props.locale} onToggle={props.onToggleLocale} />
+        <StatusPill status={props.status} locale={props.locale} />
         <Button
           variant="ghost"
           size="icon"
           disabled={!props.hasCues}
           onClick={props.onClear}
-          aria-label="Xóa lịch sử phụ đề"
-          title="Xóa lịch sử phụ đề"
+          aria-label={clearLabel}
+          title={clearLabel}
         >
           <Trash2 className="h-4 w-4" aria-hidden="true" />
         </Button>
@@ -116,6 +120,7 @@ function SidePanelHeader(props: {
 }
 
 function SidePanelFilters(props: {
+  readonly copy: AppMessages['sidepanel'];
   readonly query: string;
   readonly tab: FilterTab;
   readonly totalCount: number;
@@ -124,8 +129,8 @@ function SidePanelFilters(props: {
   readonly onTabChange: (tab: FilterTab) => void;
 }): ReactElement {
   const options: readonly SegmentedOption<FilterTab>[] = [
-    { value: 'all', label: `Tất cả (${props.totalCount})` },
-    { value: 'bookmarks', label: `Đã ghim (${props.bookmarkCount})` },
+    { value: 'all', label: props.copy.tabAll(props.totalCount) },
+    { value: 'bookmarks', label: props.copy.tabBookmarks(props.bookmarkCount) },
   ];
 
   return (
@@ -134,10 +139,11 @@ function SidePanelFilters(props: {
         name="transcript-search"
         value={props.query}
         onChange={props.onQueryChange}
-        placeholder="Tìm trong lịch sử phụ đề…"
+        placeholder={props.copy.searchPlaceholder}
+        clearLabel={props.copy.clearSearchLabel}
       />
       <SegmentedGroup
-        label="Lọc phụ đề"
+        label={props.copy.filterLabel}
         options={options}
         value={props.tab}
         onChange={props.onTabChange}
@@ -147,39 +153,40 @@ function SidePanelFilters(props: {
 }
 
 function TranslationBanner(props: {
+  readonly copy: AppMessages['popup'];
   readonly state: TranslationState;
   readonly downloading: boolean;
   readonly detectedLang: TinyAsrLanguageCode | null;
   readonly onDownload: () => void;
 }): ReactElement | null {
   if (props.downloading) {
-    return <InlineAlert tone="loading">Đang tải…</InlineAlert>;
+    return <InlineAlert tone="loading">{props.copy.loadingCopy}</InlineAlert>;
   }
   if (props.state === 'needs_download' && props.detectedLang) {
     return (
       <Button variant="soft" size="sm" fullWidth onClick={props.onDownload}>
         <Download className="h-3.5 w-3.5" aria-hidden="true" />
-        <span>Tải gói dịch cho {getLanguagePack(props.detectedLang).label}</span>
+        <span>{props.copy.downloadPackFor(getLanguagePack(props.detectedLang).label)}</span>
       </Button>
     );
   }
   if (props.state === 'unavailable') {
-    return (
-      <InlineAlert tone="warning">
-        Trình duyệt hiện chưa hỗ trợ dịch ngoại tuyến cho cặp ngôn ngữ này.
-      </InlineAlert>
-    );
+    return <InlineAlert tone="warning">{props.copy.translationUnavailable}</InlineAlert>;
   }
   return null;
 }
 
-function ErrorBanner(props: { readonly message: string; readonly onClose: () => void }): ReactElement {
+function ErrorBanner(props: {
+  readonly message: string;
+  readonly dismissLabel: string;
+  readonly onClose: () => void;
+}): ReactElement {
   return (
     <div className="flex items-center gap-1.5">
       <InlineAlert tone="error" className="flex-1">
         {props.message}
       </InlineAlert>
-      <Button variant="ghost" size="icon" aria-label="Đóng thông báo" onClick={props.onClose}>
+      <Button variant="ghost" size="icon" aria-label={props.dismissLabel} onClick={props.onClose}>
         <X className="h-3.5 w-3.5" aria-hidden="true" />
       </Button>
     </div>
@@ -204,6 +211,7 @@ function LivePreviewBubble(props: {
 }
 
 interface TranscriptViewportProps {
+  readonly locale: AppLocale;
   readonly cues: readonly TranscriptCue[];
   readonly totalCount: number;
   readonly status: SubtitleSessionStatus;
@@ -224,6 +232,7 @@ interface TranscriptViewportProps {
 function TranscriptViewport(props: TranscriptViewportProps): ReactElement {
   const [autoScroll, setAutoScroll] = useState(true);
   const listRef = useRef<HTMLDivElement>(null);
+  const messages = getMessages(props.locale);
 
   useEffect(() => {
     if (!autoScroll || !listRef.current) return;
@@ -236,8 +245,7 @@ function TranscriptViewport(props: TranscriptViewportProps): ReactElement {
     setAutoScroll(el.scrollHeight - el.scrollTop - el.clientHeight < 48);
   };
 
-  const emptyVariant = resolveEmptyVariant(props.query, props.tab);
-  const emptyCopy = EMPTY_COPY[emptyVariant];
+  const empty = resolveEmptyCopy(messages.sidepanel, props.query, props.tab);
   const showLive = Boolean(props.liveLine && props.tab === 'all' && !props.query.trim());
 
   return (
@@ -247,28 +255,35 @@ function TranscriptViewport(props: TranscriptViewportProps): ReactElement {
         onScroll={handleScroll}
         className="flex h-full flex-col gap-2 overflow-y-auto overscroll-contain px-3.5 py-3"
       >
-        {props.actionError && <ErrorBanner message={props.actionError} onClose={props.onClearError} />}
+        {props.actionError && (
+          <ErrorBanner
+            message={props.actionError}
+            dismissLabel={messages.sidepanel.dismissNoticeLabel}
+            onClose={props.onClearError}
+          />
+        )}
         <TranslationBanner
+          copy={messages.popup}
           state={props.translationState}
           downloading={props.downloadingPack}
           detectedLang={props.detectedLang}
           onDownload={props.onDownloadPack}
         />
         {props.status === 'loading' && props.totalCount === 0 && (
-          <InlineAlert tone="loading">Đang tải…</InlineAlert>
+          <InlineAlert tone="loading">{messages.popup.loadingCopy}</InlineAlert>
         )}
         {props.cues.length === 0 && props.status !== 'loading' && (
-          <EmptyState icon={renderEmptyIcon(emptyVariant)} title={emptyCopy.title} description={emptyCopy.description} />
+          <EmptyState icon={renderEmptyIcon(empty.variant)} title={empty.title} description={empty.description} />
         )}
         {props.cues.map((cue) => (
-          <CueCard key={cue.id} cue={cue} onSeek={props.onSeek} onToggleBookmark={props.onToggleBookmark} />
+          <CueCard key={cue.id} cue={cue} locale={props.locale} onSeek={props.onSeek} onToggleBookmark={props.onToggleBookmark} />
         ))}
         {showLive && <LivePreviewBubble liveLine={props.liveLine} translatedLine={props.liveTranslatedLine} />}
       </div>
       {!autoScroll && props.cues.length > 0 && (
         <Button variant="primary" size="sm" onClick={() => setAutoScroll(true)} className="absolute right-4 bottom-3 shadow-md">
           <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Mới nhất</span>
+          <span>{messages.sidepanel.latestButton}</span>
         </Button>
       )}
     </div>
@@ -280,6 +295,7 @@ export function SidePanelApp(): ReactElement {
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState<FilterTab>('all');
   const cues = session.record.cues;
+  const copy = getMessages(session.locale).sidepanel;
 
   const bookmarkCount = useMemo(() => cues.filter((cue) => cue.bookmarked).length, [cues]);
   const visibleCues = useMemo(() => filterCues(cues, tab, query), [cues, tab, query]);
@@ -287,12 +303,15 @@ export function SidePanelApp(): ReactElement {
   return (
     <div className="flex h-screen flex-col bg-surface-page text-ink-primary">
       <SidePanelHeader
+        locale={session.locale}
         status={session.status}
         languageChip={formatLanguageChip(session.detectedLang, session.translateTo)}
         hasCues={cues.length > 0}
+        onToggleLocale={() => void session.toggleLocale()}
         onClear={() => void session.clearTranscript()}
       />
       <SidePanelFilters
+        copy={copy}
         query={query}
         tab={tab}
         totalCount={cues.length}
@@ -301,6 +320,7 @@ export function SidePanelApp(): ReactElement {
         onTabChange={setTab}
       />
       <TranscriptViewport
+        locale={session.locale}
         cues={visibleCues}
         totalCount={cues.length}
         status={session.status}
@@ -317,7 +337,7 @@ export function SidePanelApp(): ReactElement {
         onSeek={(item) => void session.seekToCue(item)}
         onToggleBookmark={(id) => void session.toggleBookmark(id)}
       />
-      <ExportBar cues={cues} title={session.record.title} bookmarksOnly={tab === 'bookmarks'} />
+      <ExportBar cues={cues} title={session.record.title} locale={session.locale} bookmarksOnly={tab === 'bookmarks'} />
     </div>
   );
 }

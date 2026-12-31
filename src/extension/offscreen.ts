@@ -15,7 +15,7 @@ import {
   EMPTY_LIVE_TRANSCRIPT,
   type LiveTranscriptState,
 } from '../domain/transcript.store';
-import { LID_CANDIDATES_CSV } from '../domain/translation-policy';
+import { buildOverlayTranslationSource, LID_CANDIDATES_CSV } from '../domain/translation-policy';
 import { LiveSubtitleTranslator } from './live-translator';
 import { openTabAudioCapture, type ActiveTabAudioCapture } from './offscreen-audio';
 import { OffscreenWorkerClient } from './offscreen-worker';
@@ -85,6 +85,10 @@ class OffscreenSubtitleRunner {
     const state = await this.translator.configure(this.concreteLang, translateTo);
     const status: SubtitleSessionStatus = this.concreteLang ? 'listening' : 'loading';
     this.notifyStatus(this.activeTabId, status, this.concreteLang, state);
+  }
+
+  async translateText(text: string): Promise<string> {
+    return this.translator.translateCommitted(text);
   }
 
   stop(): void {
@@ -186,9 +190,9 @@ class OffscreenSubtitleRunner {
     this.transcript = applyStreamEvents(this.transcript, events);
     const display = buildSubtitleDisplay(this.transcript);
     const committedChunk = extractCommittedChunk(events);
-    const combinedSource = [display.committedLine, display.liveLine].filter(Boolean).join(' ');
+    const overlaySource = buildOverlayTranslationSource(display.committedLine, display.liveLine);
 
-    this.translator.requestLive(combinedSource, (translatedLine) => {
+    this.translator.requestLive(overlaySource, (translatedLine) => {
       if (this.activeTabId !== tabId) return;
       this.sendRuntime({
         target: 'background',
@@ -198,27 +202,12 @@ class OffscreenSubtitleRunner {
       });
     });
 
-    if (!committedChunk) {
-      this.sendRuntime({
-        target: 'background',
-        type: 'OFFSCREEN_SUBTITLE',
-        tabId,
-        payload: { ...display, translatedLine: this.translator.getLatestTranslation() },
-      });
-      return;
-    }
-
-    void this.translator.translateCommitted(committedChunk.text).then((translatedCueText) => {
-      if (this.activeTabId !== tabId) return;
-      const fallbackLine = translatedCueText || this.translator.getLatestTranslation();
-      this.sendRuntime({
-        target: 'background',
-        type: 'OFFSCREEN_SUBTITLE',
-        tabId,
-        payload: { ...display, translatedLine: fallbackLine },
-        committedChunk,
-        translatedCueText: translatedCueText || undefined,
-      });
+    this.sendRuntime({
+      target: 'background',
+      type: 'OFFSCREEN_SUBTITLE',
+      tabId,
+      payload: { ...display, translatedLine: this.translator.getLatestTranslation() },
+      committedChunk,
     });
   }
 
@@ -265,6 +254,12 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, _sender, sendResp
     void runner.setTranslationTarget(message.translateTo);
     sendResponse({ ok: true });
     return false;
+  }
+  if (message.type === 'OFFSCREEN_TRANSLATE_TEXT') {
+    void runner.translateText(message.text).then((translated) => {
+      sendResponse({ translated });
+    });
+    return true;
   }
   if (message.type === 'OFFSCREEN_STOP') {
     runner.stop();

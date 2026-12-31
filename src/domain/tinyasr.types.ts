@@ -22,6 +22,8 @@ export type TranslationState =
   | 'needs_download'
   | 'unavailable';
 
+export type AppLocale = 'vi' | 'en';
+
 export type SubtitleBackdropStyle = 'glass' | 'solid' | 'outline';
 
 export interface LanguageModelPack {
@@ -85,6 +87,7 @@ export interface SessionTranscriptRecord {
 }
 
 export interface TinySubSettings {
+  readonly locale: AppLocale;
   readonly lang: TinyAsrInputLanguage;
   readonly translateTo: TranslationTargetLanguage;
   readonly fontSizePx: number;
@@ -164,6 +167,11 @@ export type RuntimeMessage =
       readonly type: 'OFFSCREEN_SET_TRANSLATION';
       readonly translateTo: TranslationTargetLanguage;
     }
+  | {
+      readonly target: 'offscreen';
+      readonly type: 'OFFSCREEN_TRANSLATE_TEXT';
+      readonly text: string;
+    }
   | { readonly target: 'offscreen'; readonly type: 'OFFSCREEN_STOP' }
   | {
       readonly target: 'background';
@@ -189,6 +197,7 @@ export type RuntimeMessage =
       readonly type: 'OVERLAY_STYLE';
       readonly fontSizePx: number;
       readonly backdrop: SubtitleBackdropStyle;
+      readonly locale?: AppLocale;
     }
   | { readonly target: 'overlay'; readonly type: 'OVERLAY_HIDE' }
   | { readonly target: 'overlay'; readonly type: 'OVERLAY_GET_VIDEO_TIME' }
@@ -210,6 +219,7 @@ export const TINYASR_TARGET_SAMPLE_RATE = 16_000;
 export const SESSION_TRANSCRIPT_STORAGE_KEY = 'tinysub_session_transcript';
 
 export const DEFAULT_SETTINGS: TinySubSettings = {
+  locale: 'vi',
   lang: 'en',
   translateTo: 'off',
   fontSizePx: 20,

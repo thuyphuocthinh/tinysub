@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { mergeCommittedCue, setCueTranslation } from '../cue-builder';
+import { detectDefaultLocale, getMessages, resolveLocale } from '../i18n';
 import { exportToMarkdown, exportToSrt, exportToVtt } from '../subtitle-exporter';
 import type { TranscriptCue } from '../tinyasr.types';
 import {
+  buildOverlayTranslationSource,
   LID_CANDIDATES_CSV,
   resolveSupportedLidLanguage,
   resolveTranslationPair,
@@ -78,5 +80,31 @@ describe('domain/translation-policy & bilingual export', () => {
     expect(md).toContain(
       '- **[00:10]** ★ Welcome to the session.\n  > Chào mừng bạn đến buổi học.',
     );
+  });
+
+  it('builds cohesive overlay translation sources skipping 1-word live tails', () => {
+    expect(buildOverlayTranslationSource('', 'Hi')).toBe('');
+    expect(buildOverlayTranslationSource('', 'Hello everyone')).toBe('Hello everyone');
+    expect(buildOverlayTranslationSource('We are starting now.', 'and')).toBe(
+      'We are starting now.',
+    );
+    expect(buildOverlayTranslationSource('We are starting now.', 'let us check')).toBe(
+      'We are starting now. let us check',
+    );
+  });
+
+  it('resolves VI and EN UI locales and returns complete message tables', () => {
+    expect(detectDefaultLocale('vi-VN')).toBe('vi');
+    expect(detectDefaultLocale('en-US')).toBe('en');
+    expect(detectDefaultLocale('ja-JP')).toBe('en');
+    expect(resolveLocale('vi')).toBe('vi');
+    expect(resolveLocale('en')).toBe('en');
+
+    const vi = getMessages('vi');
+    const en = getMessages('en');
+    expect(vi.popup.startButton).not.toBe(en.popup.startButton);
+    expect(vi.overlay.jumpedTo('01:20')).toBe('Tua tới 01:20');
+    expect(en.overlay.jumpedTo('01:20')).toBe('Jumped to 01:20');
+    expect(en.sidepanel.tabBookmarks(3)).toBe('Saved (3)');
   });
 });

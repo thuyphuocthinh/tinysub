@@ -1,17 +1,20 @@
 import { Bookmark, Play } from 'lucide-react';
 import type { ReactElement } from 'react';
+import { getMessages } from '../../domain/i18n';
 import { formatDisplayTimestamp } from '../../domain/subtitle-exporter';
-import type { TranscriptCue } from '../../domain/tinyasr.types';
+import type { AppLocale, TranscriptCue } from '../../domain/tinyasr.types';
 import { Button } from '../components/button';
 import { cn } from '../lib/cn';
 
 export interface CueCardProps {
   readonly cue: TranscriptCue;
+  readonly locale: AppLocale;
   readonly onSeek: (cue: TranscriptCue) => void;
   readonly onToggleBookmark: (cueId: string) => void;
 }
 
-export function CueCard({ cue, onSeek, onToggleBookmark }: CueCardProps): ReactElement {
+export function CueCard({ cue, locale, onSeek, onToggleBookmark }: CueCardProps): ReactElement {
+  const copy = getMessages(locale).sidepanel;
   const timestamp = formatDisplayTimestamp(cue.startSec);
   const cardTone = cue.bookmarked
     ? 'border-accent-border bg-accent-soft/45'
@@ -33,7 +36,7 @@ export function CueCard({ cue, onSeek, onToggleBookmark }: CueCardProps): ReactE
         size="none"
         disabled={!cue.seekable}
         onClick={() => onSeek(cue)}
-        title={cue.seekable ? `Tua video tới ${timestamp}` : 'Tab này không có video tua được'}
+        title={cue.seekable ? copy.seekTooltip(timestamp) : copy.nonSeekableTooltip}
         className={cn(
           'min-w-0 flex-1 flex-col items-start justify-start gap-1 text-left disabled:opacity-100',
           cue.seekable ? 'cursor-pointer' : 'cursor-default',
@@ -59,14 +62,11 @@ export function CueCard({ cue, onSeek, onToggleBookmark }: CueCardProps): ReactE
       <Button
         variant={cue.bookmarked ? 'soft' : 'ghost'}
         size="icon"
-        aria-label={cue.bookmarked ? 'Bỏ ghim câu này' : 'Ghim câu này'}
+        aria-label={cue.bookmarked ? copy.removeBookmarkLabel : copy.addBookmarkLabel}
         aria-pressed={cue.bookmarked}
         onClick={() => onToggleBookmark(cue.id)}
       >
-        <Bookmark
-          className={cn('h-3.5 w-3.5', cue.bookmarked ? 'fill-current' : '')}
-          aria-hidden="true"
-        />
+        <Bookmark className={cn('h-3.5 w-3.5', cue.bookmarked ? 'fill-current' : '')} aria-hidden="true" />
       </Button>
     </article>
   );
