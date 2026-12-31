@@ -20,8 +20,6 @@ export interface OverlayVisibility {
 
 const SUPPORTED_CODES = new Set<string>(LANGUAGE_PACKS.map((pack) => pack.code));
 
-export const LID_CANDIDATES_CSV = LANGUAGE_PACKS.map((pack) => pack.code).join(',');
-
 const TRANSLATOR_CODE_OVERRIDES: Readonly<Partial<Record<TinyAsrLanguageCode, string>>> = {
   'zh-Hans': 'zh',
 };
@@ -29,6 +27,9 @@ const TRANSLATOR_CODE_OVERRIDES: Readonly<Partial<Record<TinyAsrLanguageCode, st
 export function toTranslatorBcp47(code: TinyAsrLanguageCode): string {
   return TRANSLATOR_CODE_OVERRIDES[code] ?? code;
 }
+
+/** TinyLID sử dụng mã chuẩn ISO ngắn (ví dụ `zh` thay vì `zh-Hans`). */
+export const LID_CANDIDATES_CSV = LANGUAGE_PACKS.map((pack) => toTranslatorBcp47(pack.code)).join(',');
 
 export function resolveTranslationPair(
   source: TinyAsrLanguageCode | null,

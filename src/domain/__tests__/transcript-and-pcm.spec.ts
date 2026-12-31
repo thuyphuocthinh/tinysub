@@ -59,7 +59,25 @@ describe('domain/pcm-resampler & transcript.store', () => {
     expect(display.committedLine.startsWith('Rất nhiều')).toBe(true);
   });
 
+  it('trims long CJK committed text at sentence ends without requiring spaces', () => {
+    const cjkTranscript = applyStreamEvents(EMPTY_LIVE_TRANSCRIPT, [
+      {
+        type: 'commit',
+        words: [
+          {
+            text: '第一句非常长的台词用来测试中文和日文实时字幕会不会把好几句话全都挤在一起。第二句简短明了，应该完整显示。',
+          },
+        ],
+      },
+    ]);
+
+    const display = buildSubtitleDisplay(cjkTranscript);
+    expect(display.committedLine).toBe('第二句简短明了，应该完整显示。');
+    expect(display.committedLine.length).toBeLessThanOrEqual(48);
+  });
+
   it('resolves supported language packs with badges and default backdrop settings', () => {
+    expect(DEFAULT_SETTINGS.lang).toBe('auto');
     expect(DEFAULT_SETTINGS.backdrop).toBe('glass');
     expect(getLanguagePack('vi').file).toBe('vi.tzf');
     expect(getLanguagePack('vi').badge).toBe('VI');

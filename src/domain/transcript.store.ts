@@ -4,9 +4,13 @@ import type {
   TinyAsrWord,
 } from './tinyasr.types';
 
-const MAX_DISPLAY_CHARS = 112;
-const MIN_SENTENCE_TAIL_CHARS = 18;
-const SENTENCE_BREAK_REGEX = /[.!?。？！]\s+/g;
+const MAX_LATIN_DISPLAY_CHARS = 112;
+const MAX_CJK_DISPLAY_CHARS = 48;
+const MIN_LATIN_TAIL_CHARS = 18;
+const MIN_CJK_TAIL_CHARS = 8;
+const CJK_REGEX = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/;
+const SENTENCE_BREAK_REGEX = /(?:[.!?]\s+|[。？！]\s*)/g;
+const CJK_CLAUSE_BREAK_REGEX = /[、，,;；]\s*/g;
 
 export interface LiveTranscriptState {
   readonly committed: readonly TinyAsrWord[];
@@ -62,20 +66,39 @@ export function applyStreamEvents(
   return { committed, open, tail };
 }
 
-function findSentenceAlignedTail(text: string, maxChars: number): string {
+function findBoundarySlice(
+  text: string,
+  minStart: number,
+  minTailChars: number,
+  regex: RegExp,
+): string | null {
+  regex.lastIndex = 0;
+  let candidate: string | null = null;
+  for (let match = regex.exec(text); match !== null; match = regex.exec(text)) {
+    const startAfter = match.index + match[0].length;
+    if (startAfter >= minStart && text.length - startAfter >= minTailChars) {
+      candidate = text.slice(startAfter).trim();
+    }
+  }
+  return candidate;
+}
+
+function findSentenceAlignedTail(
+  text: string,
+  maxChars: number,
+  minTailChars: number,
+  isCjk: boolean,
+): string {
   if (text.length <= maxChars) return text;
   const minStart = text.length - maxChars;
 
-  SENTENCE_BREAK_REGEX.lastIndex = 0;
-  for (
-    let match = SENTENCE_BREAK_REGEX.exec(text);
-    match !== null;
-    match = SENTENCE_BREAK_REGEX.exec(text)
-  ) {
-    const startAfterPunct = match.index + match[0].length;
-    if (startAfterPunct >= minStart && text.length - startAfterPunct >= MIN_SENTENCE_TAIL_CHARS) {
-      return text.slice(startAfterPunct).trim();
-    }
+  const sentenceTail = findBoundarySlice(text, minStart, minTailChars, SENTENCE_BREAK_REGEX);
+  if (sentenceTail) return sentenceTail;
+
+  if (isCjk) {
+    const clauseTail = findBoundarySlice(text, minStart, minTailChars, CJK_CLAUSE_BREAK_REGEX);
+    if (clauseTail) return clauseTail;
+    return text.slice(minStart).trim();
   }
 
   const slice = text.slice(minStart);
@@ -87,12 +110,18 @@ function findSentenceAlignedTail(text: string, maxChars: number): string {
 export function buildSubtitleDisplay(state: LiveTranscriptState): SubtitleDisplayPayload {
   const committedText = joinWords([...state.committed, ...state.open]);
   const liveText = joinWords(state.tail);
+  const isCjk = CJK_REGEX.test(committedText) || CJK_REGEX.test(liveText);
+  const maxChars = isCjk ? MAX_CJK_DISPLAY_CHARS : MAX_LATIN_DISPLAY_CHARS;
+  const minTail = isCjk ? MIN_CJK_TAIL_CHARS : MIN_LATIN_TAIL_CHARS;
 
   if (!liveText) {
-    return { committedLine: findSentenceAlignedTail(committedText, MAX_DISPLAY_CHARS), liveLine: '' };
+    return {
+      committedLine: findSentenceAlignedTail(committedText, maxChars, minTail, isCjk),
+      liveLine: '',
+    };
   }
   return {
-    committedLine: findSentenceAlignedTail(committedText, MAX_DISPLAY_CHARS),
-    liveLine: findSentenceAlignedTail(liveText, Math.floor(MAX_DISPLAY_CHARS / 2)),
+    committedLine: findSentenceAlignedTail(committedText, maxChars, minTail, isCjk),
+    liveLine: findSentenceAlignedTail(liveText, Math.floor(maxChars / 2), Math.floor(minTail / 2), isCjk),
   };
 }

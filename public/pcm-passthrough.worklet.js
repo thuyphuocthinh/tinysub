@@ -8,10 +8,24 @@ class TinySubPassthroughProcessor extends AudioWorkletProcessor {
   }
 
   process(inputs) {
-    const channel = inputs[0] && inputs[0][0];
-    if (!channel || channel.length === 0) return true;
-    this.chunks.push(new Float32Array(channel));
-    this.count += channel.length;
+    const input = inputs[0];
+    if (!input || input.length === 0 || !input[0] || input[0].length === 0) return true;
+
+    const frames = input[0].length;
+    const mono = new Float32Array(frames);
+    if (input.length === 1) {
+      mono.set(input[0]);
+    } else {
+      const inv = 1 / input.length;
+      for (let ch = 0; ch < input.length; ch++) {
+        const channel = input[ch];
+        if (!channel) continue;
+        for (let i = 0; i < frames; i++) mono[i] += channel[i] * inv;
+      }
+    }
+
+    this.chunks.push(mono);
+    this.count += frames;
     if (this.count >= FLUSH_FRAMES) {
       const merged = new Float32Array(this.count);
       let offset = 0;

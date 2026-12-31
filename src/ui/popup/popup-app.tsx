@@ -53,6 +53,7 @@ interface PopupSettingsCardProps {
   readonly settings: TinySubSettings;
   readonly copy: AppMessages['popup'];
   readonly lockLanguage: boolean;
+  readonly detectedLang: TinyAsrLanguageCode | null;
   readonly onUpdate: (patch: Partial<TinySubSettings>) => void;
 }
 
@@ -89,20 +90,53 @@ function buildPopupOptions(copy: AppMessages['popup']) {
   };
 }
 
-function PopupSettingsCard({ settings, copy, lockLanguage, onUpdate }: PopupSettingsCardProps): ReactElement {
+function renderDetectedBadge(
+  lang: TinyAsrInputLanguage,
+  detectedLang: TinyAsrLanguageCode | null,
+): ReactElement | undefined {
+  if (lang !== 'auto' || !detectedLang) return undefined;
+  const pack = getLanguagePack(detectedLang);
+  return (
+    <span
+      translate="no"
+      title={pack.label}
+      className="inline-flex items-center rounded-md border border-accent-border bg-accent-soft px-1.5 py-0.5 text-[10px] font-bold text-accent-ink"
+    >
+      {`→ ${pack.badge}`}
+    </span>
+  );
+}
+
+function renderTranslationModePill(
+  bilingual: boolean,
+  copy: AppMessages['popup'],
+  options: readonly SegmentedOption<TranslationMode>[],
+  value: TranslationMode,
+  onChange: (mode: TranslationMode) => void,
+): ReactElement | undefined {
+  if (!bilingual) return undefined;
+  return (
+    <InlineSegmentedSwitch
+      ariaLabel={copy.translationModeLabel}
+      options={options}
+      value={value}
+      onChange={onChange}
+    />
+  );
+}
+
+function PopupSettingsCard(props: PopupSettingsCardProps): ReactElement {
+  const { settings, copy, lockLanguage, detectedLang, onUpdate } = props;
   const opts = useMemo(() => buildPopupOptions(copy), [copy]);
   const bilingual = settings.translateTo !== 'off';
-  let modePill: ReactElement | undefined;
-  if (bilingual) {
-    modePill = (
-      <InlineSegmentedSwitch
-        ariaLabel={copy.translationModeLabel}
-        options={opts.translationModeOptions}
-        value={settings.translationMode}
-        onChange={(translationMode) => onUpdate({ translationMode })}
-      />
-    );
-  }
+  const detectedBadge = renderDetectedBadge(settings.lang, detectedLang);
+  const modePill = renderTranslationModePill(
+    bilingual,
+    copy,
+    opts.translationModeOptions,
+    settings.translationMode,
+    (translationMode) => onUpdate({ translationMode }),
+  );
 
   return (
     <section
@@ -111,6 +145,7 @@ function PopupSettingsCard({ settings, copy, lockLanguage, onUpdate }: PopupSett
     >
       <Select
         label={copy.videoLangLabel}
+        labelAction={detectedBadge}
         options={opts.languageOptions}
         value={settings.lang}
         disabled={lockLanguage}
@@ -266,7 +301,13 @@ export function PopupApp(): ReactElement {
   return (
     <main className="flex w-[340px] flex-col gap-3 bg-surface-page p-4 text-ink-primary">
       <PopupHeader status={session.displayStatus} locale={session.settings.locale} onToggleLocale={toggleLocale} />
-      <PopupSettingsCard settings={session.settings} copy={copy} lockLanguage={session.runningHere} onUpdate={(patch) => void session.updateSettings(patch)} />
+      <PopupSettingsCard
+        settings={session.settings}
+        copy={copy}
+        lockLanguage={session.runningHere}
+        detectedLang={session.runningHere ? session.detectedLang : null}
+        onUpdate={(patch) => void session.updateSettings(patch)}
+      />
       <PopupNotices
         copy={copy}
         displayStatus={session.displayStatus}

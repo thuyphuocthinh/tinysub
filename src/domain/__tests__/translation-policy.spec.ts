@@ -84,6 +84,8 @@ describe('domain/translation-policy & bilingual export', () => {
   it('resolves supported TinyLID codes including subtags and rejects unknowns (TC-02)', () => {
     expect(LID_CANDIDATES_CSV).toContain('en');
     expect(LID_CANDIDATES_CSV).toContain('vi');
+    expect(LID_CANDIDATES_CSV.split(',')).toContain('zh');
+    expect(LID_CANDIDATES_CSV).not.toContain('zh-Hans');
     expect(resolveSupportedLidLanguage('vi')).toBe('vi');
     expect(resolveSupportedLidLanguage('en-US')).toBe('en');
     expect(resolveSupportedLidLanguage('zh-TW')).toBe('zh-Hans');

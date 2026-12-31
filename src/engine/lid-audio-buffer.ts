@@ -1,9 +1,12 @@
 import { TINYASR_TARGET_SAMPLE_RATE } from '../domain/tinyasr.types';
 
 const PROBE_INTERVAL_SAMPLES = TINYASR_TARGET_SAMPLE_RATE * 2;
-const MAX_BUFFER_SAMPLES = TINYASR_TARGET_SAMPLE_RATE * 6;
-const MIN_EARLY_CONFIDENCE = 0.45;
-const RELAXED_ACCEPT_SAMPLES = TINYASR_TARGET_SAMPLE_RATE * 5;
+const MID_BUFFER_SAMPLES = TINYASR_TARGET_SAMPLE_RATE * 4;
+const RELAXED_ACCEPT_SAMPLES = TINYASR_TARGET_SAMPLE_RATE * 6;
+const MAX_BUFFER_SAMPLES = TINYASR_TARGET_SAMPLE_RATE * 8;
+const HIGH_CONFIDENCE = 0.75;
+const MID_CONFIDENCE = 0.6;
+const MIN_FALLBACK_CONFIDENCE = 0.4;
 
 export class LidAudioBuffer {
   private readonly chunks: Float32Array[] = [];
@@ -30,8 +33,12 @@ export class LidAudioBuffer {
   }
 
   isConfidentEnough(confidence: number): boolean {
-    if (confidence >= MIN_EARLY_CONFIDENCE) return true;
-    return this.bufferedSamples >= RELAXED_ACCEPT_SAMPLES;
+    if (confidence >= HIGH_CONFIDENCE) return true;
+    if (this.bufferedSamples >= MID_BUFFER_SAMPLES && confidence >= MID_CONFIDENCE) return true;
+    if (this.bufferedSamples >= RELAXED_ACCEPT_SAMPLES && confidence >= MIN_FALLBACK_CONFIDENCE) {
+      return true;
+    }
+    return this.bufferedSamples >= MAX_BUFFER_SAMPLES;
   }
 
   snapshot(): Float32Array {

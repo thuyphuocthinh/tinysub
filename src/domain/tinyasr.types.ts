@@ -261,7 +261,7 @@ export const SIDE_PANEL_WORKSPACE_KEY = 'tinysub_sidepanel_workspace';
 
 export const DEFAULT_SETTINGS: TinySubSettings = {
   locale: 'vi',
-  lang: 'en',
+  lang: 'auto',
   translateTo: 'off',
   translationMode: 'ai',
   displayMode: 'both',
