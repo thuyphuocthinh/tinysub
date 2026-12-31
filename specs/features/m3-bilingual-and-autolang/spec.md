@@ -1,0 +1,85 @@
+# Spec: m3-bilingual-and-autolang
+
+> **Decisions**:
+> **Contracts**:
+
+## Overview
+
+Milestone 3 nâng cấp **TinySub** với hai khả năng chạy hoàn toàn trên thiết bị (miễn phí, không cần API key): (1) **Tự động nhận diện ngôn ngữ nói (`Auto`)** bằng module `tinylid` (~3.88 MB) có sẵn trong `TinyASR` WASM để tự chọn gói ngôn ngữ phù hợp; và (2) **Phụ đề song ngữ trực tiếp** bằng Chrome Built-in `Translator` API (`self.Translator`) hiển thị đồng thời câu gốc và câu dịch trên cả Overlay video, Side Panel và tệp xuất `.srt`/`.vtt`/`.md`.
+
+## Feature Type
+
+<!-- Check one to determine which review steps are required -->
+- [ ] Small bugfix (< 30 min) — commit message only, no spec needed
+- [ ] Simple UI / Logic feature — basic review
+- [x] Feature with API / business logic — + test review
+- [ ] Sensitive feature (auth, payment, data export) — + security review
+- [ ] Large refactor — + performance review
+
+## User Stories
+
+- As a viewer opening videos in different languages (English, Vietnamese, Japanese, Korean…), I want an `Auto` language option so that TinySub detects the spoken language automatically and loads the right model without manual switching.
+- As a language learner or international viewer, I want on-device bilingual subtitles (original + translated line) displayed cleanly on both the video overlay and Side Panel without sending text to third-party servers.
+- As a user on a browser without an installed translation pack or on an older Chrome version, I want graceful one-click pack download inside a user gesture or a clear plain-Vietnamese fallback notice without disrupting live transcription.
+
+## Acceptance Criteria
+
+### AC-1: Domain Contracts, `Auto` Language Option & Bilingual Settings
+Given the existing domain types in `src/domain/tinyasr.types.ts`
+When extending settings, cues, overlay payloads, and worker commands for M3
+Then:
+- `TinyAsrInputLanguage = 'auto' | TinyAsrLanguageCode` and `TranslationTargetLanguage = 'off' | TinyAsrLanguageCode`.
+- `TinySubSettings` adds `translateTo: TranslationTargetLanguage` (default `'off'`).
+- `SubtitleDisplayPayload` adds optional `translatedLine?: string`, `TranscriptCue` adds optional `translatedText?: string`, and `TabSessionSnapshot` reports `detectedLang: TinyAsrLanguageCode | null` and `translationState: TranslationState` (`'off' | 'ready' | 'downloading' | 'needs_download' | 'unavailable'`).
+- `src/domain/translation-policy.ts` normalizes BCP-47 language codes for Chrome `Translator` API (`zh-Hans` ↔ `zh`, skips when `source === target`) and stays pure TypeScript with 0 Chrome/React dependencies.
+
+### AC-2: On-Device Spoken Language Identification (`tinylid` WASM Bridge)
+Given `tinyasr-relaxed.wasm` / `tinyasr.wasm` exports `tinylid_alloc`, `tinylid_dealloc`, `tinylid_load`, `tinylid_free`, `tinylid_set_vad`, `tinylid_detect`
+When the user starts subtitles with `lang: 'auto'`
+Then:
+- `src/engine/asset-cache.ts` fetches `tinylid.bin.gz` (~3.88 MB) with dual-CDN fallback (Hugging Face ↔ GitHub Pages) and caches it in `tinysub-assets-v1`.
+- `src/engine/tinylid-wasm.bridge.ts` loads `tinylid.bin`, binds the existing Silero VAD bytes (`tinylid_set_vad`), runs `tinylid_detect` restricted strictly to supported `LANGUAGE_PACKS` codes, and frees linear-memory allocations safely in `finally`.
+- `TinyAsrWorkerController` buffers initial 16 kHz PCM during auto-detection, emits `{ type: 'detected_lang', lang, confidence }` once speech is identified, and replays the buffered PCM into the newly started ASR session so opening words are preserved.
+
+### AC-3: On-Device Bilingual Translation via Chrome Built-in `Translator` API
+Given the user selects a target language (`translateTo !== 'off'`)
+When clicking Start or choosing a translation target in Popup / Side Panel and streaming subtitles in `offscreen.ts`
+Then:
+- `src/engine/translator.service.ts` detects `'Translator' in globalThis`, checks `Translator.availability({ sourceLanguage, targetLanguage })`, creates & caches a single translator per pair (calling `destroy()` on pair change or stop), and translates with an in-memory LRU cache.
+- When `availability === 'downloadable'`, Popup or Side Panel invokes `Translator.create()` inside a direct user click gesture; when `'available'`, `offscreen.ts` translates live overlay lines (throttled) and committed cues continuously even after Popup closes.
+- When `Translator` is unsupported or pair is `'unavailable'`, live original subtitles continue unaffected and UI surfaces a calm non-technical notice.
+
+### AC-4: Bilingual Overlay, Side Panel & Exporter Integration
+Given bilingual subtitles are active (`translatedLine` / `translatedText` populated)
+When rendering on the video page, Side Panel, or exporting files
+Then:
+- `content-overlay.ts` renders a distinct, legible second translated line (`.ts-translated`, contrast ≥ 4.5:1) beneath the original subtitle while staying anchored to the active `<video>` box.
+- `CueCard` in Side Panel displays the translated line cleanly under the original cue text, and Side Panel shows a one-click `"Tải gói dịch"` action if `translationState === 'needs_download'` (e.g. after `Auto` detects a new language).
+- `subtitle-exporter.ts` includes `translatedText` cleanly in `.md` notes and optionally in `.srt` / `.vtt` while preserving valid timestamps and clean line wrapping.
+
+### AC-5: Strict Shared UI Library, Clean Code Hygiene & Full Verification
+Given the extension UI rules and architecture boundaries
+When running `pnpm arch`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`, and `npx speckit-ai hygiene`
+Then:
+- Zero raw `<button>`, `<input>`, `<select>` exist outside `src/ui/components/**`; Popup's language & target-translation pickers reuse `<Select>`.
+- Zero React imports exist outside `src/ui/`; `dist/content-overlay.js` stays a pure zero-React IIFE.
+- Unit tests cover `translation-policy.ts`, `tinylid-wasm.bridge.ts`, `translator.service.ts`, and bilingual exports; all gates pass with 0 errors and 0 warnings.
+
+## Technical Constraints
+
+- Zero additional MV3 manifest permissions required (`Translator` API and `tinylid` WASM run in existing extension contexts).
+- Strictly follow `include/tinylid.h` C ABI (`tinylid_load(ptr, len)` 2 args; `tinylid_set_vad(m, ptr, len)` 3 args; `tinylid_detect(m, pcm, n, cand, out, outLen, probPtr)` 7 args).
+- Never use deprecated `window.ai.translator`; strictly use standard `globalThis.Translator`.
+- Keep all files ≤ 350 lines and all functions ≤ 60 lines (`speckit-ai hygiene` 0 warnings).
+
+## Out of Scope
+
+- Offline audio/video drag-and-drop file transcription Studio (`tinyasr_file_*`, deferred to M4).
+- Cloud translation APIs (Google Translate / DeepL / OpenAI) — M3 is 100% on-device and free.
+
+## Open Questions
+
+## Changelog
+
+<!-- Lines are appended by `speckit-ai done`. Do not edit by hand. -->
+- 2026-12-31 · m3-bilingual-and-autolang · Users watching foreign-language videos want zero-cost on-device bilingual subtitles (original + Vietnamese/target lan... · review: code, test · chi tiết: .history/2026-12-31-m3-bilingual-and-autolang

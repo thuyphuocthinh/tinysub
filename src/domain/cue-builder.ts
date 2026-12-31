@@ -15,6 +15,7 @@ const TERMINAL_PUNCTUATION_REGEX = /[.!?。？！]$/;
 
 export interface IncomingCueInput {
   readonly text: string;
+  readonly translatedText?: string;
   readonly startSec: number;
   readonly endSec: number;
   readonly seekable: boolean;
@@ -41,7 +42,8 @@ function estimateDurationSec(words: readonly TinyAsrWord[], text: string): numbe
   }
 
   if (firstStart !== null && lastEnd !== null && lastEnd > firstStart) {
-    return Math.max(MIN_DURATION_SEC, Math.min(MAX_DURATION_SEC, lastEnd - firstStart));
+    const raw = Math.max(MIN_DURATION_SEC, Math.min(MAX_DURATION_SEC, lastEnd - firstStart));
+    return Math.round(raw * 1_000) / 1_000;
   }
   return Math.max(1.2, Math.min(8, text.length * FALLBACK_SEC_PER_CHAR));
 }
@@ -68,6 +70,20 @@ function canMergeWithPrevious(last: TranscriptCue, incoming: IncomingCueInput): 
   return last.text.length + 1 + incoming.text.length <= MAX_MERGED_CUE_CHARS;
 }
 
+function combineOptionalTranslation(prev: string | undefined, next: string | undefined): string | undefined {
+  const cleanNext = next?.trim();
+  if (!cleanNext) return prev;
+  const cleanPrev = prev?.trim();
+  if (!cleanPrev) return cleanNext;
+  return `${cleanPrev} ${cleanNext}`;
+}
+
+function withOptionalTranslation(cue: TranscriptCue, text: string | undefined): TranscriptCue {
+  const clean = text?.trim();
+  if (!clean) return cue;
+  return { ...cue, translatedText: clean };
+}
+
 export function mergeCommittedCue(
   cues: readonly TranscriptCue[],
   incoming: IncomingCueInput,
@@ -86,15 +102,19 @@ export function mergeCommittedCue(
 
   const last = cues[cues.length - 1];
   if (last && canMergeWithPrevious(last, normalized)) {
-    const merged: TranscriptCue = {
+    const mergedTranslation = combineOptionalTranslation(
+      last.translatedText,
+      incoming.translatedText,
+    );
+    const updatedBase: TranscriptCue = {
       ...last,
       text: `${last.text} ${cleanText}`,
       endSec: Math.max(last.endSec, normalizedEnd),
     };
-    return [...cues.slice(0, -1), merged];
+    return [...cues.slice(0, -1), withOptionalTranslation(updatedBase, mergedTranslation)];
   }
 
-  const nextCue: TranscriptCue = {
+  const baseCue: TranscriptCue = {
     id: `cue-${incoming.createdAt}-${cues.length + 1}`,
     text: cleanText,
     startSec: normalizedStart,
@@ -103,7 +123,20 @@ export function mergeCommittedCue(
     bookmarked: false,
     createdAt: incoming.createdAt,
   };
-  return [...cues, nextCue];
+  return [...cues, withOptionalTranslation(baseCue, incoming.translatedText)];
+}
+
+export function setCueTranslation(
+  cues: readonly TranscriptCue[],
+  cueId: string,
+  translatedText: string,
+): readonly TranscriptCue[] {
+  const clean = translatedText.trim();
+  if (!clean) return cues;
+  return cues.map((cue) => {
+    if (cue.id !== cueId) return cue;
+    return { ...cue, translatedText: clean };
+  });
 }
 
 export function toggleCueBookmark(

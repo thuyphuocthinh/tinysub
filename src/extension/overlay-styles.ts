@@ -64,6 +64,17 @@ export const OVERLAY_STYLES = `
   color: #cbd5e1;
   font-weight: 400;
 }
+.ts-translated {
+  margin-top: 4px;
+  color: #ccfbf1;
+  font-size: 0.88em;
+  font-weight: 500;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
 .ts-status {
   color: #99f6e4;
   font-size: 14px;

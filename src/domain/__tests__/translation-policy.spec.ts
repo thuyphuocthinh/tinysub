@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest';
+import { mergeCommittedCue, setCueTranslation } from '../cue-builder';
+import { exportToMarkdown, exportToSrt, exportToVtt } from '../subtitle-exporter';
+import type { TranscriptCue } from '../tinyasr.types';
+import {
+  LID_CANDIDATES_CSV,
+  resolveSupportedLidLanguage,
+  resolveTranslationPair,
+  toTranslatorBcp47,
+} from '../translation-policy';
+
+describe('domain/translation-policy & bilingual export', () => {
+  it('normalizes BCP-47 language codes and skips redundant pairs (TC-01)', () => {
+    expect(toTranslatorBcp47('zh-Hans')).toBe('zh');
+    expect(toTranslatorBcp47('vi')).toBe('vi');
+
+    expect(resolveTranslationPair('en', 'off')).toBeNull();
+    expect(resolveTranslationPair(null, 'vi')).toBeNull();
+    expect(resolveTranslationPair('vi', 'vi')).toBeNull();
+    expect(resolveTranslationPair('zh-Hans', 'vi')).toEqual({
+      sourceLanguage: 'zh',
+      targetLanguage: 'vi',
+    });
+  });
+
+  it('resolves supported TinyLID codes including subtags and rejects unknowns (TC-02)', () => {
+    expect(LID_CANDIDATES_CSV).toContain('en');
+    expect(LID_CANDIDATES_CSV).toContain('vi');
+    expect(resolveSupportedLidLanguage('vi')).toBe('vi');
+    expect(resolveSupportedLidLanguage('en-US')).toBe('en');
+    expect(resolveSupportedLidLanguage('zh-TW')).toBe('zh-Hans');
+    expect(resolveSupportedLidLanguage('sw')).toBeNull();
+    expect(resolveSupportedLidLanguage('')).toBeNull();
+  });
+
+  it('merges bilingual cue translations and formats bilingual SRT/VTT/MD cleanly (TC-03)', () => {
+    let cues = mergeCommittedCue([], {
+      text: 'Hello everyone',
+      translatedText: 'Xin chào mọi người',
+      startSec: 2,
+      endSec: 4,
+      seekable: true,
+      createdAt: 100,
+    });
+    cues = mergeCommittedCue(cues, {
+      text: 'welcome back.',
+      translatedText: 'chào mừng trở lại.',
+      startSec: 4.5,
+      endSec: 6.5,
+      seekable: true,
+      createdAt: 200,
+    });
+    expect(cues).toHaveLength(1);
+    expect(cues[0]?.translatedText).toBe('Xin chào mọi người chào mừng trở lại.');
+
+    const singleCue: TranscriptCue = {
+      id: 'b1',
+      text: 'Welcome to the session.',
+      translatedText: 'Chào mừng đến buổi học.',
+      startSec: 10,
+      endSec: 14,
+      seekable: true,
+      bookmarked: true,
+      createdAt: 300,
+    };
+    const updated = setCueTranslation([singleCue], 'b1', 'Chào mừng bạn đến buổi học.');
+    expect(updated[0]?.translatedText).toBe('Chào mừng bạn đến buổi học.');
+
+    const srt = exportToSrt(updated);
+    expect(srt).toContain('Welcome to the session.\nChào mừng bạn đến buổi học.');
+    const monoSrt = exportToSrt(updated, { includeTranslation: false });
+    expect(monoSrt).not.toContain('Chào mừng');
+
+    const vtt = exportToVtt(updated);
+    expect(vtt).toContain('Welcome to the session.\nChào mừng bạn đến buổi học.');
+
+    const md = exportToMarkdown(updated, { title: 'Demo' });
+    expect(md).toContain(
+      '- **[00:10]** ★ Welcome to the session.\n  > Chào mừng bạn đến buổi học.',
+    );
+  });
+});

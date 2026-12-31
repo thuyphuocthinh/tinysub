@@ -1,13 +1,16 @@
 import {
   DEFAULT_SETTINGS,
+  getLanguagePack,
   type CommittedSpeechChunk,
   type RuntimeMessage,
   type SubtitleDisplayPayload,
   type SubtitleSessionStatus,
   type TabSessionSnapshot,
+  type TinyAsrInputLanguage,
   type TinyAsrLanguageCode,
   type TinySubSettings,
-  type VideoTimeSnapshot,
+  type TranslationState,
+  type TranslationTargetLanguage,
 } from '../domain/tinyasr.types';
 import {
   appendSessionCue,
@@ -16,15 +19,24 @@ import {
   resetSessionTranscript,
   toggleSessionCueBookmark,
 } from './session-store';
+import {
+  ensureOffscreenDocument,
+  getTabMediaStreamId,
+  queryTabVideoTime,
+  seekTabVideo,
+  sendToOverlay,
+  sendToSidePanel,
+} from './tab-bridge';
 
 const SETTINGS_STORAGE_KEY = 'tinysub_settings';
-const OFFSCREEN_PATH = 'offscreen.html';
 const BOOKMARK_COMMAND = 'bookmark-current-cue';
-const FALLBACK_VIDEO_TIME: VideoTimeSnapshot = { currentTime: 0, seekable: false };
 
 let activeTabId: number | null = null;
 let currentStatus: SubtitleSessionStatus = 'idle';
-let currentLang: TinyAsrLanguageCode = DEFAULT_SETTINGS.lang;
+let currentLang: TinyAsrInputLanguage = DEFAULT_SETTINGS.lang;
+let detectedLang: TinyAsrLanguageCode | null = null;
+let currentTranslateTo: TranslationTargetLanguage = DEFAULT_SETTINGS.translateTo;
+let translationState: TranslationState = 'off';
 let lastErrorMessage: string | null = null;
 let sessionStartedAt = 0;
 
@@ -33,6 +45,9 @@ function getSnapshot(): TabSessionSnapshot {
     tabId: activeTabId,
     status: currentStatus,
     lang: currentLang,
+    detectedLang,
+    translateTo: currentTranslateTo,
+    translationState,
     errorMessage: lastErrorMessage,
   };
 }
@@ -42,6 +57,7 @@ async function loadSettings(): Promise<TinySubSettings> {
   const candidate = stored[SETTINGS_STORAGE_KEY] as Partial<TinySubSettings> | undefined;
   return {
     lang: candidate?.lang ?? DEFAULT_SETTINGS.lang,
+    translateTo: candidate?.translateTo ?? DEFAULT_SETTINGS.translateTo,
     fontSizePx: candidate?.fontSizePx ?? DEFAULT_SETTINGS.fontSizePx,
     backdrop: candidate?.backdrop ?? DEFAULT_SETTINGS.backdrop,
   };
@@ -51,76 +67,24 @@ async function saveSettings(settings: TinySubSettings): Promise<void> {
   await chrome.storage.local.set({ [SETTINGS_STORAGE_KEY]: settings });
 }
 
-async function ensureOffscreenDocument(): Promise<void> {
-  const contexts = await chrome.runtime.getContexts({
-    contextTypes: [chrome.runtime.ContextType.OFFSCREEN_DOCUMENT],
-    documentUrls: [chrome.runtime.getURL(OFFSCREEN_PATH)],
-  });
-  if (contexts.length > 0) return;
-
-  await chrome.offscreen.createDocument({
-    url: OFFSCREEN_PATH,
-    reasons: [chrome.offscreen.Reason.USER_MEDIA, chrome.offscreen.Reason.AUDIO_PLAYBACK],
-    justification: 'Capture active tab audio and run local TinyASR WebAssembly transcription.',
-  });
-}
-
-function getTabMediaStreamId(targetTabId: number): Promise<string> {
-  return new Promise<string>((resolve, reject) => {
-    chrome.tabCapture.getMediaStreamId({ targetTabId }, (streamId) => {
-      const runtimeError = chrome.runtime.lastError;
-      if (runtimeError || !streamId) {
-        reject(new Error(runtimeError?.message ?? 'Không thể bắt âm thanh của tab này.'));
-        return;
-      }
-      resolve(streamId);
-    });
-  });
-}
-
-async function sendToOverlay(
-  tabId: number,
-  message: Extract<RuntimeMessage, { target: 'overlay' }>,
+async function pushTranslationTargetToOffscreen(
+  translateTo: TranslationTargetLanguage,
 ): Promise<void> {
+  if (activeTabId === null) return;
   try {
-    await chrome.tabs.sendMessage(tabId, message);
+    await chrome.runtime.sendMessage({
+      target: 'offscreen',
+      type: 'OFFSCREEN_SET_TRANSLATION',
+      translateTo,
+    } satisfies RuntimeMessage);
   } catch (error: unknown) {
-    console.warn('TinySub overlay unreachable:', error);
-  }
-}
-
-async function queryTabVideoTime(tabId: number): Promise<VideoTimeSnapshot> {
-  try {
-    const response = (await chrome.tabs.sendMessage(tabId, {
-      target: 'overlay',
-      type: 'OVERLAY_GET_VIDEO_TIME',
-    } satisfies RuntimeMessage)) as Partial<VideoTimeSnapshot> | undefined;
-    if (typeof response?.currentTime === 'number' && typeof response.seekable === 'boolean') {
-      return { currentTime: response.currentTime, seekable: response.seekable };
-    }
-    return FALLBACK_VIDEO_TIME;
-  } catch (error: unknown) {
-    console.warn('TinySub video time fallback:', error);
-    return FALLBACK_VIDEO_TIME;
-  }
-}
-
-async function sendToSidePanel(
-  message: Extract<RuntimeMessage, { target: 'sidepanel' }>,
-): Promise<void> {
-  try {
-    await chrome.runtime.sendMessage(message);
-  } catch (error: unknown) {
-    const text = error instanceof Error ? error.message : String(error);
-    if (!text.includes('Receiving end does not exist')) {
-      console.warn('TinySub sidepanel broadcast warning:', error);
-    }
+    console.warn('TinySub offscreen translation update skipped:', error);
   }
 }
 
 async function beginCapturePipeline(
   tabId: number,
-  lang: TinyAsrLanguageCode,
+  lang: TinyAsrInputLanguage,
   settings: TinySubSettings,
   title: string,
 ): Promise<TabSessionSnapshot> {
@@ -128,6 +92,9 @@ async function beginCapturePipeline(
   const streamId = await getTabMediaStreamId(tabId);
   activeTabId = tabId;
   currentLang = lang;
+  detectedLang = lang === 'auto' ? null : lang;
+  currentTranslateTo = settings.translateTo;
+  translationState = settings.translateTo === 'off' ? 'off' : 'downloading';
   currentStatus = 'loading';
   lastErrorMessage = null;
   sessionStartedAt = Date.now();
@@ -146,21 +113,27 @@ async function beginCapturePipeline(
     tabId,
     streamId,
     lang,
+    translateTo: settings.translateTo,
   } satisfies RuntimeMessage);
   return getSnapshot();
 }
 
 async function startTabSubtitles(
   tabId: number,
-  lang: TinyAsrLanguageCode,
+  lang: TinyAsrInputLanguage,
   title = '',
+  translateTo?: TranslationTargetLanguage,
 ): Promise<TabSessionSnapshot> {
   if (activeTabId !== null && activeTabId !== tabId) {
     await stopTabSubtitles();
   }
 
   const settings = await loadSettings();
-  const nextSettings: TinySubSettings = { ...settings, lang };
+  const nextSettings: TinySubSettings = {
+    ...settings,
+    lang,
+    translateTo: translateTo ?? settings.translateTo,
+  };
   await saveSettings(nextSettings);
 
   try {
@@ -189,6 +162,8 @@ async function stopTabSubtitles(): Promise<TabSessionSnapshot> {
   const prevTabId = activeTabId;
   activeTabId = null;
   currentStatus = 'idle';
+  detectedLang = null;
+  translationState = 'off';
   lastErrorMessage = null;
 
   try {
@@ -202,35 +177,56 @@ async function stopTabSubtitles(): Promise<TabSessionSnapshot> {
 
   if (prevTabId !== null) {
     await sendToOverlay(prevTabId, { target: 'overlay', type: 'OVERLAY_HIDE' });
-    void sendToSidePanel({ target: 'sidepanel', type: 'SIDEPANEL_LIVE_PREVIEW', tabId: prevTabId, liveLine: '' });
+    void sendToSidePanel({
+      target: 'sidepanel',
+      type: 'SIDEPANEL_LIVE_PREVIEW',
+      tabId: prevTabId,
+      liveLine: '',
+      translatedLine: '',
+    });
   }
   return getSnapshot();
 }
 
 async function handleOffscreenStatus(
-  tabId: number,
-  status: SubtitleSessionStatus,
-  errorMessage?: string | null,
+  message: Extract<RuntimeMessage, { type: 'OFFSCREEN_STATUS' }>,
 ): Promise<void> {
-  if (activeTabId !== tabId && status !== 'idle') return;
-  currentStatus = status;
-  lastErrorMessage = errorMessage ?? null;
-  if (status === 'error') {
+  if (activeTabId !== message.tabId && message.status !== 'idle') return;
+  const prevDetected = detectedLang;
+  currentStatus = message.status;
+  lastErrorMessage = message.errorMessage ?? null;
+  if (message.detectedLang !== undefined) detectedLang = message.detectedLang;
+  if (message.translationState !== undefined) translationState = message.translationState;
+
+  if (message.status === 'error') {
     activeTabId = null;
-    await sendToOverlay(tabId, { target: 'overlay', type: 'OVERLAY_HIDE' });
+    await sendToOverlay(message.tabId, { target: 'overlay', type: 'OVERLAY_HIDE' });
     return;
   }
-  if (status === 'idle') {
+  if (message.status === 'idle') {
     activeTabId = null;
     return;
   }
-  await sendToOverlay(tabId, { target: 'overlay', type: 'OVERLAY_STATUS', status });
+  await sendToOverlay(message.tabId, {
+    target: 'overlay',
+    type: 'OVERLAY_STATUS',
+    status: message.status,
+  });
+  if (currentLang === 'auto' && prevDetected === null && detectedLang !== null) {
+    const label = getLanguagePack(detectedLang).label;
+    await sendToOverlay(message.tabId, {
+      target: 'overlay',
+      type: 'OVERLAY_TOAST',
+      message: `Đã nhận diện: ${label}`,
+    });
+  }
 }
 
 async function handleOffscreenSubtitle(
   tabId: number,
   payload: SubtitleDisplayPayload,
   committedChunk?: CommittedSpeechChunk | null,
+  translatedCueText?: string,
 ): Promise<void> {
   if (activeTabId !== tabId) return;
   await sendToOverlay(tabId, { target: 'overlay', type: 'OVERLAY_UPDATE', payload });
@@ -239,6 +235,7 @@ async function handleOffscreenSubtitle(
     type: 'SIDEPANEL_LIVE_PREVIEW',
     tabId,
     liveLine: payload.liveLine,
+    translatedLine: payload.translatedLine,
   });
 
   if (!committedChunk) return;
@@ -246,26 +243,13 @@ async function handleOffscreenSubtitle(
   const elapsedSec = sessionStartedAt > 0 ? Math.max(0, (Date.now() - sessionStartedAt) / 1_000) : 0;
   await appendSessionCue({
     tabId,
-    lang: currentLang,
+    lang: detectedLang ?? currentLang,
     chunk: committedChunk,
+    translatedText: translatedCueText,
     videoTime,
     elapsedSec,
     now: Date.now(),
   });
-}
-
-async function seekTabVideo(tabId: number, seconds: number): Promise<{ readonly ok: boolean }> {
-  try {
-    const response = (await chrome.tabs.sendMessage(tabId, {
-      target: 'overlay',
-      type: 'OVERLAY_SEEK',
-      seconds,
-    } satisfies RuntimeMessage)) as { ok?: boolean } | undefined;
-    return { ok: response?.ok === true };
-  } catch (error: unknown) {
-    console.warn('TinySub seek failed:', error);
-    return { ok: false };
-  }
 }
 
 async function handleBookmarkCommand(): Promise<void> {
@@ -284,11 +268,12 @@ async function handleBackgroundMessage(
     case 'GET_STATUS':
       return getSnapshot();
     case 'START_TAB_SUBTITLES':
-      return startTabSubtitles(message.tabId, message.lang, message.title);
+      return startTabSubtitles(message.tabId, message.lang, message.title, message.translateTo);
     case 'STOP_TAB_SUBTITLES':
       return stopTabSubtitles();
     case 'UPDATE_SETTINGS':
       await saveSettings(message.settings);
+      currentTranslateTo = message.settings.translateTo;
       if (activeTabId !== null) {
         await sendToOverlay(activeTabId, {
           target: 'overlay',
@@ -296,7 +281,11 @@ async function handleBackgroundMessage(
           fontSizePx: message.settings.fontSizePx,
           backdrop: message.settings.backdrop,
         });
+        await pushTranslationTargetToOffscreen(message.settings.translateTo);
       }
+      return { ok: true };
+    case 'RETRY_TRANSLATION':
+      await pushTranslationTargetToOffscreen(currentTranslateTo);
       return { ok: true };
     case 'SEEK_TAB_VIDEO':
       return seekTabVideo(message.tabId, message.seconds);
@@ -307,10 +296,15 @@ async function handleBackgroundMessage(
       await clearSessionTranscript();
       return { ok: true };
     case 'OFFSCREEN_STATUS':
-      await handleOffscreenStatus(message.tabId, message.status, message.errorMessage);
+      await handleOffscreenStatus(message);
       return { ok: true };
     case 'OFFSCREEN_SUBTITLE':
-      await handleOffscreenSubtitle(message.tabId, message.payload, message.committedChunk);
+      await handleOffscreenSubtitle(
+        message.tabId,
+        message.payload,
+        message.committedChunk,
+        message.translatedCueText,
+      );
       return { ok: true };
   }
 }

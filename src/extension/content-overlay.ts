@@ -29,6 +29,7 @@ class SubtitleOverlayController {
   private toastTimer: number | null = null;
   private committedEl: HTMLSpanElement | null = null;
   private liveEl: HTMLSpanElement | null = null;
+  private translatedEl: HTMLDivElement | null = null;
   private statusEl: HTMLSpanElement | null = null;
   private resetBtn: HTMLButtonElement | null = null;
   private observedVideo: HTMLVideoElement | null = null;
@@ -60,6 +61,10 @@ class SubtitleOverlayController {
     this.box.hidden = false;
     this.committedEl.textContent = '';
     this.liveEl.textContent = '';
+    if (this.translatedEl) {
+      this.translatedEl.textContent = '';
+      this.translatedEl.hidden = true;
+    }
     this.statusEl.hidden = false;
     this.statusEl.textContent = status === 'loading' ? 'Đang tải…' : 'Đang nghe…';
     this.syncPosition();
@@ -74,6 +79,11 @@ class SubtitleOverlayController {
     this.committedEl.textContent = payload.committedLine;
     const spacer = payload.committedLine && payload.liveLine ? ' ' : '';
     this.liveEl.textContent = `${spacer}${payload.liveLine}`;
+    if (this.translatedEl) {
+      const cleanTrans = payload.translatedLine?.trim() ?? '';
+      this.translatedEl.textContent = cleanTrans;
+      this.translatedEl.hidden = !cleanTrans;
+    }
     this.scheduleSync();
   }
 
@@ -125,6 +135,10 @@ class SubtitleOverlayController {
     }
     if (this.committedEl) this.committedEl.textContent = '';
     if (this.liveEl) this.liveEl.textContent = '';
+    if (this.translatedEl) {
+      this.translatedEl.textContent = '';
+      this.translatedEl.hidden = true;
+    }
     if (this.statusEl) this.statusEl.textContent = '';
     this.resizeObserver?.disconnect();
     this.observedVideo = null;
@@ -159,6 +173,10 @@ class SubtitleOverlayController {
     liveEl.className = 'ts-live';
     textWrap.append(statusEl, committedEl, liveEl);
 
+    const translatedEl = document.createElement('div');
+    translatedEl.className = 'ts-translated';
+    translatedEl.hidden = true;
+
     const toastEl = document.createElement('div');
     toastEl.className = 'ts-toast';
     toastEl.setAttribute('role', 'status');
@@ -166,7 +184,7 @@ class SubtitleOverlayController {
     toastEl.hidden = true;
 
     const resetBtn = this.createResetButton();
-    box.append(textWrap, resetBtn);
+    box.append(textWrap, translatedEl, resetBtn);
     this.bindDragging(box);
     shadow.append(style, toastEl, box);
 
@@ -176,6 +194,7 @@ class SubtitleOverlayController {
     this.statusEl = statusEl;
     this.committedEl = committedEl;
     this.liveEl = liveEl;
+    this.translatedEl = translatedEl;
     this.resetBtn = resetBtn;
     this.reparentHost();
   }

@@ -49,6 +49,11 @@ export function CueCard({ cue, onSeek, onToggleBookmark }: CueCardProps): ReactE
           <span>{timestamp}</span>
         </span>
         <p className="m-0 text-[13px] leading-relaxed text-ink-primary break-words">{cue.text}</p>
+        {cue.translatedText && (
+          <p className="m-0 text-xs leading-relaxed font-medium text-accent-ink break-words">
+            {cue.translatedText}
+          </p>
+        )}
       </Button>
 
       <Button

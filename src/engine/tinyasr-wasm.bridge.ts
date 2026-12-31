@@ -6,6 +6,8 @@ import type {
   WorkerCommand,
   WorkerEvent,
 } from '../domain/tinyasr.types';
+import { LidAudioBuffer } from './lid-audio-buffer';
+import { extractTinyLidExports, TinyLidWasmBridge } from './tinylid-wasm.bridge';
 
 const BEAM_WIDTH = 1;
 const ERROR_BUFFER_BYTES = 512;
@@ -72,7 +74,11 @@ export function instantiateTinyAsrWasm(wasmBytes: ArrayBuffer): TinyAsrWasmExpor
 }
 
 function isWord(value: unknown): value is TinyAsrWord {
-  return typeof value === 'object' && value !== null && typeof (value as { text?: unknown }).text === 'string';
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as { text?: unknown }).text === 'string'
+  );
 }
 
 function isStreamEvent(value: unknown): value is TinyAsrStreamEvent {
@@ -116,9 +122,7 @@ export class TinyAsrWasmBridge {
         ),
       ),
     );
-    if (!modelPtr) {
-      throw new Error(errorText || `Could not load model "${file}"`);
-    }
+    if (!modelPtr) throw new Error(errorText || `Could not load model "${file}"`);
     this.loadedModels.set(file, modelPtr);
   }
 
@@ -140,9 +144,7 @@ export class TinyAsrWasmBridge {
         ),
       ),
     );
-    if (!sessionPtr) {
-      throw new Error(errorText || `Could not start session for "${lang}"`);
-    }
+    if (!sessionPtr) throw new Error(errorText || `Could not start session for "${lang}"`);
     this.activeSessionPtr = sessionPtr;
     return flushed;
   }
@@ -222,7 +224,11 @@ export class TinyAsrWasmBridge {
 
 export class TinyAsrWorkerController {
   private bridge: TinyAsrWasmBridge | null = null;
+  private lidBridge: TinyLidWasmBridge | null = null;
+  private vadBytes: Uint8Array | null = null;
   private resampler: Pcm16kResampler | null = null;
+  private lidBuffer: LidAudioBuffer | null = null;
+  private replayChunks: readonly Float32Array[] = [];
 
   constructor(
     private readonly emit: (event: WorkerEvent) => void,
@@ -239,21 +245,33 @@ export class TinyAsrWorkerController {
 
   private dispatch(command: WorkerCommand): void {
     switch (command.type) {
-      case 'init':
-        this.bridge = new TinyAsrWasmBridge(this.createExports(command.wasm), new Uint8Array(command.vad));
+      case 'init': {
+        const rawExports = this.createExports(command.wasm);
+        this.vadBytes = new Uint8Array(command.vad);
+        this.bridge = new TinyAsrWasmBridge(rawExports, this.vadBytes);
+        const lidExports = extractTinyLidExports(rawExports as unknown as WebAssembly.Exports);
+        this.lidBridge = lidExports ? new TinyLidWasmBridge(lidExports) : null;
         this.emit({ type: 'ready' });
+        return;
+      }
+      case 'lid_model':
+        if (!this.lidBridge || !this.vadBytes) throw new Error('TinyLID is not available');
+        this.lidBridge.load(command.buffer, this.vadBytes);
+        this.emit({ type: 'lid_loaded' });
+        return;
+      case 'detect_start':
+        if (!this.lidBridge?.isLoaded()) throw new Error('TinyLID model is not loaded');
+        this.resampler = new Pcm16kResampler(command.inputSampleRate);
+        this.lidBuffer = new LidAudioBuffer(command.candidates);
+        this.replayChunks = [];
         return;
       case 'model':
         this.requireBridge().loadModel(command.file, command.buffer);
         this.emit({ type: 'loaded', file: command.file });
         return;
-      case 'start': {
-        const bridge = this.requireBridge();
-        this.resampler = new Pcm16kResampler(command.inputSampleRate);
-        this.emitEvents(bridge.startSession(command.file, command.lang));
-        this.emit({ type: 'started', file: command.file, lang: command.lang });
+      case 'start':
+        this.handleStart(command);
         return;
-      }
       case 'audio':
         this.handleAudio(command.samples);
         return;
@@ -263,14 +281,43 @@ export class TinyAsrWorkerController {
     }
   }
 
+  private handleStart(command: Extract<WorkerCommand, { type: 'start' }>): void {
+    const bridge = this.requireBridge();
+    this.lidBuffer = null;
+    this.resampler = new Pcm16kResampler(command.inputSampleRate);
+    this.emitEvents(bridge.startSession(command.file, command.lang));
+    this.emit({ type: 'started', file: command.file, lang: command.lang });
+    if (command.replayBuffered && this.replayChunks.length > 0) {
+      for (const chunk of this.replayChunks) {
+        this.emitEvents(bridge.pushSamples(chunk));
+      }
+      this.replayChunks = [];
+    }
+  }
+
   private handleAudio(samples: Float32Array): void {
-    if (!this.bridge || !this.resampler) return;
+    if (!this.resampler) return;
+    if (this.lidBuffer && this.lidBridge) {
+      for (const chunk of this.resampler.push(samples)) this.lidBuffer.push(chunk);
+      if (this.lidBuffer.shouldProbe()) {
+        const result = this.lidBridge.detect(this.lidBuffer.snapshot(), this.lidBuffer.candidatesCsv);
+        if (result && this.lidBuffer.isConfidentEnough(result.confidence)) {
+          this.replayChunks = this.lidBuffer.takeChunks();
+          this.lidBuffer = null;
+          this.emit({ type: 'detected_lang', lang: result.lang, confidence: result.confidence });
+        }
+      }
+      return;
+    }
+    if (!this.bridge) return;
     for (const chunk of this.resampler.push(samples)) {
       this.emitEvents(this.bridge.pushSamples(chunk));
     }
   }
 
   private handleStop(): void {
+    this.lidBuffer = null;
+    this.replayChunks = [];
     if (!this.bridge) {
       this.emit({ type: 'stopped' });
       return;

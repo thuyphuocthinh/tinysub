@@ -1,0 +1,12 @@
+# Test Cases: m3-bilingual-and-autolang
+
+| TC ID | AC | Category | Scenario | Expected Result |
+|---|---|---|---|---|
+| TC-01 | AC-1 | Positive | `toTranslatorBcp47` & `resolveTranslationPair` map `zh-Hans` → `zh`, skip identical pairs (`vi` → `vi`) and `'off'`, and return valid `{ sourceLanguage, targetLanguage }` for distinct pairs | Normalized BCP-47 pair or `null` when skipped |
+| TC-02 | AC-1 | Positive | `resolveSupportedLidLanguage` resolves exact codes (`vi`, `zh-Hans`), regional subtags (`en-US` → `en`, `zh-TW` → `zh-Hans`), and returns `null` for unsupported/empty codes | Accurate mapping to `TinyAsrLanguageCode` or `null` |
+| TC-03 | AC-4 | Positive | `mergeCommittedCue` & `setCueTranslation` preserve/combine optional `translatedText`; `exportToSrt`, `exportToVtt`, `exportToMarkdown` include bilingual lines (≤ 42 chars/line, ≤ 2 lines/cue, `  > translation` in `.md`) | Valid bilingual exports and clean opt-out (`includeTranslation: false`) |
+| TC-04 | AC-2 | Positive | `TinyLidWasmBridge.load` + `detect` bind Silero VAD, invoke `tinylid_detect` with 7 ABI args, return `{ lang, confidence }`, and deallocate every WASM buffer (zero leaks) | Exact language + confidence, `activeAllocs === 0` |
+| TC-05 | AC-2 | Negative / Boundary | `TinyLidWasmBridge.detect` handles `status === 0` (no speech) → `null`, `status < 0` → throws Error while still freeing buffers; `TinyAsrWorkerController` buffers PCM during `detect_start`, emits `detected_lang`, and replays buffered PCM on `start({ replayBuffered: true })` | Zero memory leaks; opening speech replayed into ASR |
+| TC-06 | AC-3 | Positive | `prepareTranslationPack` & `OnDeviceTranslatorService` handle `'available'`, `'downloadable'` (`needs_download` in offscreen, creates & destroys in gesture helper), LRU cache hits, and `destroy()` on pair change/dispose | Translator called once per unique text; clean teardown |
+| TC-07 | AC-3 | Negative | `getChromeTranslatorApi`, `prepareTranslationPack`, and `OnDeviceTranslatorService` when `Translator` is absent or returns `'unavailable'` | Gracefully returns `'unavailable'` and empty translation without throwing |
+| TC-08 | AC-5 | Static / Gate | `pnpm arch`, `pnpm typecheck`, `pnpm lint` (zero raw `<button>`/`<input>`/`<select>` outside `src/ui/components/**`), `pnpm build` (pure IIFE `content-overlay.js`), `npx speckit-ai hygiene` | 0 violations, 0 errors, 0 warnings |

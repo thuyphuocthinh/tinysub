@@ -1,6 +1,7 @@
-# Idea: m3-bilingual-and-autolang
+# Proposal: m3-bilingual-and-autolang
 
 > **Depends-on**: m2-sidepanel-seek-bookmarks
+> **Affects**: m3-bilingual-and-autolang
 
 ## Problem
 

@@ -10,6 +10,10 @@ export interface FormattedCueSegment {
   readonly lines: readonly string[];
 }
 
+export interface SubtitleExportOptions {
+  readonly includeTranslation?: boolean;
+}
+
 export interface MarkdownExportOptions {
   readonly title?: string;
   readonly bookmarksOnly?: boolean;
@@ -80,24 +84,13 @@ export function wrapSubtitleLines(
   return lines;
 }
 
-export function splitCueForSubtitleFormat(
-  cue: TranscriptCue,
-  maxCharsPerLine = DEFAULT_MAX_CHARS_PER_LINE,
-  maxLines = DEFAULT_MAX_LINES_PER_CUE,
+function distributeTimedGroups(
+  groups: readonly (readonly string[])[],
+  startSec: number,
+  endSec: number,
 ): readonly FormattedCueSegment[] {
-  const allLines = wrapSubtitleLines(cue.text, maxCharsPerLine);
-  if (allLines.length === 0) return [];
-
-  const startSec = clampSeconds(cue.startSec);
-  const endSec = Math.max(startSec + MIN_CUE_DURATION_SEC, clampSeconds(cue.endSec));
-  const groups: string[][] = [];
-  for (let index = 0; index < allLines.length; index += maxLines) {
-    groups.push(allLines.slice(index, index + maxLines));
-  }
-
-  if (groups.length === 1) {
-    return [{ startSec, endSec, lines: groups[0] ?? [] }];
-  }
+  if (groups.length === 0) return [];
+  if (groups.length === 1) return [{ startSec, endSec, lines: groups[0] ?? [] }];
 
   const weights = groups.map((group) => Math.max(1, group.join(' ').length));
   const totalWeight = weights.reduce((acc, value) => acc + value, 0);
@@ -116,16 +109,72 @@ export function splitCueForSubtitleFormat(
   return segments;
 }
 
-function collectExportSegments(cues: readonly TranscriptCue[]): FormattedCueSegment[] {
+function pairBilingualLines(
+  origLines: readonly string[],
+  transLines: readonly string[],
+): string[][] {
+  const count = Math.max(origLines.length, transLines.length);
+  const groups: string[][] = [];
+  for (let idx = 0; idx < count; idx++) {
+    const group: string[] = [];
+    const orig = origLines[idx];
+    const trans = transLines[idx];
+    if (orig) group.push(orig);
+    if (trans) group.push(trans);
+    if (group.length > 0) groups.push(group);
+  }
+  return groups;
+}
+
+export function splitCueForSubtitleFormat(
+  cue: TranscriptCue,
+  maxCharsPerLine = DEFAULT_MAX_CHARS_PER_LINE,
+  maxLines = DEFAULT_MAX_LINES_PER_CUE,
+  includeTranslation = true,
+): readonly FormattedCueSegment[] {
+  const origLines = wrapSubtitleLines(cue.text, maxCharsPerLine);
+  if (origLines.length === 0) return [];
+
+  const startSec = clampSeconds(cue.startSec);
+  const endSec = Math.max(startSec + MIN_CUE_DURATION_SEC, clampSeconds(cue.endSec));
+  const translated = includeTranslation ? cue.translatedText?.trim() : undefined;
+
+  if (translated) {
+    const transLines = wrapSubtitleLines(translated, maxCharsPerLine);
+    return distributeTimedGroups(pairBilingualLines(origLines, transLines), startSec, endSec);
+  }
+
+  const groups: string[][] = [];
+  for (let index = 0; index < origLines.length; index += maxLines) {
+    groups.push(origLines.slice(index, index + maxLines));
+  }
+  return distributeTimedGroups(groups, startSec, endSec);
+}
+
+function collectExportSegments(
+  cues: readonly TranscriptCue[],
+  options: SubtitleExportOptions,
+): FormattedCueSegment[] {
+  const includeTranslation = options.includeTranslation ?? true;
   const segments: FormattedCueSegment[] = [];
   for (const cue of cues) {
-    segments.push(...splitCueForSubtitleFormat(cue));
+    segments.push(
+      ...splitCueForSubtitleFormat(
+        cue,
+        DEFAULT_MAX_CHARS_PER_LINE,
+        DEFAULT_MAX_LINES_PER_CUE,
+        includeTranslation,
+      ),
+    );
   }
   return segments;
 }
 
-export function exportToSrt(cues: readonly TranscriptCue[]): string {
-  const segments = collectExportSegments(cues);
+export function exportToSrt(
+  cues: readonly TranscriptCue[],
+  options: SubtitleExportOptions = {},
+): string {
+  const segments = collectExportSegments(cues, options);
   return segments
     .map((segment, index) => {
       const range = `${formatSrtTimestamp(segment.startSec)} --> ${formatSrtTimestamp(segment.endSec)}`;
@@ -134,8 +183,11 @@ export function exportToSrt(cues: readonly TranscriptCue[]): string {
     .join('\n\n');
 }
 
-export function exportToVtt(cues: readonly TranscriptCue[]): string {
-  const segments = collectExportSegments(cues);
+export function exportToVtt(
+  cues: readonly TranscriptCue[],
+  options: SubtitleExportOptions = {},
+): string {
+  const segments = collectExportSegments(cues, options);
   if (segments.length === 0) return 'WEBVTT\n';
   const blocks = segments.map((segment) => {
     const range = `${formatVttTimestamp(segment.startSec)} --> ${formatVttTimestamp(segment.endSec)}`;
@@ -154,8 +206,10 @@ export function exportToMarkdown(
 
   const lines = filtered.map((cue) => {
     const stamp = formatDisplayTimestamp(cue.startSec);
-    if (cue.bookmarked) return `- **[${stamp}]** ★ ${cue.text}`;
-    return `- [${stamp}] ${cue.text}`;
+    const primary = cue.bookmarked ? `- **[${stamp}]** ★ ${cue.text}` : `- [${stamp}] ${cue.text}`;
+    const trans = cue.translatedText?.trim();
+    if (!trans) return primary;
+    return `${primary}\n  > ${trans}`;
   });
   return `${heading}${lines.join('\n')}`;
 }

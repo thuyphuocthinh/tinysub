@@ -8,7 +8,7 @@ import {
   SESSION_TRANSCRIPT_STORAGE_KEY,
   type CommittedSpeechChunk,
   type SessionTranscriptRecord,
-  type TinyAsrLanguageCode,
+  type TinyAsrInputLanguage,
   type VideoTimeSnapshot,
 } from '../domain/tinyasr.types';
 
@@ -35,7 +35,7 @@ async function writeSessionTranscript(record: SessionTranscriptRecord): Promise<
 
 export function resetSessionTranscript(
   tabId: number,
-  lang: TinyAsrLanguageCode,
+  lang: TinyAsrInputLanguage,
   title: string,
 ): Promise<SessionTranscriptRecord> {
   return enqueue(async () => {
@@ -47,8 +47,9 @@ export function resetSessionTranscript(
 
 export interface AppendCueParams {
   readonly tabId: number;
-  readonly lang: TinyAsrLanguageCode;
+  readonly lang: TinyAsrInputLanguage;
   readonly chunk: CommittedSpeechChunk;
+  readonly translatedText?: string;
   readonly videoTime: VideoTimeSnapshot;
   readonly elapsedSec: number;
   readonly now: number;
@@ -61,6 +62,7 @@ export function appendSessionCue(params: AppendCueParams): Promise<SessionTransc
     const startSec = Math.max(0, endSec - params.chunk.durationSec);
     const nextCues = mergeCommittedCue(current.cues, {
       text: params.chunk.text,
+      translatedText: params.translatedText,
       startSec,
       endSec,
       seekable: params.videoTime.seekable,

@@ -106,3 +106,12 @@ export async function loadLanguageModelBuffer(
   );
   return gunzipBuffer(compressed);
 }
+
+export async function loadLidModelBuffer(signal?: AbortSignal): Promise<ArrayBuffer> {
+  const compressed = await fetchCachedBuffer(
+    'https://tinysub.local/models/tinylid.bin.gz',
+    RUNTIME_ASSET_URLS.lid,
+    signal,
+  );
+  return gunzipBuffer(compressed);
+}
