@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronRight, History, Trash2, Undo2 } from 'lucide-react';
+import { ArrowLeft, History, Trash2, Undo2 } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { getMessages } from '../../domain/i18n';
 import type { AppLocale, SessionTranscriptRecord } from '../../domain/tinyasr.types';
@@ -19,15 +19,15 @@ export function HistoryNotices(props: {
   readonly locale: AppLocale;
   readonly history: TranscriptHistoryState;
 }): ReactElement | null {
-  const { clearedCount, saveFailed, undoClear } = props.history;
+  const { cleared, saveFailed, undoClear } = props.history;
   const copy = getMessages(props.locale).history;
-  if (clearedCount === null && !saveFailed) return null;
+  if (!cleared && !saveFailed) return null;
   return (
     <div className="flex flex-col gap-2 border-b border-border-subtle bg-surface-page px-3.5 py-2">
       {saveFailed && <InlineAlert tone="warning">{copy.saveFailed}</InlineAlert>}
-      {clearedCount !== null && (
+      {cleared && (
         <div role="status" className="flex items-center justify-between gap-2 text-xs font-medium text-ink-primary">
-          <span>{copy.cleared(clearedCount)}</span>
+          <span>{cleared.scope === 'past' ? copy.sessionDeleted : copy.cleared(cleared.count)}</span>
           <Button variant="soft" size="sm" onClick={() => void undoClear()}>
             <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{copy.undo}</span>
@@ -54,65 +54,71 @@ function SessionRow(props: {
   readonly session: SessionTranscriptRecord;
   readonly locale: AppLocale;
   readonly onOpen: () => void;
+  readonly onDelete: () => void;
 }): ReactElement {
   const { session, locale } = props;
   const { history, sidepanel } = getMessages(locale);
+  const title = session.title || history.untitled;
   const pinned = session.cues.filter((cue) => cue.bookmarked).length;
   const meta = [formatStartedAt(session.startedAt, locale), sidepanel.cueCount(session.cues.length)];
   if (pinned > 0) meta.push(sidepanel.tabBookmarks(pinned));
   return (
-    <li>
+    <li className="flex items-center gap-1 rounded-xl border border-border-strong bg-surface-card pr-1.5 transition-colors duration-150 hover:border-accent-ring/60">
       <Button
-        variant="secondary"
+        variant="plain"
         size="none"
-        fullWidth
-        className="justify-between gap-2 rounded-xl px-3 py-2.5 text-left whitespace-normal"
+        className="min-w-0 flex-1 justify-start rounded-xl py-2.5 pl-3 text-left whitespace-normal"
         onClick={props.onOpen}
       >
         <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="line-clamp-2 text-[13px] leading-snug break-words">
-            {session.title || history.untitled}
+          <span className="line-clamp-2 text-[13px] leading-snug font-semibold break-words text-ink-primary">
+            {title}
           </span>
           <span className="text-[11px] font-medium text-ink-secondary tabular-nums">
             {meta.join(' · ')}
           </span>
         </span>
-        <ChevronRight className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
+      </Button>
+      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={props.onDelete} aria-label={history.deleteSession(title)} title={history.deleteSession(title)}>
+        <Trash2 className="h-4 w-4" aria-hidden="true" />
       </Button>
     </li>
   );
 }
 
-function ClearAllControl(props: {
+/** Dòng đầu danh sách: số phiên bên trái, "Xóa tất cả" ở góc phải và bước xác nhận ngay bên dưới. */
+function HistoryToolbar(props: {
   readonly locale: AppLocale;
-  readonly onConfirm: () => void;
+  readonly count: number;
+  readonly onClearAll: () => void;
 }): ReactElement {
   const copy = getMessages(props.locale).history;
   const [confirming, setConfirming] = useState(false);
-  if (!confirming) {
-    return (
-      <Button variant="secondary" size="sm" onClick={() => setConfirming(true)}>
-        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-        <span>{copy.clearAll}</span>
-      </Button>
-    );
-  }
-  const confirm = (): void => {
-    setConfirming(false);
-    props.onConfirm();
-  };
   return (
-    <div role="group" aria-label={copy.clearAll} className="flex flex-col gap-2">
-      <InlineAlert tone="warning">{copy.clearAllWarning}</InlineAlert>
-      <div className="grid grid-cols-2 gap-2">
-        <Button autoFocus variant="secondary" size="sm" onClick={() => setConfirming(false)}>
-          {copy.cancel}
-        </Button>
-        <Button variant="danger" size="sm" onClick={confirm}>
-          {copy.clearAllConfirm}
-        </Button>
+    <>
+      <div className="flex min-h-8 items-center justify-between gap-2">
+        <h2 className="m-0 text-xs font-medium text-ink-secondary tabular-nums">{copy.savedCount(props.count)}</h2>
+        {!confirming && (
+          <Button variant="ghost" size="sm" className="-mr-1 shrink-0 px-2" onClick={() => setConfirming(true)}>
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{copy.clearAll}</span>
+          </Button>
+        )}
       </div>
-    </div>
+      {confirming && (
+        <div role="group" aria-label={copy.clearAll} className="flex flex-col gap-2">
+          <InlineAlert tone="warning">{copy.clearAllWarning}</InlineAlert>
+          <div className="grid grid-cols-2 gap-2">
+            <Button autoFocus variant="secondary" size="sm" onClick={() => setConfirming(false)}>
+              {copy.cancel}
+            </Button>
+            <Button variant="danger" size="sm" onClick={props.onClearAll}>
+              {copy.clearAllConfirm}
+            </Button>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -120,6 +126,7 @@ function SessionDetail(props: {
   readonly session: SessionTranscriptRecord;
   readonly locale: AppLocale;
   readonly onBack: () => void;
+  readonly onDelete: () => void;
   readonly onToggleBookmark: (cueId: string) => void;
 }): ReactElement {
   const { session, locale } = props;
@@ -138,7 +145,7 @@ function SessionDetail(props: {
           <CueCard key={cue.id} cue={cue} locale={locale} onToggleBookmark={props.onToggleBookmark} />
         ))}
       </div>
-      <ExportBar cues={session.cues} title={session.title} locale={locale} bookmarksOnly={false} showShortcutHint={false} />
+      <ExportBar cues={session.cues} title={session.title} locale={locale} bookmarksOnly={false} showShortcutHint={false} onDelete={props.onDelete} />
     </>
   );
 }
@@ -146,8 +153,6 @@ function SessionDetail(props: {
 export function SessionHistoryView(props: {
   readonly locale: AppLocale;
   readonly history: TranscriptHistoryState;
-  readonly hasCurrentCues: boolean;
-  readonly onBack: () => void;
   readonly onToggleBookmark: (cueId: string) => void;
 }): ReactElement {
   const { locale, history } = props;
@@ -155,26 +160,41 @@ export function SessionHistoryView(props: {
   const copy = getMessages(locale).history;
   const opened = history.sessions.find((item) => item.id === openedId);
   if (opened) {
-    return <SessionDetail session={opened} locale={locale} onBack={() => setOpenedId(null)} onToggleBookmark={props.onToggleBookmark} />;
+    return (
+      <SessionDetail
+        session={opened}
+        locale={locale}
+        onBack={() => setOpenedId(null)}
+        onDelete={() => {
+          setOpenedId(null);
+          void history.deleteSession(opened.id);
+        }}
+        onToggleBookmark={props.onToggleBookmark}
+      />
+    );
   }
 
-  const isEmpty = history.sessions.length === 0;
+  const count = history.sessions.length;
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-3.5 py-2.5">
-      <BackButton label={copy.backToLive} onClick={props.onBack} />
-      <h2 className="m-0 text-[13px] font-semibold">{copy.title}</h2>
-      {isEmpty && (
+      {count === 0 && (
         <EmptyState icon={<History className="h-6 w-6" />} title={copy.emptyTitle} description={copy.emptyDesc} />
       )}
-      {!isEmpty && (
-        <ul className="m-0 flex list-none flex-col gap-2 p-0">
-          {history.sessions.map((item) => (
-            <SessionRow key={item.id} session={item} locale={locale} onOpen={() => setOpenedId(item.id)} />
-          ))}
-        </ul>
-      )}
-      {(!isEmpty || props.hasCurrentCues) && (
-        <ClearAllControl locale={locale} onConfirm={() => void history.clearAll()} />
+      {count > 0 && (
+        <>
+          <HistoryToolbar locale={locale} count={count} onClearAll={() => void history.clearAll()} />
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+            {history.sessions.map((item) => (
+              <SessionRow
+                key={item.id}
+                session={item}
+                locale={locale}
+                onOpen={() => setOpenedId(item.id)}
+                onDelete={() => void history.deleteSession(item.id)}
+              />
+            ))}
+          </ul>
+        </>
       )}
     </div>
   );

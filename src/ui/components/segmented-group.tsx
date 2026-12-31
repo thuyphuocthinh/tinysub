@@ -124,6 +124,8 @@ export interface InlineSegmentedSwitchProps<T extends string> {
   readonly options: readonly SegmentedOption<T>[];
   readonly value: T;
   readonly disabled?: boolean;
+  /** Chia đều hết bề ngang, dùng làm thanh chuyển màn hình. */
+  readonly stretch?: boolean;
   readonly onChange: (value: T) => void;
 }
 
@@ -132,13 +134,17 @@ export function InlineSegmentedSwitch<T extends string>({
   options,
   value,
   disabled = false,
+  stretch = false,
   onChange,
 }: InlineSegmentedSwitchProps<T>): ReactElement {
   return (
     <div
       role="radiogroup"
       aria-label={ariaLabel}
-      className="inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-border-subtle bg-surface-subtle p-0.5"
+      className={cn(
+        'shrink-0 items-center gap-0.5 rounded-lg border border-border-subtle bg-surface-subtle p-0.5',
+        stretch ? 'flex' : 'inline-flex',
+      )}
     >
       {options.map((option) => {
         const selected = option.value === value;
@@ -155,7 +161,8 @@ export function InlineSegmentedSwitch<T extends string>({
             title={option.title}
             onClick={() => onChange(option.value)}
             className={cn(
-              'h-7 rounded-md px-2.5 text-[11px] leading-none whitespace-nowrap cursor-pointer select-none',
+              'rounded-md leading-none whitespace-nowrap cursor-pointer select-none',
+              stretch ? 'h-8 flex-1 px-1.5 text-xs' : 'h-7 px-2.5 text-[11px]',
               'transition-[background-color,color,box-shadow] duration-150 ease-out',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring',
               'disabled:opacity-50 disabled:cursor-not-allowed',

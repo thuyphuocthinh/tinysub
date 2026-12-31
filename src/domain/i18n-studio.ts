@@ -29,7 +29,7 @@ export interface StudioMessages {
 }
 
 export const VI_STUDIO_MESSAGES: StudioMessages = {
-  dropTitle: 'Kéo thả file video hoặc audio vào đây',
+  dropTitle: 'Bấm để chọn hoặc kéo thả video, audio',
   dropSubtitle: 'Hỗ trợ MP4, WebM, MP3, M4A, WAV (tối đa 250 MB) · Xử lý 100% trên máy',
   changeFileButton: 'Đổi tệp',
   startButton: 'Tạo phụ đề ngay',
@@ -59,7 +59,7 @@ export const VI_STUDIO_MESSAGES: StudioMessages = {
 };
 
 export const EN_STUDIO_MESSAGES: StudioMessages = {
-  dropTitle: 'Drop a video or audio file here',
+  dropTitle: 'Choose or drop a video or audio file',
   dropSubtitle: 'MP4, WebM, MP3, M4A, WAV (up to 250 MB) · 100% offline on your device',
   changeFileButton: 'Change',
   startButton: 'Generate subtitles',

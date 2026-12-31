@@ -210,6 +210,19 @@ export function clearSessionTranscript(): Promise<{ readonly count: number }> {
   });
 }
 
+/** Xoá một phiên đã cất; dùng chung chỗ giữ tạm nên Hoàn tác đưa phiên về lại lịch sử. */
+export function deletePastSession(sessionId: string): Promise<{ readonly count: number }> {
+  return enqueue(async () => {
+    const history = await readHistory();
+    const target = history.find((item) => item.id === sessionId);
+    if (!target) return { count: 0 };
+    await chrome.storage.session.set({ [CLEARED_TRANSCRIPT_KEY]: target });
+    scheduleClearedRemoval();
+    await writeHistory(history.filter((item) => item.id !== sessionId));
+    return { count: target.cues.length };
+  });
+}
+
 export function restoreClearedTranscript(): Promise<void> {
   return enqueue(async () => {
     const stored = await chrome.storage.session.get(CLEARED_TRANSCRIPT_KEY);

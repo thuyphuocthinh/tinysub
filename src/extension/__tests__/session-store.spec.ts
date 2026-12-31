@@ -129,6 +129,24 @@ describe('extension/session-store', () => {
     expect(saved()).toEqual([]);
   });
 
+  it('deletes one past session without touching the others, and undo brings it back', async () => {
+    await store.beginSessionTranscript(VIDEO_A);
+    await say('First line is here.', 5);
+    const pastId = (await store.readSessionTranscript()).id;
+    await store.beginSessionTranscript({ ...VIDEO_A, title: 'Video B', videoKey: 'b', now: 2_000 });
+    await say('Second video speaks.', 6);
+    await store.flushTranscriptHistory();
+
+    expect(await store.deletePastSession(pastId)).toEqual({ count: 1 });
+    expect(saved().map((item) => item.title)).toEqual(['Video B']);
+    expect(await texts()).toEqual(['Second video speaks.']);
+
+    await store.restoreClearedTranscript();
+    expect(saved().map((item) => item.title).sort()).toEqual(['Video A', 'Video B']);
+    expect(await texts()).toEqual(['Second video speaks.']);
+    expect(await store.deletePastSession('missing')).toEqual({ count: 0 });
+  });
+
   it('keeps the running session and raises a flag when the disk is full', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     await store.beginSessionTranscript(VIDEO_A);

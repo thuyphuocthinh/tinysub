@@ -9,10 +9,7 @@ import { normalizeHistory } from '../../domain/transcript-history';
 
 const UNDO_VISIBLE_MS = 10_000;
 
-type HistoryCommand = 'CLEAR_TRANSCRIPT' | 'RESTORE_TRANSCRIPT' | 'CLEAR_ALL_TRANSCRIPTS';
-
-async function sendCommand<T>(type: HistoryCommand): Promise<T> {
-  const message: RuntimeMessage = { target: 'background', type };
+async function sendCommand<T>(message: RuntimeMessage): Promise<T> {
   return chrome.runtime.sendMessage(message) as Promise<T>;
 }
 
@@ -57,20 +54,26 @@ function useStoredHistory(): StoredHistory {
   return { sessions, saveFailed };
 }
 
+export interface ClearedNotice {
+  readonly scope: 'current' | 'past';
+  readonly count: number;
+}
+
 export interface TranscriptHistoryState {
   /** Các phiên đã cất, không gồm phiên đang mở ở màn hình chính. */
   readonly sessions: readonly SessionTranscriptRecord[];
   readonly saveFailed: boolean;
-  /** Số câu vừa xoá còn hoàn tác được, hoặc null khi đã hết hạn. */
-  readonly clearedCount: number | null;
+  /** Phần vừa xoá còn hoàn tác được, hoặc null khi đã hết hạn. */
+  readonly cleared: ClearedNotice | null;
   readonly clearCurrent: () => Promise<void>;
+  readonly deleteSession: (sessionId: string) => Promise<void>;
   readonly undoClear: () => Promise<void>;
   readonly clearAll: () => Promise<void>;
 }
 
 export function useTranscriptHistory(currentId: string): TranscriptHistoryState {
   const { sessions, saveFailed } = useStoredHistory();
-  const [cleared, setCleared] = useState<{ readonly count: number } | null>(null);
+  const [cleared, setCleared] = useState<ClearedNotice | null>(null);
 
   useEffect(() => {
     if (!cleared) return undefined;
@@ -79,29 +82,36 @@ export function useTranscriptHistory(currentId: string): TranscriptHistoryState 
   }, [cleared]);
 
   const clearCurrent = useCallback(async (): Promise<void> => {
-    const { count } = await sendCommand<{ readonly count: number }>('CLEAR_TRANSCRIPT');
-    if (count > 0) setCleared({ count });
+    const { count } = await sendCommand<{ readonly count: number }>({ target: 'background', type: 'CLEAR_TRANSCRIPT' });
+    if (count > 0) setCleared({ scope: 'current', count });
+  }, []);
+
+  const deleteSession = useCallback(async (sessionId: string): Promise<void> => {
+    const { count } = await sendCommand<{ readonly count: number }>({ target: 'background', type: 'DELETE_PAST_SESSION', sessionId });
+    if (count > 0) setCleared({ scope: 'past', count });
   }, []);
 
   const undoClear = useCallback(async (): Promise<void> => {
     setCleared(null);
-    await sendCommand('RESTORE_TRANSCRIPT');
+    await sendCommand({ target: 'background', type: 'RESTORE_TRANSCRIPT' });
   }, []);
 
   const clearAll = useCallback(async (): Promise<void> => {
     setCleared(null);
-    await sendCommand('CLEAR_ALL_TRANSCRIPTS');
+    await sendCommand({ target: 'background', type: 'CLEAR_ALL_TRANSCRIPTS' });
   }, []);
 
   const past = useMemo(
-    () => sessions.filter((item) => item.id !== currentId),
+    // Sắp theo ngày đang hiện, để Hoàn tác đưa phiên về đúng chỗ cũ.
+    () => sessions.filter((item) => item.id !== currentId).sort((a, b) => b.startedAt - a.startedAt),
     [sessions, currentId],
   );
   return {
     sessions: past,
     saveFailed,
-    clearedCount: cleared?.count ?? null,
+    cleared,
     clearCurrent,
+    deleteSession,
     undoClear,
     clearAll,
   };

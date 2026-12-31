@@ -91,6 +91,7 @@ function LiveWorkspaceBody(props: {
   readonly session: SidePanelTranscriptState;
   readonly historyCount: number;
   readonly onOpenHistory: () => void;
+  readonly onDelete: () => void;
 }): ReactElement {
   const { session } = props;
   const [query, setQuery] = useState('');
@@ -125,7 +126,7 @@ function LiveWorkspaceBody(props: {
         onOpenHistory={props.onOpenHistory}
       />
       {hasCues && (
-        <ExportBar cues={cues} title={session.record.title} locale={session.locale} bookmarksOnly={tab === 'bookmarks'} />
+        <ExportBar cues={cues} title={session.record.title} locale={session.locale} bookmarksOnly={tab === 'bookmarks'} onDelete={props.onDelete} />
       )}
     </>
   );
@@ -135,9 +136,6 @@ export function SidePanelApp(): ReactElement {
   const session = useSidePanelTranscript();
   const history = useTranscriptHistory(session.record.id);
   const [workspace, setWorkspace] = useSyncedWorkspace();
-  const [historyOpen, setHistoryOpen] = useState(false);
-  const hasCues = session.record.cues.length > 0;
-  const isLive = workspace === 'live';
   const languageChip = formatLanguageChip(session.detectedLang, session.translateTo, session.translationEngine);
 
   return (
@@ -147,26 +145,21 @@ export function SidePanelApp(): ReactElement {
         workspace={workspace}
         status={session.status}
         languageChip={languageChip}
-        hasCues={hasCues}
-        historyOpen={historyOpen}
-        onToggleHistory={() => setHistoryOpen((open) => !open)}
         onWorkspaceChange={setWorkspace}
         onToggleLocale={() => void session.toggleLocale()}
-        onClear={() => void history.clearCurrent()}
       />
-      {workspace === 'studio' && <StudioPanel locale={session.locale} />}
-      {isLive && <HistoryNotices locale={session.locale} history={history} />}
-      {isLive && historyOpen && (
-        <SessionHistoryView
-          locale={session.locale}
-          history={history}
-          hasCurrentCues={hasCues}
-          onBack={() => setHistoryOpen(false)}
-          onToggleBookmark={(id) => void session.toggleBookmark(id)}
-        />
+      <StudioPanel locale={session.locale} active={workspace === 'studio'} />
+      {workspace !== 'studio' && <HistoryNotices locale={session.locale} history={history} />}
+      {workspace === 'history' && (
+        <SessionHistoryView locale={session.locale} history={history} onToggleBookmark={(id) => void session.toggleBookmark(id)} />
       )}
-      {isLive && !historyOpen && (
-        <LiveWorkspaceBody session={session} historyCount={history.sessions.length} onOpenHistory={() => setHistoryOpen(true)} />
+      {workspace === 'live' && (
+        <LiveWorkspaceBody
+          session={session}
+          historyCount={history.sessions.length}
+          onOpenHistory={() => setWorkspace('history')}
+          onDelete={() => void history.clearCurrent()}
+        />
       )}
     </div>
   );

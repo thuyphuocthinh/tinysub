@@ -52,6 +52,29 @@ function createResetButton(locale: AppLocale, onResetPosition: () => void): HTML
   return btn;
 }
 
+let raisedOver: Element | null = null;
+
+function openInside(host: HTMLElement, parent: Element): void {
+  if (host.parentElement !== parent) parent.append(host);
+  // Phần tử vào lớp trên cùng sau sẽ nằm trên, nên phải mở lại để vượt lên.
+  else if (host.matches(':popover-open')) host.hidePopover();
+  host.showPopover();
+}
+
+/** Đưa khung lên lớp trên cùng của trình duyệt, đè lên cả phần tử đang toàn màn hình. */
+export function keepOverlayOnTop(host: HTMLElement): void {
+  const fullscreen = document.fullscreenElement;
+  if (host.matches(':popover-open') && raisedOver === fullscreen) return;
+  raisedOver = fullscreen;
+  if (fullscreen) {
+    // Chrome chỉ nhận chuột bên trong phần tử toàn màn hình, nên ưu tiên đặt khung ở đó để còn kéo được.
+    openInside(host, fullscreen);
+    if (host.getClientRects().length > 0) return;
+    // <video>, iframe và Shadow DOM không vẽ phần con thêm vào: đặt ở body thì vẫn đọc được phụ đề.
+  }
+  openInside(host, document.body ?? document.documentElement);
+}
+
 export function clearOverlayText(dom: OverlayDomRefs): void {
   dom.committedEl.textContent = '';
   dom.liveEl.textContent = '';
@@ -64,6 +87,7 @@ export function mountOverlayShadowDom(options: MountOverlayOptions): OverlayDomR
 
   const host = document.createElement('div');
   host.id = OVERLAY_HOST_ID;
+  host.popover = 'manual';
   const shadow = host.attachShadow({ mode: 'open' });
   const style = document.createElement('style');
   style.textContent = OVERLAY_STYLES;

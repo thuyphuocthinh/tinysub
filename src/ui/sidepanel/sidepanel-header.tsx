@@ -1,4 +1,4 @@
-import { Captions, History, Trash2 } from 'lucide-react';
+import { Captions } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
 import { getMessages } from '../../domain/i18n';
 import {
@@ -7,10 +7,13 @@ import {
   type SidePanelWorkspace,
   type SubtitleSessionStatus,
 } from '../../domain/tinyasr.types';
-import { Button } from '../components/button';
 import { LocaleToggle } from '../components/locale-toggle';
 import { InlineSegmentedSwitch, type SegmentedOption } from '../components/segmented-group';
 import { StatusPill } from '../components/status-pill';
+
+function isWorkspace(value: unknown): value is SidePanelWorkspace {
+  return value === 'live' || value === 'history' || value === 'studio';
+}
 
 export function useSyncedWorkspace(): readonly [
   SidePanelWorkspace,
@@ -22,12 +25,12 @@ export function useSyncedWorkspace(): readonly [
     let disposed = false;
     void chrome.storage.session.get(SIDE_PANEL_WORKSPACE_KEY).then((stored) => {
       const saved = stored[SIDE_PANEL_WORKSPACE_KEY];
-      if (!disposed && (saved === 'live' || saved === 'studio')) setWorkspaceState(saved);
+      if (!disposed && isWorkspace(saved)) setWorkspaceState(saved);
     });
     const onChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string): void => {
       if (area !== 'session') return;
       const next = changes[SIDE_PANEL_WORKSPACE_KEY]?.newValue;
-      if (next === 'live' || next === 'studio') setWorkspaceState(next);
+      if (isWorkspace(next)) setWorkspaceState(next);
     };
     chrome.storage.onChanged.addListener(onChanged);
     return () => {
@@ -49,17 +52,14 @@ export function SidePanelHeader(props: {
   readonly workspace: SidePanelWorkspace;
   readonly status: SubtitleSessionStatus;
   readonly languageChip: string | null;
-  readonly hasCues: boolean;
-  readonly historyOpen: boolean;
-  readonly onToggleHistory: () => void;
   readonly onWorkspaceChange: (mode: SidePanelWorkspace) => void;
   readonly onToggleLocale: () => void;
-  readonly onClear: () => void;
 }): ReactElement {
   const { sidepanel: copy, history } = getMessages(props.locale);
-  const isLive = props.workspace === 'live';
+  const showsLiveSession = props.workspace !== 'studio';
   const workspaceOptions: readonly SegmentedOption<SidePanelWorkspace>[] = [
     { value: 'live', label: copy.modeLive },
+    { value: 'history', label: history.title },
     { value: 'studio', label: copy.modeStudio },
   ];
 
@@ -73,7 +73,7 @@ export function SidePanelHeader(props: {
           <h1 translate="no" className="m-0 text-sm font-bold tracking-tight text-ink-primary">
             TinySub
           </h1>
-          {props.workspace === 'live' && props.languageChip && (
+          {showsLiveSession && props.languageChip && (
             <span translate="no" className="rounded-md border border-border-subtle bg-surface-subtle px-1.5 py-0.5 text-[10px] font-bold text-ink-secondary">
               {props.languageChip}
             </span>
@@ -81,23 +81,11 @@ export function SidePanelHeader(props: {
         </div>
         <div className="flex items-center gap-1">
           <LocaleToggle locale={props.locale} onToggle={props.onToggleLocale} />
-          {isLive && <StatusPill status={props.status} locale={props.locale} />}
+          {showsLiveSession && <StatusPill status={props.status} locale={props.locale} />}
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-2">
-        <InlineSegmentedSwitch ariaLabel="Workspace" options={workspaceOptions} value={props.workspace} onChange={props.onWorkspaceChange} />
-        {isLive && (
-          <div className="flex items-center gap-1">
-            <Button variant={props.historyOpen ? 'soft' : 'ghost'} size="icon" aria-pressed={props.historyOpen} onClick={props.onToggleHistory} aria-label={history.openLabel} title={history.openLabel}>
-              <History className="h-4 w-4" aria-hidden="true" />
-            </Button>
-            <Button variant="ghost" size="icon" disabled={!props.hasCues || props.historyOpen} onClick={props.onClear} aria-label={copy.clearTranscriptLabel} title={copy.clearTranscriptLabel}>
-              <Trash2 className="h-4 w-4" aria-hidden="true" />
-            </Button>
-          </div>
-        )}
-      </div>
+      <InlineSegmentedSwitch stretch ariaLabel="TinySub" options={workspaceOptions} value={props.workspace} onChange={props.onWorkspaceChange} />
     </header>
   );
 }

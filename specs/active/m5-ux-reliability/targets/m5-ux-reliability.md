@@ -39,6 +39,7 @@ Then:
 Given Side Panel đang có ít nhất một câu
 When người dùng bấm nút thùng rác
 Then danh sách trống ngay, hiện thông báo "Đã xoá N câu" kèm nút "Hoàn tác" trong 10 giây; bấm "Hoàn tác" khôi phục đủ câu, bản dịch, trạng thái ghim và giữ cả câu mới phát sinh trong lúc chờ.
+Và mỗi phiên trong "Phiên trước" có nút thùng rác riêng, cũng hoàn tác được trong 10 giây; "Xoá tất cả" nằm ở góc phải phía trên danh sách và chỉ hiện khi có phiên.
 
 ### AC-3: Trạng thái chờ tiếng nói ở chế độ Auto (Đợt 1)
 Given ngôn ngữ video là Auto và mô hình nhận diện đã tải xong
@@ -94,6 +95,7 @@ Then giao diện hiện thanh tiến độ và "Lần đầu cần tải gói ng
 Given Side Panel rộng 320px trở lên
 When người dùng xem lịch sử
 Then bộ lọc và nút ẩn/hiện nằm trên tối đa 2 hàng dưới tiêu đề; nút "Hiển thị trên video" chỉ ảnh hưởng video, còn lịch sử luôn hiện cả câu gốc và bản dịch; khi chưa có câu nào thì ẩn ô tìm kiếm, bộ lọc và nút xuất tệp.
+Và "Trực tiếp", "Phiên trước", "Tệp → SRT" là ba tab ngang hàng; chuyển tab không huỷ tệp đang xử lý và không làm mất kết quả.
 
 ### AC-14: Dễ tiếp cận và nhớ vị trí (Đợt 3)
 Given người dùng dùng bàn phím, trình đọc màn hình hoặc đã kéo khung phụ đề

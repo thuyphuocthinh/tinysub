@@ -1,9 +1,10 @@
-import { Download } from 'lucide-react';
+import { Download, Trash2 } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { getMessages } from '../../domain/i18n';
 import { exportToMarkdown, exportToSrt, exportToVtt } from '../../domain/subtitle-exporter';
 import type { AppLocale, TranscriptCue } from '../../domain/tinyasr.types';
 import { Button } from '../components/button';
+import { cn } from '../lib/cn';
 
 export interface ExportBarProps {
   readonly cues: readonly TranscriptCue[];
@@ -11,6 +12,7 @@ export interface ExportBarProps {
   readonly locale: AppLocale;
   readonly bookmarksOnly: boolean;
   readonly showShortcutHint?: boolean;
+  readonly onDelete?: () => void;
 }
 
 function buildFilename(title: string, ext: 'srt' | 'vtt' | 'md'): string {
@@ -33,12 +35,32 @@ function downloadTextFile(content: string, filename: string, mimeType: string): 
   window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
 }
 
+function ShortcutHint(props: { readonly locale: AppLocale; readonly count: number }): ReactElement {
+  const copy = getMessages(props.locale).sidepanel;
+  return (
+    <div className="flex items-center justify-between gap-2 text-[11px] text-ink-muted">
+      <span>
+        {copy.shortcutPrefix}{' '}
+        <kbd
+          translate="no"
+          className="rounded border border-border-strong bg-surface-subtle px-1 py-0.5 font-mono text-[10px] text-ink-primary"
+        >
+          Alt+B
+        </kbd>{' '}
+        {copy.shortcutSuffix}
+      </span>
+      <span className="tabular-nums font-medium">{copy.cueCount(props.count)}</span>
+    </div>
+  );
+}
+
 export function ExportBar({
   cues,
   title,
   locale,
   bookmarksOnly,
   showShortcutHint = true,
+  onDelete,
 }: ExportBarProps): ReactElement {
   const copy = getMessages(locale).sidepanel;
   const targetCues = bookmarksOnly ? cues.filter((cue) => cue.bookmarked) : cues;
@@ -58,24 +80,10 @@ export function ExportBar({
   };
 
   return (
-    <footer className="flex flex-col gap-2 border-t border-border-subtle bg-surface-card px-3 py-2.5">
-      {showShortcutHint && (
-        <div className="flex items-center justify-between gap-2 text-[11px] text-ink-muted">
-          <span>
-            {copy.shortcutPrefix}{' '}
-            <kbd
-              translate="no"
-              className="rounded border border-border-strong bg-surface-subtle px-1 py-0.5 font-mono text-[10px] text-ink-primary"
-            >
-              Alt+B
-            </kbd>{' '}
-            {copy.shortcutSuffix}
-          </span>
-          <span className="tabular-nums font-medium">{copy.cueCount(targetCues.length)}</span>
-        </div>
-      )}
+    <footer className="flex flex-col gap-2 border-t border-border-subtle bg-surface-card px-3.5 py-2.5">
+      {showShortcutHint && <ShortcutHint locale={locale} count={targetCues.length} />}
 
-      <div className="grid grid-cols-3 gap-1.5">
+      <div className={cn('grid gap-1.5', onDelete ? 'grid-cols-[1fr_1fr_1fr_auto]' : 'grid-cols-3')}>
         <Button variant="secondary" size="sm" className="min-w-0 px-2" disabled={disabled} onClick={handleSrt}>
           <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span translate="no">.SRT</span>
@@ -88,6 +96,11 @@ export function ExportBar({
           <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span translate="no">.MD</span>
         </Button>
+        {onDelete && (
+          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onDelete} aria-label={copy.clearTranscriptLabel} title={copy.clearTranscriptLabel}>
+            <Trash2 className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        )}
       </div>
     </footer>
   );

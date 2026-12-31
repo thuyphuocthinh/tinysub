@@ -11,7 +11,7 @@ import type {
 } from '../domain/tinyasr.types';
 import { EMPTY_STABLE_SIZE, holdStableSize } from '../domain/overlay-geometry';
 import { resolveOverlayVisibility } from '../domain/translation-policy';
-import { clearOverlayText, mountOverlayShadowDom, type OverlayDomRefs } from './overlay-dom';
+import { clearOverlayText, mountOverlayShadowDom, keepOverlayOnTop, type OverlayDomRefs } from './overlay-dom';
 import { OverlayDrag } from './overlay-drag';
 import { IdleTimer } from './overlay-idle';
 import {
@@ -65,10 +65,13 @@ class SubtitleOverlayController {
 
   constructor() {
     const schedule = () => this.scheduleSync();
-    document.addEventListener('fullscreenchange', () => {
-      this.reparentHost();
-      this.scheduleSync();
-    });
+    // Trình phát dùng API có tiền tố webkit chỉ phát sự kiện có tiền tố.
+    for (const type of ['fullscreenchange', 'webkitfullscreenchange']) {
+      document.addEventListener(type, () => {
+        if (this.dom) keepOverlayOnTop(this.dom.host);
+        this.scheduleSync();
+      });
+    }
     document.addEventListener('scroll', schedule, { capture: true, passive: true });
     window.addEventListener('resize', schedule, { passive: true });
     window.visualViewport?.addEventListener('resize', schedule, { passive: true });
@@ -222,13 +225,7 @@ class SubtitleOverlayController {
       onResetPosition: () => this.drag.reset(),
     });
     this.drag.attach(this.dom.box);
-    this.reparentHost();
-  }
-
-  private reparentHost(): void {
-    if (!this.dom) return;
-    const target = document.fullscreenElement ?? document.body ?? document.documentElement;
-    if (target && this.dom.host.parentElement !== target) target.appendChild(this.dom.host);
+    keepOverlayOnTop(this.dom.host);
   }
 
   private scheduleSync(): void {

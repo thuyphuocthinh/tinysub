@@ -41,3 +41,6 @@
 | TC-36 | AC-14 | Positive | Kéo rồi tải lại trang; đặt lại vị trí | Nhớ vị trí; đặt lại thì quên |
 | TC-37 | AC-14 | Negative | Dữ liệu vị trí hỏng hoặc extension vừa tải lại | Dùng vị trí mặc định, không lỗi |
 | TC-18 | AC-1 đến AC-14 | Gate | arch, typecheck, lint, test, hygiene, build | 0 lỗi, 0 cảnh báo |
+| TC-38 | AC-2 | Positive | Xoá một phiên trước rồi Hoàn tác | Chỉ phiên đó mất, sau đó về đúng chỗ cũ; phiên khác không đổi |
+| TC-39 | AC-13 | Positive | Chọn tệp ở "Tệp → SRT", sang tab khác rồi quay lại | Tệp và kết quả còn nguyên, trình phát tạm dừng |
+| TC-40 | AC-4 | Positive | Toàn màn hình: thẻ video, khung bọc, iframe, Shadow DOM, API webkit | Phụ đề luôn hiện trên video, thoát ra vẫn hiện |

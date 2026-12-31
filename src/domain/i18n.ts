@@ -157,7 +157,7 @@ const VI_MESSAGES: AppMessages = {
   sidepanel: {
     modeLive: 'Trực tiếp',
     modeStudio: 'Tệp → SRT',
-    clearTranscriptLabel: 'Xóa lịch sử phụ đề',
+    clearTranscriptLabel: 'Xóa phiên này',
     searchPlaceholder: 'Tìm phụ đề…',
     clearSearchLabel: 'Xóa từ khóa tìm kiếm',
     filterLabel: 'Lọc phụ đề',
@@ -256,7 +256,7 @@ const EN_MESSAGES: AppMessages = {
   sidepanel: {
     modeLive: 'Live',
     modeStudio: 'File → SRT',
-    clearTranscriptLabel: 'Clear transcript history',
+    clearTranscriptLabel: 'Delete this session',
     searchPlaceholder: 'Search transcript…',
     clearSearchLabel: 'Clear search query',
     filterLabel: 'Filter cues',

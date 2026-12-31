@@ -17,6 +17,7 @@ import {
 import {
   bookmarkSessionLatestCue,
   clearAllTranscripts,
+  deletePastSession,
   clearSessionTranscript,
   restoreClearedTranscript,
   toggleSessionCueBookmark,
@@ -62,6 +63,8 @@ async function handleBackgroundMessage(
     case 'TOGGLE_CUE_BOOKMARK':
       await toggleSessionCueBookmark(message.cueId);
       return DONE;
+    case 'DELETE_PAST_SESSION':
+      return deletePastSession(message.sessionId);
     case 'RESTORE_TRANSCRIPT':
       await restoreClearedTranscript();
       return DONE;

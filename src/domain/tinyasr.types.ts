@@ -33,7 +33,7 @@ export type TranslationEngine = 'nano' | 'translator' | 'none';
 
 export type AppLocale = 'vi' | 'en';
 
-export type SidePanelWorkspace = 'live' | 'studio';
+export type SidePanelWorkspace = 'live' | 'history' | 'studio';
 
 export type SubtitleBackdropStyle = 'glass' | 'solid' | 'outline';
 
@@ -208,6 +208,7 @@ export type RuntimeMessage =
     }
   | { readonly target: 'background'; readonly type: 'TOGGLE_CUE_BOOKMARK'; readonly cueId: string }
   | { readonly target: 'background'; readonly type: 'CLEAR_TRANSCRIPT' }
+  | { readonly target: 'background'; readonly type: 'DELETE_PAST_SESSION'; readonly sessionId: string }
   | { readonly target: 'background'; readonly type: 'RESTORE_TRANSCRIPT' }
   | { readonly target: 'background'; readonly type: 'CLEAR_ALL_TRANSCRIPTS' }
   | {

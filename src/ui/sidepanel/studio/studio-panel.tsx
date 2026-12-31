@@ -1,5 +1,5 @@
 import { Download, Play, RotateCcw, Sparkles } from 'lucide-react';
-import { useMemo, type ReactElement } from 'react';
+import { useEffect, useMemo, type ReactElement } from 'react';
 import { STUDIO_ACCEPTED_EXTENSIONS } from '../../../domain/file-cue-builder';
 import { getMessages, type AppMessages } from '../../../domain/i18n';
 import {
@@ -231,13 +231,21 @@ function StudioActiveWorkspace(props: {
   );
 }
 
-export function StudioPanel(props: { readonly locale: AppLocale }): ReactElement {
+/** Luôn được giữ lại khi chuyển tab, để tệp đang xử lý và kết quả không mất. */
+export function StudioPanel(props: {
+  readonly locale: AppLocale;
+  readonly active: boolean;
+}): ReactElement {
   const studio = useFileStudio(props.locale);
+  const { mediaRef } = studio;
+  useEffect(() => {
+    if (!props.active) mediaRef.current?.pause();
+  }, [props.active, mediaRef]);
   const messages = getMessages(props.locale);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-x-hidden">
-      <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto overflow-x-hidden overscroll-contain px-3 py-3">
+    <div hidden={!props.active} className="flex min-h-0 flex-1 flex-col overflow-x-hidden">
+      <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto overflow-x-hidden overscroll-contain px-3.5 py-3">
         <StudioAlerts
           errorMessage={studio.errorMessage}
           noticeMessage={studio.noticeMessage}

@@ -1,8 +1,7 @@
 export interface HistoryMessages {
   readonly title: string;
-  readonly openLabel: string;
   readonly openCount: (count: number) => string;
-  readonly backToLive: string;
+  readonly savedCount: (count: number) => string;
   readonly backToList: string;
   readonly emptyTitle: string;
   readonly emptyDesc: string;
@@ -11,16 +10,17 @@ export interface HistoryMessages {
   readonly clearAllWarning: string;
   readonly clearAllConfirm: string;
   readonly cancel: string;
+  readonly deleteSession: (title: string) => string;
   readonly cleared: (count: number) => string;
+  readonly sessionDeleted: string;
   readonly undo: string;
   readonly saveFailed: string;
 }
 
 export const VI_HISTORY_MESSAGES: HistoryMessages = {
   title: 'Phiên trước',
-  openLabel: 'Xem phiên trước',
   openCount: (count) => `Xem phiên trước (${count})`,
-  backToLive: 'Quay lại phiên hiện tại',
+  savedCount: (count) => `${count} phiên lưu trên máy này`,
   backToList: 'Tất cả phiên trước',
   emptyTitle: 'Chưa có phiên nào trước đó',
   emptyDesc: 'Khi bạn chuyển sang video khác, phụ đề của video cũ sẽ được cất ở đây.',
@@ -30,7 +30,9 @@ export const VI_HISTORY_MESSAGES: HistoryMessages = {
     'Xóa mọi phiên, gồm cả phiên hiện tại và các câu đã ghim? Không thể hoàn tác.',
   clearAllConfirm: 'Xóa tất cả phiên',
   cancel: 'Giữ lại',
+  deleteSession: (title) => `Xóa phiên: ${title}`,
   cleared: (count) => `Đã xóa ${count} câu`,
+  sessionDeleted: 'Đã xóa phiên',
   undo: 'Hoàn tác',
   saveFailed:
     'Chưa lưu được lịch sử xuống máy. Hãy xuất tệp nếu cần giữ, hoặc xóa bớt phiên trước.',
@@ -38,9 +40,8 @@ export const VI_HISTORY_MESSAGES: HistoryMessages = {
 
 export const EN_HISTORY_MESSAGES: HistoryMessages = {
   title: 'Past sessions',
-  openLabel: 'View past sessions',
   openCount: (count) => `View past sessions (${count})`,
-  backToLive: 'Back to current session',
+  savedCount: (count) => `${count} ${count === 1 ? 'session' : 'sessions'} on this device`,
   backToList: 'All past sessions',
   emptyTitle: 'No past sessions yet',
   emptyDesc: 'When you move to another video, the previous transcript is kept here.',
@@ -50,7 +51,9 @@ export const EN_HISTORY_MESSAGES: HistoryMessages = {
     'Delete every session, including the current one and saved lines? This cannot be undone.',
   clearAllConfirm: 'Delete all sessions',
   cancel: 'Keep them',
+  deleteSession: (title) => `Delete session: ${title}`,
   cleared: (count) => (count === 1 ? 'Deleted 1 line' : `Deleted ${count} lines`),
+  sessionDeleted: 'Session deleted',
   undo: 'Undo',
   saveFailed:
     'History could not be saved on this device. Export it if you need it, or delete past sessions.',
