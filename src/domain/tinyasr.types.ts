@@ -1,0 +1,167 @@
+export type TinyAsrLanguageCode =
+  | 'vi'
+  | 'en'
+  | 'ja'
+  | 'ko'
+  | 'zh-Hans'
+  | 'fr'
+  | 'de'
+  | 'es'
+  | 'ru'
+  | 'th'
+  | 'id';
+
+export type SubtitleBackdropStyle = 'glass' | 'solid' | 'outline';
+
+export interface LanguageModelPack {
+  readonly code: TinyAsrLanguageCode;
+  readonly badge: string;
+  readonly label: string;
+  readonly file: string;
+  readonly urls: readonly string[];
+}
+
+export interface TinyAsrWord {
+  readonly text: string;
+  readonly start?: number;
+  readonly end?: number;
+  readonly join?: boolean;
+}
+
+export type TinyAsrStreamEvent =
+  | { readonly type: 'commit'; readonly words: readonly TinyAsrWord[] }
+  | { readonly type: 'replace'; readonly words: readonly TinyAsrWord[] }
+  | {
+      readonly type: 'partial';
+      readonly open: readonly TinyAsrWord[];
+      readonly tail: readonly TinyAsrWord[];
+    };
+
+export type SubtitleSessionStatus = 'idle' | 'loading' | 'listening' | 'error';
+
+export interface SubtitleDisplayPayload {
+  readonly committedLine: string;
+  readonly liveLine: string;
+}
+
+export interface TinySubSettings {
+  readonly lang: TinyAsrLanguageCode;
+  readonly fontSizePx: number;
+  readonly backdrop: SubtitleBackdropStyle;
+}
+
+export interface TabSessionSnapshot {
+  readonly tabId: number | null;
+  readonly status: SubtitleSessionStatus;
+  readonly lang: TinyAsrLanguageCode;
+  readonly errorMessage: string | null;
+}
+
+export type WorkerCommand =
+  | { readonly type: 'init'; readonly wasm: ArrayBuffer; readonly vad: ArrayBuffer }
+  | { readonly type: 'model'; readonly file: string; readonly buffer: ArrayBuffer }
+  | {
+      readonly type: 'start';
+      readonly file: string;
+      readonly lang: TinyAsrLanguageCode;
+      readonly inputSampleRate: number;
+    }
+  | { readonly type: 'audio'; readonly samples: Float32Array }
+  | { readonly type: 'stop' };
+
+export type WorkerEvent =
+  | { readonly type: 'ready' }
+  | { readonly type: 'loaded'; readonly file: string }
+  | { readonly type: 'started'; readonly file: string; readonly lang: TinyAsrLanguageCode }
+  | { readonly type: 'events'; readonly events: readonly TinyAsrStreamEvent[] }
+  | { readonly type: 'stopped' }
+  | { readonly type: 'error'; readonly message: string };
+
+export type RuntimeMessage =
+  | { readonly target: 'background'; readonly type: 'GET_STATUS' }
+  | {
+      readonly target: 'background';
+      readonly type: 'START_TAB_SUBTITLES';
+      readonly tabId: number;
+      readonly lang: TinyAsrLanguageCode;
+    }
+  | { readonly target: 'background'; readonly type: 'STOP_TAB_SUBTITLES' }
+  | { readonly target: 'background'; readonly type: 'UPDATE_SETTINGS'; readonly settings: TinySubSettings }
+  | {
+      readonly target: 'offscreen';
+      readonly type: 'OFFSCREEN_START';
+      readonly tabId: number;
+      readonly streamId: string;
+      readonly lang: TinyAsrLanguageCode;
+    }
+  | { readonly target: 'offscreen'; readonly type: 'OFFSCREEN_STOP' }
+  | {
+      readonly target: 'background';
+      readonly type: 'OFFSCREEN_STATUS';
+      readonly tabId: number;
+      readonly status: SubtitleSessionStatus;
+      readonly errorMessage?: string | null;
+    }
+  | {
+      readonly target: 'background';
+      readonly type: 'OFFSCREEN_SUBTITLE';
+      readonly tabId: number;
+      readonly payload: SubtitleDisplayPayload;
+    }
+  | { readonly target: 'overlay'; readonly type: 'OVERLAY_UPDATE'; readonly payload: SubtitleDisplayPayload }
+  | { readonly target: 'overlay'; readonly type: 'OVERLAY_STATUS'; readonly status: SubtitleSessionStatus }
+  | {
+      readonly target: 'overlay';
+      readonly type: 'OVERLAY_STYLE';
+      readonly fontSizePx: number;
+      readonly backdrop: SubtitleBackdropStyle;
+    }
+  | { readonly target: 'overlay'; readonly type: 'OVERLAY_HIDE' };
+
+const HF_MODELS_BASE = 'https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models';
+const GH_PAGES_BASE = 'https://dkaraush.github.io/tinyasr';
+
+export const TINYASR_CACHE_NAME = 'tinysub-assets-v1';
+export const TINYASR_TARGET_SAMPLE_RATE = 16_000;
+
+export const DEFAULT_SETTINGS: TinySubSettings = {
+  lang: 'en',
+  fontSizePx: 20,
+  backdrop: 'glass',
+};
+
+export const RUNTIME_ASSET_URLS = {
+  wasmRelaxed: [`${GH_PAGES_BASE}/web/tinyasr-relaxed.wasm`],
+  wasmStandard: [`${GH_PAGES_BASE}/web/tinyasr.wasm`],
+  vad: [`${GH_PAGES_BASE}/models/silero_vad.onnx.gz`, `${HF_MODELS_BASE}/silero_vad.onnx.gz`],
+} as const;
+
+function modelUrls(file: string): readonly string[] {
+  return [`${HF_MODELS_BASE}/${file}.gz`, `${GH_PAGES_BASE}/models/${file}.gz`];
+}
+
+const DEFAULT_LANGUAGE_PACK: LanguageModelPack = {
+  code: 'en',
+  badge: 'EN',
+  label: 'English',
+  file: 'en-ru-uk.tzf',
+  urls: modelUrls('en-ru-uk.tzf'),
+};
+
+export const LANGUAGE_PACKS: readonly LanguageModelPack[] = [
+  DEFAULT_LANGUAGE_PACK,
+  { code: 'vi', badge: 'VI', label: 'Tiếng Việt', file: 'vi.tzf', urls: modelUrls('vi.tzf') },
+  { code: 'ja', badge: 'JA', label: '日本語 (Japanese)', file: 'ja.tzf', urls: modelUrls('ja.tzf') },
+  { code: 'ko', badge: 'KO', label: '한국어 (Korean)', file: 'ko.tzf', urls: modelUrls('ko.tzf') },
+  { code: 'zh-Hans', badge: 'ZH', label: '中文 (Chinese)', file: 'zh.tzf', urls: modelUrls('zh.tzf') },
+  { code: 'fr', badge: 'FR', label: 'Français', file: 'fr-de.tzf', urls: modelUrls('fr-de.tzf') },
+  { code: 'de', badge: 'DE', label: 'Deutsch', file: 'fr-de.tzf', urls: modelUrls('fr-de.tzf') },
+  { code: 'es', badge: 'ES', label: 'Español', file: 'en-es-it-pt.tzf', urls: modelUrls('en-es-it-pt.tzf') },
+  { code: 'ru', badge: 'RU', label: 'Русский', file: 'en-ru-uk.tzf', urls: modelUrls('en-ru-uk.tzf') },
+  { code: 'th', badge: 'TH', label: 'ไทย (Thai)', file: 'th-lo.tzf', urls: modelUrls('th-lo.tzf') },
+  { code: 'id', badge: 'ID', label: 'Bahasa Indonesia', file: 'id-ms.tzf', urls: modelUrls('id-ms.tzf') },
+];
+
+export function getLanguagePack(code: TinyAsrLanguageCode): LanguageModelPack {
+  return LANGUAGE_PACKS.find((item) => item.code === code) ?? DEFAULT_LANGUAGE_PACK;
+}

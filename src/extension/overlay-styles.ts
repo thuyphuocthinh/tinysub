@@ -1,0 +1,112 @@
+export const OVERLAY_STYLES = `
+:host {
+  all: initial;
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2147483647;
+  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+[hidden] {
+  display: none !important;
+}
+.ts-box {
+  position: fixed;
+  transform: translateX(-50%);
+  padding: 10px 18px;
+  border-radius: 12px;
+  color: #f8fafc;
+  line-height: 1.45;
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: auto;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  transition: opacity 150ms ease, background-color 150ms ease;
+}
+.ts-box:active {
+  cursor: grabbing;
+}
+.ts-box[data-backdrop='glass'] {
+  background: rgba(10, 14, 23, 0.78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+}
+.ts-box[data-backdrop='solid'] {
+  background: rgba(6, 9, 15, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.36);
+}
+.ts-box[data-backdrop='outline'] {
+  background: transparent;
+  border: none;
+  padding: 4px 12px;
+  text-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.95),
+    0 0 2px rgba(0, 0, 0, 0.95),
+    1px 1px 0 rgba(0, 0, 0, 0.85),
+    -1px -1px 0 rgba(0, 0, 0, 0.85);
+}
+.ts-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.ts-committed {
+  color: #f8fafc;
+  font-weight: 500;
+}
+.ts-live {
+  color: #cbd5e1;
+  font-weight: 400;
+}
+.ts-status {
+  color: #99f6e4;
+  font-size: 14px;
+  font-weight: 500;
+}
+.ts-reset {
+  position: absolute;
+  top: -12px;
+  right: -10px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(15, 23, 42, 0.92);
+  color: #e2e8f0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 150ms ease, background-color 150ms ease;
+}
+.ts-box:hover .ts-reset,
+.ts-reset:focus-visible {
+  opacity: 1;
+}
+.ts-reset:hover {
+  background: #0d9488;
+  color: #ffffff;
+}
+.ts-reset:focus-visible {
+  outline: 2px solid #2dd4bf;
+  outline-offset: 2px;
+}
+.ts-reset svg {
+  width: 12px;
+  height: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ts-box,
+  .ts-reset {
+    transition: none;
+  }
+}
+`;
