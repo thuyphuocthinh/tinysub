@@ -4,6 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { chrF, countErrors, percentile } from './metrics.mjs';
 import { describeChange, describeMachineChange, readPrevious, saveResults } from './report.mjs';
+import { summarizeAi } from '../tasks/translation-ai.mjs';
 import { encodeWav, findSpeech, joinClips, parseWav, SAMPLE_RATE } from './wav.mjs';
 
 describe('bench/metrics', () => {
@@ -23,6 +24,18 @@ describe('bench/metrics', () => {
     const close = chrF([['Lịch sử lặp lại nhiều lần', 'Lịch sử thường lặp lại']]);
     expect(close).toBeGreaterThan(chrF([['Hôm nay trời mưa to', 'Lịch sử thường lặp lại']]));
     expect(percentile([3, 1, 2], 0.5)).toBe(2);
+  });
+});
+
+describe('bench/translation-ai', () => {
+  it('scores what the viewer sees: the fast translation when AI gives no answer', () => {
+    const summary = summarizeAi({
+      answers: [{ text: 'Bầy sư tử đang ngủ', ms: 1_000 }, { text: '', ms: 8_000 }],
+      fast: ['Niềm tự hào đang ngủ', 'Trời mưa to'],
+      references: ['Bầy sư tử đang ngủ', 'Trời mưa to'],
+    });
+    expect(summary).toMatchObject({ chrF: 100, unanswered: 1, sentences: 2, p90Sec: 8 });
+    expect(summary.fastChrF).toBeLessThan(100);
   });
 });
 

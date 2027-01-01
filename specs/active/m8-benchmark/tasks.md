@@ -9,6 +9,7 @@
 
 - [x] Nghe, độ trễ, mốc thời gian, bản dịch
 - [x] Kiểm tra tốc độ máy trước khi so độ trễ
+- [x] Bản dịch AI, chỉ chạy khi gọi tên
 
 ## Phase 3: Report
 

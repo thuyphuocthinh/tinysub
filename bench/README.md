@@ -3,6 +3,7 @@
 ```bash
 pnpm bench                          # đo cả bốn mục, lưu kết quả của phiên bản hiện tại
 pnpm bench latency timing           # chỉ đo vài mục
+pnpm bench translation-ai           # đo thêm bản dịch AI, lần đầu tải vài GB
 pnpm bench recognition --clips=5    # thử nhanh, không lưu kết quả
 ```
 
@@ -16,6 +17,7 @@ Cần có Google Chrome. Nếu Chrome nằm ở chỗ lạ, đặt biến môi t
 | `latency` | Nói xong một từ thì bao lâu chữ mới hiện, và chữ đã hiện bị sửa mấy lần | 30 giây tiếng Việt và tiếng Anh, phát đúng tốc độ thật |
 | `timing` | Mốc trong lịch sử lệch bao nhiêu so với lúc nói | Tiện ích thật trong Chrome chạy ẩn, có tua và tạm dừng |
 | `translation` | Bản dịch chế độ Nhanh giống bản người dịch tới đâu | 100 câu mỗi thứ tiếng sang tiếng Việt, điểm chrF 0–100 |
+| `translation-ai` | Bản dịch chế độ AI, trên đúng bộ câu của chế độ Nhanh | Chỉ chạy khi gọi tên. Câu AI không trả lời trong 8 giây thì tính bằng bản dịch Nhanh, giống app |
 
 ## Đọc kết quả
 

@@ -15,6 +15,9 @@ const METRICS = [
   { task: 'timing', label: () => 'Mốc cuối câu lệch (trung bình)', key: 'endErrorMeanSec', suffix: ' s', lowerIsBetter: true, noise: 0.05 },
   { task: 'timing', label: (_, row) => `Câu có trong lịch sử (trên ${row.linesPlayed})`, key: 'linesFound', suffix: '', lowerIsBetter: false },
   { task: 'translation', label: (lang) => `Dịch ${lang} → vi (chrF)`, key: 'chrF', suffix: '', lowerIsBetter: false },
+  { task: 'translation-ai', label: (lang) => `Dịch AI ${lang} → vi (chrF)`, key: 'chrF', suffix: '', lowerIsBetter: false },
+  { task: 'translation-ai', label: (lang, row) => `Dịch AI ${lang}: câu AI không trả lời (trên ${row.sentences})`, key: 'unanswered', suffix: '', lowerIsBetter: true },
+  { task: 'translation-ai', label: (lang) => `Dịch AI ${lang}: thời gian mỗi câu`, key: 'medianSec', suffix: ' s', lowerIsBetter: true, noise: 0.3 },
   { task: 'translation', label: (lang) => `Dịch ${lang}: điểm mất vì nghe sai`, key: 'heardLossPoints', suffix: '', lowerIsBetter: true },
 ];
 

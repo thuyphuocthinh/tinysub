@@ -4,6 +4,7 @@ import {
   getChromeTranslatorApi,
   type ChromeTranslatorInstance,
 } from '../../src/engine/chrome-translator.adapter';
+import { GeminiNanoTranslator, getChromeLanguageModelApi } from '../../src/engine/gemini-nano-translator';
 import { loadLanguageModelBuffer, loadRuntimeBuffers } from '../../src/engine/asset-cache';
 import type { BenchJob, BenchReply, HeardClip, PaceResult } from './protocol';
 
@@ -14,6 +15,7 @@ interface ClipSet {
 }
 
 const CLIPS_PER_JOB = 5;
+const ai = new GeminiNanoTranslator();
 let translator: ChromeTranslatorInstance | null = null;
 
 function runJob(job: BenchJob): Promise<BenchReply> {
@@ -108,4 +110,35 @@ async function translate(texts: readonly string[]): Promise<readonly string[]> {
   return results;
 }
 
-Object.assign(window, { bench: { recognize, pace, prepareTranslator, translate } });
+interface AiTranslation {
+  /** Rỗng khi AI trả lời quá chậm hoặc trả lời hỏng: lúc đó app dùng bản dịch Nhanh. */
+  readonly text: string;
+  readonly ms: number;
+}
+
+/** Tải AI của Chrome nếu chưa có; phải gọi như vừa có người bấm. */
+async function downloadAi(): Promise<boolean> {
+  const api = getChromeLanguageModelApi();
+  if (!api || (await api.availability()) === 'unavailable') return false;
+  const session = await api.create();
+  session.destroy?.();
+  return true;
+}
+
+/** Dùng thẳng lớp dịch AI của app, kể cả với ngôn ngữ mà app chưa mở cho người dùng. */
+async function translateWithAi(
+  source: TinyAsrLanguageCode,
+  texts: readonly string[],
+): Promise<readonly AiTranslation[]> {
+  const state = await ai.configure(source, 'vi');
+  if (state !== 'ready') throw new Error(`AI translation is ${state}`);
+  const results: AiTranslation[] = [];
+  for (const text of texts) {
+    const startedAt = performance.now();
+    const translated = await ai.translate(text);
+    results.push({ text: translated, ms: performance.now() - startedAt });
+  }
+  return results;
+}
+
+Object.assign(window, { bench: { recognize, pace, prepareTranslator, translate, downloadAi, translateWithAi } });

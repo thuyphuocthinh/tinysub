@@ -28,7 +28,7 @@ export async function measureLatency({ page, langs, summarize }) {
 }
 
 /** Chrome mới mở đôi khi từ chối gói dịch đã tải sẵn; chờ một chút rồi xin lại là được. */
-async function prepareTranslator(page, lang) {
+export async function prepareTranslator(page, lang) {
   for (let attempt = 1; ; attempt += 1) {
     try {
       return await page.evaluate(`bench.prepareTranslator(${JSON.stringify(lang)}, 'vi')`);

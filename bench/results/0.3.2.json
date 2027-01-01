@@ -78,6 +78,40 @@
         "sentences": 100,
         "heardLossPoints": 5.7
       }
+    },
+    "translation-ai": {
+      "en": {
+        "chrF": 49.9,
+        "fastChrF": 59.7,
+        "unanswered": 0,
+        "medianSec": 1.12,
+        "p90Sec": 1.78,
+        "sentences": 100
+      },
+      "ja": {
+        "chrF": 42.9,
+        "fastChrF": 46.5,
+        "unanswered": 0,
+        "medianSec": 1.15,
+        "p90Sec": 1.67,
+        "sentences": 100
+      },
+      "ko": {
+        "chrF": 42.3,
+        "fastChrF": 46.9,
+        "unanswered": 0,
+        "medianSec": 1.22,
+        "p90Sec": 1.8,
+        "sentences": 100
+      },
+      "zh-Hans": {
+        "chrF": 43.6,
+        "fastChrF": 49.2,
+        "unanswered": 0,
+        "medianSec": 1.35,
+        "p90Sec": 2.31,
+        "sentences": 100
+      }
     }
   }
 }

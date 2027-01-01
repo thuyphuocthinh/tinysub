@@ -2,6 +2,7 @@
  * Đo chất lượng của TinySub trên bộ câu cố định. Cách dùng: xem bench/README.md.
  *   pnpm bench                          đo cả bốn mục và lưu kết quả của phiên bản hiện tại
  *   pnpm bench latency timing           chỉ đo vài mục
+ *   pnpm bench translation-ai           đo thêm bản dịch AI (lần đầu tải vài GB nên không nằm trong lần đo mặc định)
  *   pnpm bench recognition --clips=5    thử nhanh, không lưu kết quả
  */
 import { spawnSync } from 'node:child_process';
@@ -20,6 +21,7 @@ import { withServer } from './lib/server.mjs';
 import { joinClips, SAMPLE_RATE } from './lib/wav.mjs';
 import { measureLatency, measureRecognition, measureTranslation } from './tasks/recognition.mjs';
 import { measureTiming } from './tasks/timing.mjs';
+import { measureAiTranslation } from './tasks/translation-ai.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE_DIR = path.join(ROOT, '.bench-cache');
@@ -29,8 +31,11 @@ const TASK_LABELS = {
   latency: 'Độ trễ',
   timing: 'Mốc thời gian',
   translation: 'Bản dịch',
+  'translation-ai': 'Bản dịch AI',
 };
 const TASKS = Object.keys(TASK_LABELS);
+/** Bản dịch AI phải gọi đích danh vì cần tải thêm vài GB. */
+const DEFAULT_TASKS = TASKS.filter((name) => name !== 'translation-ai');
 const DEFAULT_CLIPS = 20;
 const TRANSLATION_SENTENCES = 100;
 const PACE_LANGUAGES = ['vi', 'en'];
@@ -46,7 +51,7 @@ function readOptions() {
   const clips = Number(values.clips);
   if (unknown.length > 0) throw new Error(`Không có mục "${unknown[0]}". Chọn trong: ${TASKS.join(', ')}`);
   if (!Number.isInteger(clips) || clips < 1) throw new Error('--clips phải là số nguyên dương');
-  return { tasks: positionals.length > 0 ? positionals : TASKS, clips };
+  return { tasks: positionals.length > 0 ? positionals : DEFAULT_TASKS, clips };
 }
 
 async function timed(label, task) {
@@ -100,6 +105,11 @@ async function loadAllClips(tasks, count) {
   return Object.fromEntries(entries);
 }
 
+async function loadTranslationSet() {
+  const langs = LANGUAGES.filter((lang) => lang !== 'vi');
+  return { langs, texts: await loadParallelTexts(langs, TRANSLATION_SENTENCES, path.join(CACHE_DIR, 'fleurs')) };
+}
+
 /** Mỗi mục trả về kết quả của riêng nó; phần đã nghe được giữ lại cho mục bản dịch. */
 function createTasks({ page, clipsByLang }) {
   const workers = Math.max(1, Math.min(8, Math.floor(os.availableParallelism() / 2)));
@@ -112,11 +122,9 @@ function createTasks({ page, clipsByLang }) {
     },
     latency: () => measureLatency({ page, langs: PACE_LANGUAGES, summarize: summarizePace }),
     timing: () => measureTiming({ root: ROOT, cacheDir: CACHE_DIR, clips: clipsByLang.en }),
-    translation: async () => {
-      const langs = LANGUAGES.filter((lang) => lang !== 'vi');
-      const texts = await loadParallelTexts(langs, TRANSLATION_SENTENCES, path.join(CACHE_DIR, 'fleurs'));
-      return measureTranslation({ page, langs, texts, clipsByLang, heard });
-    },
+    translation: async () => measureTranslation({ page, ...(await loadTranslationSet()), clipsByLang, heard }),
+    'translation-ai': async () =>
+      measureAiTranslation({ page, ...(await loadTranslationSet()), cacheDir: CACHE_DIR }),
   };
 }
 

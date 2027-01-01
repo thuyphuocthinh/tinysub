@@ -47,6 +47,11 @@ Given bộ đo tải âm thanh, mô hình và gói dịch
 When chạy xong
 Then mọi thứ tải về nằm trong `.bench-cache/` và không được đưa vào Git; Chrome chạy ẩn dùng hồ sơ riêng, không đụng tới Chrome của người dùng.
 
+### AC-6: AI translation on request
+Given bản dịch AI cần Chrome tải thêm vài GB
+When chạy `pnpm bench translation-ai`
+Then bản dịch AI được đo trên đúng bộ câu của chế độ Nhanh, câu AI không trả lời thì tính bằng bản dịch Nhanh; `pnpm bench` không kèm tên mục thì không đo và không tải AI.
+
 ## Technical Constraints
 
 - Không thêm gói phụ thuộc mới và không đổi gì trong tiện ích.
@@ -56,7 +61,6 @@ Then mọi thứ tải về nằm trong `.bench-cache/` và không được đư
 
 - Chạy tự động trên GitHub.
 - Hội thoại thật, tiếng ồn, nhạc nền.
-- Chế độ dịch AI.
 
 ## Open Questions
 
