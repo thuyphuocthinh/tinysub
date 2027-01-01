@@ -1,5 +1,6 @@
 import { AudioClock } from '../domain/audio-clock';
 import { Pcm16kResampler } from '../domain/pcm-resampler';
+import { QuietSpeechBooster } from '../domain/quiet-speech-booster';
 import {
   TINYASR_TARGET_SAMPLE_RATE,
   type TinyAsrStreamEvent,
@@ -28,6 +29,7 @@ export class TinyAsrWorkerController {
   private lidBridge: TinyLidWasmBridge | null = null;
   private vadBytes: Uint8Array | null = null;
   private resampler: Pcm16kResampler | null = null;
+  private booster = new QuietSpeechBooster();
   private lidBuffer: LidAudioBuffer | null = null;
   private replayChunks: readonly CapturedChunk[] = [];
   /** Chỉ có khi đang nhận diện trực tiếp. */
@@ -59,6 +61,7 @@ export class TinyAsrWorkerController {
       case 'detect_start':
         if (!this.lidBridge?.isLoaded()) throw new Error('TinyLID model is not loaded');
         this.resampler = new Pcm16kResampler(command.inputSampleRate);
+        this.booster = new QuietSpeechBooster();
         this.lidBuffer = new LidAudioBuffer(command.candidates);
         this.replayChunks = [];
         return;
@@ -128,6 +131,8 @@ export class TinyAsrWorkerController {
     if (!this.recognizer) throw new Error('TinyASR worker is not initialized');
     this.lidBuffer = null;
     this.resampler = new Pcm16kResampler(command.inputSampleRate);
+    // Vừa đoán xong ngôn ngữ thì vẫn là âm thanh đó, giữ nguyên mức đang tăng.
+    if (!command.replayBuffered) this.booster = new QuietSpeechBooster();
     this.emitEvents(this.recognizer.start(command.file, command.lang));
     this.clock = new AudioClock();
     this.emit({ type: 'started', file: command.file, lang: command.lang });
@@ -146,8 +151,9 @@ export class TinyAsrWorkerController {
 
   private handleAudio(samples: Float32Array, capturedAt: number): void {
     if (!this.resampler) return;
+    const chunks = this.resampler.push(samples).map((chunk) => this.booster.process(chunk));
     if (this.lidBuffer && this.lidBridge) {
-      for (const chunk of this.resampler.push(samples)) this.lidBuffer.push(chunk, capturedAt);
+      for (const chunk of chunks) this.lidBuffer.push(chunk, capturedAt);
       if (this.lidBuffer.shouldProbe()) {
         const result = this.lidBridge.detect(this.lidBuffer.snapshot(), this.lidBuffer.candidatesCsv);
         if (result && this.lidBuffer.isConfidentEnough(result.confidence)) {
@@ -158,7 +164,7 @@ export class TinyAsrWorkerController {
       }
       return;
     }
-    for (const chunk of this.resampler.push(samples)) {
+    for (const chunk of chunks) {
       this.recognize({ samples: chunk, capturedAt });
     }
   }
@@ -172,7 +178,7 @@ export class TinyAsrWorkerController {
     }
     if (this.resampler) {
       const tail = this.resampler.flush();
-      if (tail) this.emitEvents(this.recognizer.push(tail));
+      if (tail) this.emitEvents(this.recognizer.push(this.booster.process(tail)));
       this.resampler = null;
     }
     this.emitEvents(this.recognizer.finish());

@@ -28,7 +28,9 @@ flowchart TD
 - Các kênh được trộn thành một. Âm thanh được lọc nhẹ rồi đổi về 16.000 mẫu mỗi giây, mức mà mô hình được huấn luyện.
 - Chia thành đoạn 40 ms (640 mẫu) để gửi dần cho bộ nhận diện.
 
-Code: `public/pcm-passthrough.worklet.js`, `src/extension/offscreen-audio.ts`, `src/domain/pcm-resampler.ts`
+Tiếng quá nhỏ (dưới -30 dB, ví dụ khi vặn nhỏ âm lượng của video) được **tự tăng lên**, tối đa 40 dB, vì mô hình bỏ mất lời ở mức đó. Âm lượng bình thường giữ nguyên. Bạn không nghe thấy khác gì: chỉ bản gửi cho mô hình được tăng.
+
+Code: `public/pcm-passthrough.worklet.js`, `src/extension/offscreen-audio.ts`, `src/domain/pcm-resampler.ts`, `src/domain/quiet-speech-booster.ts`
 
 ### 2. Đoán ngôn ngữ (chỉ khi chọn Auto)
 
@@ -167,6 +169,7 @@ Lệnh `pnpm bench`. Từng mục đo gì, đọc kết quả ra sao và dữ li
 
 | Muốn đổi | Sửa ở |
 |---|---|
+| Tiếng nhỏ tới đâu thì tăng, tăng bao nhiêu | `src/domain/quiet-speech-booster.ts` |
 | Phụ đề dài ngắn, lúc nào sang trang | `src/domain/live-caption.ts` |
 | Chữ nhảy nhiều hay hiện chậm | `src/domain/open-word-stabilizer.ts` |
 | Dịch sớm hay muộn, dịch lại mấy lần | `LATIN_LIMITS`, `CJK_LIMITS` trong `src/domain/live-clause-tracker.ts` |
