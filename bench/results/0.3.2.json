@@ -112,6 +112,112 @@
         "p90Sec": 2.31,
         "sentences": 100
       }
+    },
+    "video": {
+      "vi": {
+        "errorPercent": 7.6,
+        "medianPercent": 8.1,
+        "worst": 12.8,
+        "videos": 8
+      },
+      "en": {
+        "errorPercent": 14,
+        "medianPercent": 10.7,
+        "worst": 34.3,
+        "videos": 8
+      },
+      "ja": {
+        "errorPercent": 25.6,
+        "medianPercent": 25.4,
+        "worst": 46.5,
+        "videos": 8
+      },
+      "ko": {
+        "errorPercent": 6.9,
+        "medianPercent": 6.1,
+        "worst": 21.3,
+        "videos": 8
+      },
+      "zh-Hans": {
+        "errorPercent": 7.5,
+        "medianPercent": 5.9,
+        "worst": 16.8,
+        "videos": 8
+      }
+    },
+    "hard-audio": {
+      "vi": {
+        "musicErrorPercent": 6.7,
+        "noiseErrorPercent": 10.5,
+        "conversationErrorPercent": 5.8,
+        "gluedPercent": 0
+      },
+      "en": {
+        "musicErrorPercent": 7.5,
+        "noiseErrorPercent": 19,
+        "conversationErrorPercent": 6.1,
+        "gluedPercent": 0
+      },
+      "ja": {
+        "musicErrorPercent": 8.7,
+        "noiseErrorPercent": 13.4,
+        "conversationErrorPercent": 8.4,
+        "gluedPercent": 0
+      },
+      "ko": {
+        "musicErrorPercent": 4.3,
+        "noiseErrorPercent": 6,
+        "conversationErrorPercent": 8.4,
+        "gluedPercent": 20
+      },
+      "zh-Hans": {
+        "musicErrorPercent": 9.7,
+        "noiseErrorPercent": 14.4,
+        "conversationErrorPercent": 9.3,
+        "gluedPercent": 0
+      }
+    },
+    "live-translation": {
+      "en": {
+        "chrF": 48.9,
+        "wholeSentenceChrF": 60.8,
+        "missing": 0,
+        "rewritesPerSentence": 2.5,
+        "linesPerSentence": 2.1,
+        "delaySec": 3.1,
+        "tooFastPercent": 48,
+        "sentences": 10
+      },
+      "ja": {
+        "chrF": 37.1,
+        "wholeSentenceChrF": 48.9,
+        "missing": 0,
+        "rewritesPerSentence": 3.3,
+        "linesPerSentence": 1.9,
+        "delaySec": 3.2,
+        "tooFastPercent": 21,
+        "sentences": 10
+      },
+      "ko": {
+        "chrF": 46.2,
+        "wholeSentenceChrF": 50.1,
+        "missing": 0,
+        "rewritesPerSentence": 2.8,
+        "linesPerSentence": 2.9,
+        "delaySec": 3.9,
+        "tooFastPercent": 41,
+        "sentences": 10
+      },
+      "zh-Hans": {
+        "chrF": 42.9,
+        "wholeSentenceChrF": 46.7,
+        "missing": 0,
+        "rewritesPerSentence": 3.2,
+        "linesPerSentence": 1.7,
+        "delaySec": 3.5,
+        "tooFastPercent": 35,
+        "sentences": 10
+      }
     }
   }
 }

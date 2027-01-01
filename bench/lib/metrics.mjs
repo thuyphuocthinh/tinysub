@@ -41,6 +41,44 @@ export function countErrors(heard, references, lang) {
   return candidates.reduce((best, item) => (item.errors / item.total < best.errors / best.total ? item : best));
 }
 
+/** Với mỗi từ nghe được: nó thuộc câu mẫu thứ mấy, hoặc -1 khi là từ thừa. */
+function labelHeardTokens(heard, reference) {
+  const rows = [Array.from({ length: heard.length + 1 }, (_, j) => j)];
+  reference.forEach(({ token }, i) => {
+    const previous = rows[i];
+    const row = [i + 1];
+    heard.forEach((item, j) => row.push(Math.min(previous[j + 1] + 1, row[j] + 1, previous[j] + Number(token !== item))));
+    rows.push(row);
+  });
+  const labels = heard.map(() => -1);
+  let i = reference.length;
+  let j = heard.length;
+  while (i > 0 && j > 0) {
+    const same = reference[i - 1].token === heard[j - 1];
+    if (rows[i][j] === rows[i - 1][j - 1] + Number(!same)) {
+      i -= 1;
+      j -= 1;
+      if (same) labels[j] = reference[i].sentence;
+    } else if (rows[i][j] === rows[i - 1][j] + 1) i -= 1;
+    else j -= 1;
+  }
+  return labels;
+}
+
+/** Bao nhiêu mục trong lịch sử chứa lời của hai người: mỗi người phải góp ít nhất `minTokens` từ mới tính. */
+export function countGluedCues(cues, sentences, lang, minTokens = 2) {
+  const reference = sentences.flatMap((text, sentence) => tokenizeForScoring(text, lang).map((token) => ({ token, sentence })));
+  const perCue = cues.map((cue) => tokenizeForScoring(cue, lang));
+  const labels = labelHeardTokens(perCue.flat(), reference);
+  let offset = 0;
+  return perCue.filter((tokens) => {
+    const own = labels.slice(offset, offset + tokens.length);
+    offset += tokens.length;
+    const speakers = new Set(own.filter((label) => label >= 0 && own.filter((item) => item === label).length >= minTokens));
+    return speakers.size > 1;
+  }).length;
+}
+
 function countGrams(text, size) {
   const grams = new Map();
   for (let i = 0; i + size <= text.length; i += 1) {

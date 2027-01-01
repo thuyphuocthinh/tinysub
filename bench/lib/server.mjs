@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 
+const PORT = 47_831;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.wav': 'audio/wav' };
 
 function readRange(header, size) {
@@ -23,6 +24,19 @@ function send(request, response, body, type) {
   response.end(body.subarray(range.start, range.end + 1));
 }
 
+/** Chrome giữ mô hình đã tải theo địa chỉ trang, nên cổng phải cố định; cổng bận thì đành dùng cổng khác. */
+async function listen(server) {
+  const open = (port) =>
+    new Promise((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(port, '127.0.0.1', () => {
+        server.off('error', reject);
+        resolve();
+      });
+    });
+  await open(PORT).catch(() => open(0));
+}
+
 /** Máy chủ chỉ mở trong máy này. `files` là các tệp trong bộ nhớ, ưu tiên hơn `root`. */
 export async function withServer({ root, files = new Map() }, task) {
   const server = http.createServer((request, response) => {
@@ -38,7 +52,7 @@ export async function withServer({ root, files = new Map() }, task) {
     }
     send(request, response, body, TYPES[path.extname(name) || '.html'] ?? 'application/octet-stream');
   });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await listen(server);
   try {
     return await task(`http://127.0.0.1:${server.address().port}`);
   } finally {

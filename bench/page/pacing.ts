@@ -1,6 +1,7 @@
 import { CaptionPipeline } from '../../src/domain/caption-pipeline';
 import { toCaptionTokens } from '../../src/domain/caption-tokens';
 import type { TinyAsrLanguageCode, TinyAsrWord } from '../../src/domain/tinyasr.types';
+import type { LiveTranscriptState } from '../../src/domain/transcript.store';
 import type { PaceResult } from './protocol';
 import { type BenchSession, CHUNK_SAMPLES } from './session';
 
@@ -88,6 +89,36 @@ function measureCpu(): number {
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Gửi âm thanh đúng tốc độ thật, rồi thêm một quãng im lặng để câu cuối được chốt. */
+async function play(session: BenchSession, samples: Float32Array, elapsed: () => number): Promise<void> {
+  const total = samples.length + TRAILING_SILENCE_SEC * 16_000;
+  for (let at = 0, due = CHUNK_SEC; at < total; at += CHUNK_SAMPLES, due += CHUNK_SEC) {
+    const ahead = due - elapsed();
+    if (ahead > 0) await sleep(ahead * 1_000);
+    const chunk = new Float32Array(CHUNK_SAMPLES);
+    chunk.set(samples.subarray(at, at + CHUNK_SAMPLES));
+    session.push(chunk, Date.now());
+  }
+}
+
+/** Nghe như app đang chạy và báo ra từng lần lời thoại thay đổi. */
+export async function streamTranscript(
+  session: BenchSession,
+  lang: TinyAsrLanguageCode,
+  samples: Float32Array,
+  onTranscript: (transcript: LiveTranscriptState, startedAt: number) => void,
+): Promise<void> {
+  const captions = new CaptionPipeline();
+  captions.setLanguage(lang);
+  const startedAt = Date.now();
+  session.start((events) => {
+    captions.push(events);
+    onTranscript(captions.transcript, startedAt);
+  });
+  await play(session, samples, () => (Date.now() - startedAt) / 1_000);
+  session.stop();
+}
+
 /** Phát âm thanh đúng tốc độ thật và ghi lại phụ đề hiện ra lúc nào. */
 export async function measurePace(
   session: BenchSession,
@@ -110,14 +141,7 @@ export async function measurePace(
       if (event.type === 'commit') spoken.push(...toSpokenWords(event.words, at));
     }
   });
-  const total = samples.length + TRAILING_SILENCE_SEC * 16_000;
-  for (let at = 0, due = CHUNK_SEC; at < total; at += CHUNK_SAMPLES, due += CHUNK_SEC) {
-    const ahead = due - elapsed();
-    if (ahead > 0) await sleep(ahead * 1_000);
-    const chunk = new Float32Array(CHUNK_SAMPLES);
-    chunk.set(samples.subarray(at, at + CHUNK_SAMPLES));
-    session.push(chunk, Date.now());
-  }
+  await play(session, samples, elapsed);
   session.stop();
   return {
     delays: spoken.map((word) => findDelay(word, shown)),

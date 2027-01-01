@@ -8,6 +8,7 @@ const TRANSLATOR_RETRY_MS = 3_000;
 /** Phần nghe: bao nhiêu phần trăm từ (hoặc chữ) bị sai so với câu mẫu. */
 export async function measureRecognition({ page, clipsByLang, workers }) {
   const sets = Object.entries(clipsByLang).map(([lang, clips]) => ({
+    key: lang,
     lang,
     lengths: clips.map((clip) => clip.samples.length),
   }));

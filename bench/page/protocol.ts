@@ -1,4 +1,5 @@
 import type { TinyAsrLanguageCode } from '../../src/domain/tinyasr.types';
+import type { LiveTranscriptState } from '../../src/domain/transcript.store';
 
 export interface RecognizeJob {
   readonly type: 'recognize';
@@ -12,7 +13,14 @@ export interface PaceJob {
   readonly samples: Float32Array;
 }
 
-export type BenchJob = RecognizeJob | PaceJob;
+/** Phát đúng tốc độ thật và gửi dần lời thoại ra ngoài để trang dịch ngay lúc đang nghe. */
+export interface LiveJob {
+  readonly type: 'live';
+  readonly lang: TinyAsrLanguageCode;
+  readonly samples: Float32Array;
+}
+
+export type BenchJob = RecognizeJob | PaceJob | LiveJob;
 
 export interface HeardClip {
   readonly text: string;
@@ -32,4 +40,7 @@ export interface PaceResult {
 export type BenchReply =
   | { readonly type: 'recognized'; readonly clips: readonly HeardClip[] }
   | { readonly type: 'paced'; readonly result: PaceResult }
+  /** `startedAt` theo đồng hồ chung của máy, để trang và worker tính cùng một mốc. */
+  | { readonly type: 'transcript'; readonly transcript: LiveTranscriptState; readonly startedAt: number }
+  | { readonly type: 'finished' }
   | { readonly type: 'failed'; readonly message: string };

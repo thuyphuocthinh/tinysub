@@ -2,9 +2,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { chrF, countErrors, percentile } from './metrics.mjs';
+import { makeConversations, mixBackground } from './conditions.mjs';
+import { chrF, countErrors, countGluedCues, percentile } from './metrics.mjs';
 import { describeChange, describeMachineChange, readPrevious, saveResults } from './report.mjs';
+import { groupDrafts, summarizeLive } from '../tasks/live-translation.mjs';
 import { summarizeAi } from '../tasks/translation-ai.mjs';
+import { assemblePassage, parseSegmentName } from './yodas.mjs';
 import { encodeWav, findSpeech, joinClips, parseWav, SAMPLE_RATE } from './wav.mjs';
 
 describe('bench/metrics', () => {
@@ -24,6 +27,63 @@ describe('bench/metrics', () => {
     const close = chrF([['Lịch sử lặp lại nhiều lần', 'Lịch sử thường lặp lại']]);
     expect(close).toBeGreaterThan(chrF([['Hôm nay trời mưa to', 'Lịch sử thường lặp lại']]));
     expect(percentile([3, 1, 2], 0.5)).toBe(2);
+  });
+});
+
+describe('bench/hard audio', () => {
+  const tone = (length, level) => Float32Array.from({ length }, (_, i) => level * Math.sin(i / 5));
+  const power = (samples) => samples.reduce((sum, value) => sum + value * value, 0) / samples.length;
+
+  it('mixes music at the requested loudness', () => {
+    const speech = tone(16_000, 0.2);
+    const mixed = mixBackground(speech, Float32Array.from({ length: 3_000 }, (_, i) => (i % 2 ? 0.9 : -0.9)), 10);
+    const added = mixed.map((value, i) => value - speech[i]);
+    expect(10 * Math.log10(power(speech) / power(added))).toBeCloseTo(10, 1);
+  });
+
+  it('puts speakers back to back with only a short pause', () => {
+    const silence = new Float32Array(8_000);
+    const clip = (text) => ({ text, normalized: text, samples: Float32Array.from([...silence, ...tone(1_600, 0.5), ...silence]) });
+    const [talk, ...rest] = makeConversations([clip('a'), clip('b'), clip('c')], { size: 2, gapSec: 0.2 });
+    expect(rest).toEqual([]);
+    expect(talk.sentences).toEqual([['a', 'a'], ['b', 'b']]);
+    expect(talk.samples.length / 16_000).toBeCloseTo(0.4, 1);
+  });
+
+  it('notices when two speakers end up in one line', () => {
+    const sentences = ['the cat sat down', 'my brother plays football'];
+    expect(countGluedCues(['The cat sat down.', 'My brother plays football.'], sentences, 'en')).toBe(0);
+    expect(countGluedCues(['The cat sat down my brother', 'plays football.'], sentences, 'en')).toBe(1);
+  });
+
+  it('rebuilds a passage from captions, keeping real pauses', () => {
+    expect(parseSegmentName('a-b_c-00012-00000766-00001096.wav')).toEqual({ video: 'a-b_c', index: 12, startSec: 7.66, endSec: 10.96 });
+    const segment = (index, startSec, text) => ({ index, startSec, text, samples: new Float32Array(1_600).fill(index) });
+    const { text, samples } = assemblePassage([segment(2, 10.2, 'two'), segment(1, 10, 'one')]);
+    expect(text).toBe('one two');
+    expect([samples.length, samples[0], samples[2_000], samples[3_300]]).toEqual([4_800, 1, 0, 2]);
+  });
+});
+
+describe('bench/live translation', () => {
+  const shown = [
+    { at: 1, source: 'The cat sat', line: 'Con mèo ngồi' },
+    { at: 2, source: 'The cat sat on the mat', line: 'Mèo đã ngồi trên thảm' },
+    { at: 9, source: 'It rains today', line: 'Hôm nay trời mưa' },
+  ];
+
+  it('treats growing drafts of one sentence as one line', () => {
+    expect(groupDrafts(shown).map((group) => group.length)).toEqual([2, 1]);
+  });
+
+  it('scores the last line of each sentence and counts rewrites and delay', () => {
+    const sentences = [
+      { text: 'The cat sat on the mat', vi: 'Mèo đã ngồi trên thảm', whole: 'Mèo đã ngồi trên thảm', endSec: 1.5 },
+      { text: 'It rains today', vi: 'Hôm nay trời mưa', whole: 'Hôm nay trời mưa', endSec: 8 },
+    ];
+    const summary = summarizeLive(shown, sentences, 12);
+    expect(summary).toMatchObject({ chrF: 100, missing: 0, rewritesPerSentence: 0.5, linesPerSentence: 1, tooFastPercent: 0 });
+    expect(summary.delaySec).toBe(1);
   });
 });
 

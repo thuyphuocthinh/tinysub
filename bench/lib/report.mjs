@@ -19,6 +19,15 @@ const METRICS = [
   { task: 'translation-ai', label: (lang, row) => `Dịch AI ${lang}: câu AI không trả lời (trên ${row.sentences})`, key: 'unanswered', suffix: '', lowerIsBetter: true },
   { task: 'translation-ai', label: (lang) => `Dịch AI ${lang}: thời gian mỗi câu`, key: 'medianSec', suffix: ' s', lowerIsBetter: true, noise: 0.3 },
   { task: 'translation', label: (lang) => `Dịch ${lang}: điểm mất vì nghe sai`, key: 'heardLossPoints', suffix: '', lowerIsBetter: true },
+  { task: 'video', label: (lang, row) => `Video thật ${lang} (${row.videos} video, sai)`, key: 'errorPercent', suffix: '%', lowerIsBetter: true },
+  { task: 'hard-audio', label: (lang) => `Có nhạc nền ${lang} (sai)`, key: 'musicErrorPercent', suffix: '%', lowerIsBetter: true },
+  { task: 'hard-audio', label: (lang) => `Có tiếng ồn ${lang} (sai)`, key: 'noiseErrorPercent', suffix: '%', lowerIsBetter: true },
+  { task: 'hard-audio', label: (lang) => `Nói nối nhau ${lang} (sai)`, key: 'conversationErrorPercent', suffix: '%', lowerIsBetter: true },
+  { task: 'hard-audio', label: (lang) => `Nói nối nhau ${lang} (lượt nói bị dính)`, key: 'gluedPercent', suffix: '%', lowerIsBetter: true },
+  { task: 'live-translation', label: (lang) => `Dịch lúc phát ${lang} (chrF)`, key: 'chrF', suffix: '', lowerIsBetter: false, noise: 2 },
+  { task: 'live-translation', label: (lang) => `Dịch lúc phát ${lang}: đổi chữ mỗi câu`, key: 'rewritesPerSentence', suffix: ' lần', lowerIsBetter: true, noise: 0.3 },
+  { task: 'live-translation', label: (lang) => `Dịch lúc phát ${lang}: trễ sau khi nói xong`, key: 'delaySec', suffix: ' s', lowerIsBetter: true, noise: 0.3 },
+  { task: 'live-translation', label: (lang) => `Dịch lúc phát ${lang}: dòng trôi quá nhanh`, key: 'tooFastPercent', suffix: '%', lowerIsBetter: true, noise: 8 },
 ];
 
 /** `timing` không chia theo ngôn ngữ nên được bọc lại cho cùng dạng với các mục khác. */

@@ -25,7 +25,7 @@ Người phát triển TinySub chạy một lệnh để biết bản mới nghe
 ### AC-1: One command
 Given máy có Google Chrome và đã cài gói phụ thuộc
 When chạy `pnpm bench`
-Then bốn phép đo chạy lần lượt và in một bảng kết quả; `pnpm bench latency timing` chỉ chạy các mục được nêu tên.
+Then mọi phép đo, trừ bản dịch AI, chạy lần lượt và in một bảng kết quả; `pnpm bench latency timing` chỉ chạy các mục được nêu tên.
 
 ### AC-2: Same sentences, real code
 Given bộ câu mẫu đã ghim phiên bản
@@ -52,6 +52,16 @@ Given bản dịch AI cần Chrome tải thêm vài GB
 When chạy `pnpm bench translation-ai`
 Then bản dịch AI được đo trên đúng bộ câu của chế độ Nhanh, câu AI không trả lời thì tính bằng bản dịch Nhanh; `pnpm bench` không kèm tên mục thì không đo và không tải AI.
 
+### AC-7: Close to real videos
+Given các đoạn video YouTube có giấy phép mở kèm phụ đề do người đăng làm
+When chạy `pnpm bench video hard-audio`
+Then bảng ghi tỉ lệ nghe sai trên video thật, khi có nhạc nền, khi có tiếng ồn, khi bốn người nói nối nhau, và bao nhiêu lượt nói bị dính chung một dòng.
+
+### AC-8: Translation while playing
+Given câu mẫu phát đúng tốc độ thật
+When chạy `pnpm bench live-translation`
+Then điểm dịch tính trên đúng những dòng đã hiện trên phụ đề, kèm số lần đổi chữ, độ trễ và tỉ lệ dòng trôi quá nhanh để đọc.
+
 ## Technical Constraints
 
 - Không thêm gói phụ thuộc mới và không đổi gì trong tiện ích.
@@ -60,7 +70,6 @@ Then bản dịch AI được đo trên đúng bộ câu của chế độ Nhanh
 ## Out of Scope
 
 - Chạy tự động trên GitHub.
-- Hội thoại thật, tiếng ồn, nhạc nền.
 
 ## Open Questions
 
