@@ -23,6 +23,8 @@ interface SegmentLimits {
   readonly draftGrowthUnits: number;
   readonly clauseGrowthUnits: number;
   readonly maxChars: number;
+  /** Người nói ngừng mà phần dở ngắn hơn mức này thì chưa đủ nghĩa để dịch. */
+  readonly minFlushUnits: number;
 }
 
 const LATIN_LIMITS: SegmentLimits = {
@@ -31,6 +33,7 @@ const LATIN_LIMITS: SegmentLimits = {
   draftGrowthUnits: 6,
   clauseGrowthUnits: 4,
   maxChars: 140,
+  minFlushUnits: 2,
 };
 const CJK_LIMITS: SegmentLimits = {
   minSentenceUnits: 6,
@@ -38,6 +41,7 @@ const CJK_LIMITS: SegmentLimits = {
   draftGrowthUnits: 12,
   clauseGrowthUnits: 7,
   maxChars: 48,
+  minFlushUnits: 4,
 };
 
 /** Toàn bộ phần đã nói của một câu (không phải mảnh rời) để bản dịch luôn đủ ngữ cảnh. */
@@ -51,12 +55,15 @@ interface Segment {
   readonly text: string;
   readonly end: number;
   readonly complete: boolean;
+  /** Bị cắt vì quá dài chứ không phải hết câu, nên chỗ cắt còn có thể đổi. */
+  readonly overflow: boolean;
 }
 
 interface EmittedMark {
   readonly id: number;
   readonly normalized: string;
   readonly units: number;
+  readonly complete: boolean;
 }
 
 function limitsFor(text: string): SegmentLimits {
@@ -115,16 +122,21 @@ function splitSegments(full: string, from: number, lang: string): readonly Segme
     const start = cursor + rest.length - body.length;
     const { maxChars, minSentenceUnits } = limitsFor(body.slice(0, LATIN_LIMITS.maxChars));
 
-    let length = findSentenceEnd(body, segmenter, minSentenceUnits);
-    if (body.length > maxChars && (length < 0 || length > maxChars)) {
-      length = findOverflowCut(body, maxChars, lang);
-    }
+    const sentenceEnd = findSentenceEnd(body, segmenter, minSentenceUnits);
+    const overflow = body.length > maxChars && (sentenceEnd < 0 || sentenceEnd > maxChars);
+    const length = overflow ? findOverflowCut(body, maxChars, lang) : sentenceEnd;
     const complete = length > 0;
     const end = complete ? start + length : full.length;
-    segments.push({ text: full.slice(start, end), end, complete });
+    segments.push({ text: full.slice(start, end), end, complete, overflow });
     cursor = end;
   }
   return segments;
+}
+
+/** Câu vừa xong mà chỉ đổi dấu câu vẫn phải báo một lần, để dòng dịch biết đó là bản cuối. */
+function isFirstClose(segment: Segment, previous: EmittedMark, normalized: string): boolean {
+  if (!segment.complete || previous.complete) return false;
+  return !segment.overflow || previous.normalized === normalized;
 }
 
 function toTranslationSource(text: string): string {
@@ -188,13 +200,17 @@ export class LiveClauseTracker {
 
     const normalized = normalize(text);
     const sameSentence = previous?.id === id;
-    if (sameSentence && previous.normalized.startsWith(normalized)) return null;
+    const isRepeat = sameSentence && previous.normalized.startsWith(normalized);
+    if (isRepeat && !isFirstClose(segment, previous, normalized)) return null;
 
     const units = countUnits(text);
     const previousUnits = sameSentence ? previous.units : 0;
-    if (!segment.complete && !flushDraft && !this.isDraftDue(text, units, previousUnits)) return null;
+    const isDue = flushDraft
+      ? units >= limitsFor(text).minFlushUnits || TERMINAL_PUNCT_END_REGEX.test(text)
+      : this.isDraftDue(text, units, previousUnits);
+    if (!segment.complete && !isDue) return null;
 
-    this.emitted = { id, normalized, units };
+    this.emitted = { id, normalized, units, complete: segment.complete };
     return { id, text, complete: segment.complete };
   }
 

@@ -28,6 +28,7 @@ const METRICS = [
   { task: 'live-translation', label: (lang) => `Dịch lúc phát ${lang}: đổi chữ mỗi câu`, key: 'rewritesPerSentence', suffix: ' lần', lowerIsBetter: true, noise: 0.3 },
   { task: 'live-translation', label: (lang) => `Dịch lúc phát ${lang}: trễ sau khi nói xong`, key: 'delaySec', suffix: ' s', lowerIsBetter: true, noise: 0.3 },
   { task: 'live-translation', label: (lang) => `Dịch lúc phát ${lang}: dòng trôi quá nhanh`, key: 'tooFastPercent', suffix: '%', lowerIsBetter: true, noise: 8 },
+  { task: 'live-translation', label: (lang) => `Dịch lúc phát ${lang}: bản cuối vụt mất`, key: 'vanishedPercent', suffix: '%', lowerIsBetter: true, noise: 8 },
 ];
 
 /** `timing` không chia theo ngôn ngữ nên được bọc lại cho cùng dạng với các mục khác. */

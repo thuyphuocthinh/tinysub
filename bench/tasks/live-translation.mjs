@@ -7,6 +7,10 @@ const READABLE_CHARS_PER_SEC = 21;
 /** Nghỉ giữa hai câu, gần giống lời nói liên tục trong video. */
 const GAP_SEC = 0.8;
 const SAME_SENTENCE_OVERLAP = 0.5;
+/** Bản dịch cuối ở trên màn hình ngắn hơn mức này thì coi như người xem không thấy. */
+const SEEN_SEC = 1;
+/** Bản trước đã có chừng này phần đầu của bản cuối thì coi như người xem đã đọc gần hết. */
+const NEARLY_FINAL = 0.7;
 
 const simplify = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 
@@ -38,6 +42,15 @@ function countRewrites(group) {
   }).length;
 }
 
+/** Lúc nội dung cuối cùng của dòng dịch (gần như) hiện đủ. */
+function finalShownAt(group) {
+  const words = group.map(({ line }) => tokenizeForScoring(line, 'vi'));
+  const last = words.at(-1);
+  const isNearlyFinal = (items) => items.length >= NEARLY_FINAL * last.length && items.every((word, i) => word === last[i]);
+  const firstOther = words.findLastIndex((items) => !isNearlyFinal(items));
+  return group[Math.min(firstOther + 1, group.length - 1)].at;
+}
+
 function findSentence(group, sentences) {
   const scores = sentences.map(({ text }) => chrF([[group.at(-1).source, text]]));
   return scores.indexOf(Math.max(...scores));
@@ -54,6 +67,7 @@ export function summarizeLive(shown, sentences, totalSec) {
     const until = groups[i + 1]?.[0].at ?? totalSec;
     return group.at(-1).line.length / Math.max(0.1, until - group[0].at);
   });
+  const vanished = groups.filter((group, i) => i + 1 < groups.length && groups[i + 1][0].at - finalShownAt(group) < SEEN_SEC);
   const score = (outputs) => round(chrF(outputs.map((output, i) => [output, sentences[i].vi])));
   return {
     chrF: score(finals),
@@ -63,6 +77,7 @@ export function summarizeLive(shown, sentences, totalSec) {
     linesPerSentence: round(groups.length / sentences.length),
     delaySec: round(percentile(delays, 0.5)),
     tooFastPercent: round((100 * speeds.filter((speed) => speed > READABLE_CHARS_PER_SEC).length) / Math.max(1, groups.length), 0),
+    vanishedPercent: round((100 * vanished.length) / Math.max(1, groups.length), 0),
     sentences: sentences.length,
   };
 }

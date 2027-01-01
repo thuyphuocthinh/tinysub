@@ -29,7 +29,7 @@ describe('extension/live-translator', () => {
     vi.unstubAllGlobals();
   });
 
-  it('shows every finished sentence in order while a slow translation is in flight', async () => {
+  it('shows every finished sentence in order and long enough to read, even with slow translation', async () => {
     const translator = new LiveSubtitleTranslator();
     const lines: string[] = [];
     await translator.configure('en', 'vi', 'fast');
@@ -43,8 +43,26 @@ describe('extension/live-translator', () => {
     translator.processTranscript(committed(one), onLine);
     translator.processTranscript(committed(`${one} ${two}`), onLine);
     translator.processTranscript(committed(`${one} ${two} ${three}`), onLine);
-    await vi.advanceTimersByTimeAsync(2_000);
+    await vi.advanceTimersByTimeAsync(1_400);
+    expect(lines).toEqual([`VI:${one}`]);
+    await vi.advanceTimersByTimeAsync(2_600);
     expect(lines).toEqual([`VI:${one}`, `VI:${two}`, `VI:${three}`]);
+  });
+
+  it('stops a waiting sentence from appearing after translation is turned off', async () => {
+    const translator = new LiveSubtitleTranslator();
+    const lines: string[] = [];
+    const onLine = (line: string) => lines.push(line);
+    await translator.configure('en', 'vi', 'fast');
+    const one = 'The first sentence is here.';
+    translator.processTranscript(committed(one), onLine);
+    await vi.advanceTimersByTimeAsync(10);
+    translator.processTranscript(committed(`${one} The second sentence is here.`), onLine);
+    await vi.advanceTimersByTimeAsync(10);
+    translator.dispose();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(lines).toEqual([`VI:${one}`]);
+
   });
 
   it('keeps the shown line while switching Fast/AI and clears it when the target changes', async () => {
@@ -83,7 +101,7 @@ describe('extension/live-translator', () => {
 
     translate = async (input) => `VI:${input}`;
     const paused = committed(`${first} The second sentence is here. Oh really`);
-    for (let elapsed = 0; elapsed < 1_500; elapsed += 100) {
+    for (let elapsed = 0; elapsed < 2_500; elapsed += 100) {
       translator.processTranscript(paused, onLine);
       await vi.advanceTimersByTimeAsync(100);
     }

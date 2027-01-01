@@ -85,6 +85,19 @@ describe('bench/live translation', () => {
     expect(summary).toMatchObject({ chrF: 100, missing: 0, rewritesPerSentence: 0.5, linesPerSentence: 1, tooFastPercent: 0 });
     expect(summary.delaySec).toBe(1);
   });
+
+  it('flags a final translation that is replaced before anyone can read it', () => {
+    const sentences = [
+      { text: 'The cat sat on the mat', vi: 'Mèo đã ngồi trên thảm', whole: '', endSec: 2 },
+      { text: 'It rains today', vi: 'Hôm nay trời mưa', whole: '', endSec: 4 },
+    ];
+    const line = (at, source, text) => ({ at, source, line: text });
+    const rain = line(3.2, 'It rains today', 'Hôm nay trời mưa');
+    const late = [line(1, 'The cat', 'Con mèo'), line(3, 'The cat sat on the mat', 'Mèo đã ngồi trên thảm'), rain];
+    const growing = [line(1, 'The cat sat on the', 'Mèo đã ngồi trên'), line(3, 'The cat sat on the mat', 'Mèo đã ngồi trên thảm'), rain];
+    expect(summarizeLive(late, sentences, 12).vanishedPercent).toBe(50);
+    expect(summarizeLive(growing, sentences, 12).vanishedPercent).toBe(0);
+  });
 });
 
 describe('bench/translation-ai', () => {

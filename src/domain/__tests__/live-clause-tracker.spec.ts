@@ -87,12 +87,27 @@ describe('domain/live-clause-tracker (whole-sentence drafts)', () => {
     }
   });
 
-  it('does not re-emit when ASR only fixes punctuation or casing, nor split on abbreviations', () => {
+  it('re-emits a punctuation-only change just once, when the sentence is finished', () => {
     const stream = new StreamHarness();
     expect(stream.feed(partial('Mr. Sato'))).toEqual([]);
     expect(stream.feed(partial('Mr. Sato asked every engineer'))).toHaveLength(1);
     expect(stream.feed(partial('Mr. Sato asked, every engineer'))).toEqual([]);
-    expect(stream.feed(commit('Mr. Sato asked every engineer.'))).toEqual([]);
+    expect(stream.feed(commit('Mr. Sato asked every engineer.'))).toEqual([
+      { id: 0, text: 'Mr. Sato asked every engineer.', complete: true },
+    ]);
+    expect(stream.feed(partial('Then'))).toEqual([]);
+  });
+
+  it('does not translate a lone word on silence unless it is a full reply', () => {
+    const stream = new StreamHarness();
+    stream.feed(partial('But'));
+    expect(stream.tracker.consume(stream.state, true)).toEqual([]);
+    stream.feed(partial('But then'));
+    expect(stream.tracker.consume(stream.state, true)).toHaveLength(1);
+
+    const reply = new StreamHarness();
+    reply.state = applyStreamEvents(EMPTY_LIVE_TRANSCRIPT, [commit('Yes.')]);
+    expect(reply.tracker.consume(reply.state, true).map((draft) => draft.text)).toEqual(['Yes.']);
   });
 
   it('flushes a short unfinished sentence on silence, then keeps extending the same sentence', () => {

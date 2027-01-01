@@ -7,10 +7,12 @@ import type {
   TranslationTargetLanguage,
 } from '../domain/tinyasr.types';
 import type { LiveTranscriptState } from '../domain/transcript.store';
+import { TranslationPacer } from '../domain/translation-pacer';
 import { OnDeviceTranslatorService } from '../engine/translator.service';
 
-const HAS_CONTENT_REGEX = /[\p{L}\p{N}]/u;
 const IDLE_FLUSH_MS = 1_200;
+/** ASR hay trả chữ theo từng đợt, nên chờ thêm rồi mới coi là người nói đã ngừng hẳn. */
+const PAUSE_CONFIRM_MS = 1_000;
 const MAX_QUEUED_SENTENCES = 2;
 
 type TranslatedLineHandler = (translatedLine: string) => void;
@@ -23,12 +25,16 @@ interface TranslationTask {
 export class LiveSubtitleTranslator {
   private readonly service = new OnDeviceTranslatorService();
   private readonly clauseTracker = new LiveClauseTracker();
+  private readonly pacer = new TranslationPacer();
   private queue: readonly TranslationTask[] = [];
   private currentLine = '';
   private configuredPair = '';
   private configuredMode: TranslationMode | null = null;
   private lastSourceKey = '';
   private idleTimer: number | null = null;
+  private holdTimer: number | null = null;
+  /** Người nói đã ngừng: bản dịch về lúc này là đủ câu, hiện hết. */
+  private speakerPaused = false;
   private state: TranslationState = 'off';
   private inFlight = false;
   private generation = 0;
@@ -82,6 +88,7 @@ export class LiveSubtitleTranslator {
     if (this.state !== 'ready') return;
     const initial = this.clauseTracker.syncToLatest(transcript);
     if (initial) this.submit({ draft: initial, onTranslated });
+    this.scheduleIdleFlush(transcript, onTranslated);
   }
 
   processTranscript(transcript: LiveTranscriptState, onTranslated: TranslatedLineHandler): void {
@@ -106,8 +113,11 @@ export class LiveSubtitleTranslator {
       this.runTask(task);
       return;
     }
-    const otherSentences = this.queue.filter((queued) => queued.draft.id !== task.draft.id);
-    this.queue = [...otherSentences, task].slice(-MAX_QUEUED_SENTENCES);
+    const isQueued = this.queue.some((queued) => queued.draft.id === task.draft.id);
+    const next = isQueued
+      ? this.queue.map((queued) => (queued.draft.id === task.draft.id ? task : queued))
+      : [...this.queue, task];
+    this.queue = next.slice(-MAX_QUEUED_SENTENCES);
   }
 
   /** Chỉ đếm lại khi có chữ mới, vì ASR vẫn có thể gửi sự kiện trùng nội dung trong lúc im lặng. */
@@ -122,12 +132,20 @@ export class LiveSubtitleTranslator {
     this.lastSourceKey = sourceKey;
 
     this.clearIdleTimer();
+    this.speakerPaused = false;
     this.idleTimer = window.setTimeout(() => {
-      this.idleTimer = null;
+      this.idleTimer = window.setTimeout(() => this.confirmPause(onTranslated), PAUSE_CONFIRM_MS);
       for (const draft of this.clauseTracker.consume(transcript, true)) {
         this.submit({ draft, onTranslated });
       }
     }, IDLE_FLUSH_MS);
+  }
+
+  private confirmPause(onTranslated: TranslatedLineHandler): void {
+    this.idleTimer = null;
+    this.speakerPaused = true;
+    this.pacer.settle();
+    this.presentLine(onTranslated);
   }
 
   private clearIdleTimer(): void {
@@ -136,8 +154,17 @@ export class LiveSubtitleTranslator {
     this.idleTimer = null;
   }
 
+  private clearHoldTimer(): void {
+    if (this.holdTimer === null) return;
+    window.clearTimeout(this.holdTimer);
+    this.holdTimer = null;
+  }
+
   private resetRunState(): void {
     this.clearIdleTimer();
+    this.clearHoldTimer();
+    this.speakerPaused = false;
+    this.pacer.reset();
     this.generation++;
     this.queue = [];
     this.currentLine = '';
@@ -146,10 +173,22 @@ export class LiveSubtitleTranslator {
     this.inFlight = false;
   }
 
-  private showLine(line: string, onTranslated: TranslatedLineHandler): void {
-    if (!HAS_CONTENT_REGEX.test(line) || line === this.currentLine) return;
+  /** Hiện dòng tới lượt; câu sau chờ tới khi người xem kịp đọc câu đang hiện. */
+  private presentLine(onTranslated: TranslatedLineHandler): void {
+    this.clearHoldTimer();
+    const { line, waitMs } = this.pacer.advance(performance.now());
+    if (waitMs !== null) {
+      this.holdTimer = window.setTimeout(() => this.presentLine(onTranslated), waitMs);
+    }
+    if (line === null || line === this.currentLine) return;
     this.currentLine = line;
     onTranslated(line);
+  }
+
+  private offerTranslation({ draft, onTranslated }: TranslationTask, line: string): void {
+    const settled = draft.complete || this.speakerPaused;
+    this.pacer.offer({ id: draft.id, source: draft.text, line, settled });
+    this.presentLine(onTranslated);
   }
 
   private runTask(task: TranslationTask): void {
@@ -158,7 +197,7 @@ export class LiveSubtitleTranslator {
     void this.service
       .translate(task.draft.text)
       .then((result) => {
-        if (currentGen === this.generation) this.showLine(result.trim(), task.onTranslated);
+        if (currentGen === this.generation) this.offerTranslation(task, result.trim());
       })
       .catch((error: unknown) => {
         console.warn('TinySub live translate warning:', error);

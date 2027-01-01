@@ -20,6 +20,7 @@ function recordTranslations(sources: Map<string, string>): () => void {
     destroy: () => instance.destroy?.(),
     translate: async (input) => {
       const output = await instance.translate(input);
+      sources.delete(output.trim());
       sources.set(output.trim(), input);
       return output;
     },
@@ -29,6 +30,14 @@ function recordTranslations(sources: Map<string, string>): () => void {
     value: async (pair: Parameters<typeof original>[0]) => record(await original.call(api, pair)),
   });
   return () => Object.defineProperty(api, 'create', { configurable: true, value: original });
+}
+
+/** App có thể hiện thiếu phần cuối của bản nháp, nên tìm bản dịch gần nhất bắt đầu bằng dòng đó. */
+function findSource(sources: ReadonlyMap<string, string>, line: string): string {
+  const exact = sources.get(line);
+  if (exact !== undefined) return exact;
+  const latestFirst = [...sources].reverse();
+  return latestFirst.find(([output]) => output.startsWith(line))?.[1] ?? '';
 }
 
 /** Nghe và dịch cùng lúc bằng đúng bộ dịch trực tiếp của app, ghi lại từng dòng dịch hiện ra. */
@@ -49,9 +58,12 @@ export async function translateLive(
   await listen((reply) => {
     if (reply.type !== 'transcript') return;
     translator.processTranscript(reply.transcript, (line) => {
-      shown.push({ at: (Date.now() - reply.startedAt) / 1_000, line, source: sources.get(line) ?? '' });
+      shown.push({ at: (Date.now() - reply.startedAt) / 1_000, line, source: findSource(sources, line) });
     });
   });
   translator.dispose();
+  // Thiếu lời gốc thì điểm bị chấm nhầm câu, nên dừng hẳn thay vì cho ra số sai.
+  const orphan = shown.find(({ source }) => !source);
+  if (orphan) throw new Error(`Không tìm được lời gốc của dòng dịch: ${orphan.line}`);
   return shown;
 }
