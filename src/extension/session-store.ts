@@ -8,11 +8,9 @@ import {
   HISTORY_SAVE_FAILED_KEY,
   SESSION_TRANSCRIPT_STORAGE_KEY,
   TRANSCRIPT_HISTORY_STORAGE_KEY,
-  type CommittedSpeechChunk,
   type SessionTranscriptRecord,
   type TinyAsrInputLanguage,
   type TranscriptCue,
-  type VideoTimeSnapshot,
 } from '../domain/tinyasr.types';
 import {
   beginSession,
@@ -22,6 +20,7 @@ import {
   upsertHistory,
   type IncomingSession,
 } from '../domain/transcript-history';
+import type { CueTiming } from '../domain/video-timeline';
 
 const CLEARED_TRANSCRIPT_KEY = 'tinysub_cleared_transcript';
 const HISTORY_SAVE_INTERVAL_MS = 10_000;
@@ -102,10 +101,9 @@ export function beginSessionTranscript(incoming: IncomingSession): Promise<Sessi
 export interface AppendCueParams {
   readonly tabId: number;
   readonly lang: TinyAsrInputLanguage;
-  readonly chunk: CommittedSpeechChunk;
+  readonly text: string;
   readonly translatedText?: string;
-  readonly videoTime: VideoTimeSnapshot;
-  readonly elapsedSec: number;
+  readonly timing: CueTiming;
   readonly now: number;
   /** Dùng khi trang chuyển video mà lúc đó tiêu đề chưa kịp đổi. */
   readonly fallbackTitle?: string;
@@ -119,15 +117,10 @@ export interface AppendCueResult {
 export function appendSessionCue(params: AppendCueParams): Promise<AppendCueResult> {
   return enqueue(async () => {
     const current = await readSessionTranscript();
-    const nowSec = params.videoTime.seekable ? params.videoTime.currentTime : params.elapsedSec;
-    const endSec = Math.max(0, nowSec - params.chunk.trailSec);
-    const startSec = Math.max(0, endSec - params.chunk.durationSec);
     const merged = mergeCommittedCue(current.cues, {
-      text: params.chunk.text,
+      text: params.text,
       translatedText: params.translatedText,
-      startSec,
-      endSec,
-      seekable: params.videoTime.seekable,
+      ...params.timing,
       createdAt: params.now,
     });
     const nextCues = replaceReplayedCues(merged);
@@ -139,7 +132,9 @@ export function appendSessionCue(params: AppendCueParams): Promise<AppendCueResu
       cues: nextCues,
     };
     await writeSessionTranscript(next);
-    return { record: next, cue: nextCues[nextCues.length - 1] ?? null };
+    // Nghe lại một phần câu đã có thì không có mục mới nào để dịch.
+    const added = nextCues.at(-1);
+    return { record: next, cue: added && added.id === merged.at(-1)?.id ? added : null };
   });
 }
 

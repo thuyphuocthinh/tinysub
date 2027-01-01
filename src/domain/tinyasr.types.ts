@@ -50,6 +50,8 @@ export interface TinyAsrWord {
   readonly start?: number;
   readonly end?: number;
   readonly join?: boolean;
+  /** Giờ thật (ms) lúc nói xong từ này; chỉ có ở phụ đề trực tiếp. */
+  readonly spokenEndAt?: number;
 }
 
 export type TinyAsrStreamEvent =
@@ -72,14 +74,9 @@ export interface SubtitleDisplayPayload {
 
 export interface CommittedSpeechChunk {
   readonly text: string;
-  readonly durationSec: number;
-  /** Khoảng từ lúc câu này nói xong tới hết lô vừa chốt (lô có thể gồm nhiều câu). */
-  readonly trailSec: number;
-}
-
-export interface VideoTimeSnapshot {
-  readonly currentTime: number;
-  readonly seekable: boolean;
+  /** Giờ thật (ms) lúc câu bắt đầu và kết thúc, không phải lúc nhận diện xong. */
+  readonly startAt: number;
+  readonly endAt: number;
 }
 
 export interface TranscriptCue {
@@ -158,7 +155,7 @@ export type WorkerCommand =
       readonly lang: TinyAsrLanguageCode;
       readonly samples: Float32Array;
     }
-  | { readonly type: 'audio'; readonly samples: Float32Array }
+  | { readonly type: 'audio'; readonly samples: Float32Array; readonly capturedAt: number }
   | { readonly type: 'stop' };
 
 export type WorkerEvent =
@@ -264,7 +261,7 @@ export type RuntimeMessage =
       readonly locale?: AppLocale;
     }
   | { readonly target: 'overlay'; readonly type: 'OVERLAY_HIDE' }
-  | { readonly target: 'overlay'; readonly type: 'OVERLAY_GET_VIDEO_TIME' }
+  | { readonly target: 'overlay'; readonly type: 'OVERLAY_GET_VIDEO_TIMES'; readonly moments: readonly number[] }
   | { readonly target: 'overlay'; readonly type: 'OVERLAY_SEEK'; readonly seconds: number }
   | { readonly target: 'overlay'; readonly type: 'OVERLAY_TOAST'; readonly message: string }
   | {

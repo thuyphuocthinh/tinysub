@@ -20,9 +20,9 @@ import type { TinyAsrWord, TranscriptCue } from '../tinyasr.types';
 describe('domain/cue-builder', () => {
   it('turns each committed sentence into its own timed line and ignores partials (TC-01, TC-02)', () => {
     const extract = (words: readonly TinyAsrWord[], lang = 'vi') =>
-      extractCommittedChunks([{ type: 'commit', words }], lang);
+      extractCommittedChunks([{ type: 'commit', words }], lang, 100_000);
     const partial = { type: 'partial', open: [{ text: 'ignored' }], tail: [] } as const;
-    expect(extractCommittedChunks([partial], 'vi')).toEqual([]);
+    expect(extractCommittedChunks([partial], 'vi', 0)).toEqual([]);
 
     const [single, ...none] = extract([
       { text: 'Xin', start: 10.2, end: 10.6 },
@@ -33,24 +33,25 @@ describe('domain/cue-builder', () => {
     ]);
     expect(none).toEqual([]);
     expect(single?.text).toBe('Xin chào, mọi người.');
-    expect(single?.durationSec).toBeCloseTo(2.8, 3);
+    expect([single?.startAt, single?.endAt]).toEqual([97_200, 100_000]);
 
     const dialogue = extract(
       [
         { text: 'Mr.', start: 1, end: 1.2 },
         { text: 'Lee?', start: 1.2, end: 2 },
         { text: 'Yes,', start: 3, end: 3.5 },
-        { text: 'here.', start: 3.5, end: 4 },
+        { text: 'here.', start: 3.5, end: 4, spokenEndAt: 54_000 },
       ],
       'en',
     );
     expect(dialogue.map((item) => item.text)).toEqual(['Mr. Lee?', 'Yes, here.']);
-    expect(dialogue.map((item) => item.trailSec)).toEqual([2, 0]);
+    expect(dialogue.map((item) => [item.startAt, item.endAt])).toEqual([[51_000, 52_000], [53_000, 54_000]]);
 
     const japanese = extract([{ text: '公用語です。半数が好みます。.', start: 0, end: 7 }], 'ja');
     expect(japanese.map((item) => item.text)).toEqual(['公用語です。', '半数が好みます。']);
-    expect(japanese[0]?.trailSec).toBeCloseTo(japanese[1]?.durationSec ?? 0, 3);
-    expect(extract([{ text: 'Hello' }])[0]?.durationSec).toBeGreaterThanOrEqual(1.2);
+    expect(japanese[0]?.endAt).toBeCloseTo(japanese[1]?.startAt ?? 0, 3);
+    expect([japanese[0]?.startAt, japanese[1]?.endAt]).toEqual([93_000, 100_000]);
+    expect(extract([{ text: 'Hello' }])[0]?.startAt).toBeLessThanOrEqual(98_800);
   });
 
   it('merges non-terminal fragments and starts new cues on boundaries or backward seek (TC-03, TC-04)', () => {

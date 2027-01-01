@@ -3,6 +3,10 @@ export interface HistoryMessages {
   readonly openCount: (count: number) => string;
   readonly savedCount: (count: number) => string;
   readonly backToList: string;
+  readonly searchPlaceholder: string;
+  readonly foundCount: (count: number) => string;
+  readonly matchCount: (count: number) => string;
+  readonly showAllLines: string;
   readonly emptyTitle: string;
   readonly emptyDesc: string;
   readonly untitled: string;
@@ -22,6 +26,10 @@ export const VI_HISTORY_MESSAGES: HistoryMessages = {
   openCount: (count) => `Xem phiên trước (${count})`,
   savedCount: (count) => `${count} phiên lưu trên máy này`,
   backToList: 'Tất cả phiên trước',
+  searchPlaceholder: 'Tìm trong các phiên trước…',
+  foundCount: (count) => `Tìm thấy trong ${count} phiên`,
+  matchCount: (count) => `${count} câu khớp`,
+  showAllLines: 'Xem tất cả câu',
   emptyTitle: 'Chưa có phiên nào trước đó',
   emptyDesc: 'Khi bạn chuyển sang video khác, phụ đề của video cũ sẽ được cất ở đây.',
   untitled: 'Video không có tiêu đề',
@@ -43,6 +51,10 @@ export const EN_HISTORY_MESSAGES: HistoryMessages = {
   openCount: (count) => `View past sessions (${count})`,
   savedCount: (count) => `${count} ${count === 1 ? 'session' : 'sessions'} on this device`,
   backToList: 'All past sessions',
+  searchPlaceholder: 'Search past sessions…',
+  foundCount: (count) => `Found in ${count} ${count === 1 ? 'session' : 'sessions'}`,
+  matchCount: (count) => `${count} matching ${count === 1 ? 'line' : 'lines'}`,
+  showAllLines: 'Show all lines',
   emptyTitle: 'No past sessions yet',
   emptyDesc: 'When you move to another video, the previous transcript is kept here.',
   untitled: 'Untitled video',

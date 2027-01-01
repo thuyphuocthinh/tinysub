@@ -10,6 +10,7 @@ import {
   type TranslationEngine,
   type TranslationTargetLanguage,
 } from '../../domain/tinyasr.types';
+import { searchCues } from '../../domain/transcript-search';
 import { Button } from '../components/button';
 import { DisplayModeControl } from '../components/display-mode-control';
 import { SearchInput } from '../components/search-input';
@@ -27,13 +28,7 @@ function filterCues(
   query: string,
 ): readonly TranscriptCue[] {
   const byTab = tab === 'bookmarks' ? cues.filter((cue) => cue.bookmarked) : cues;
-  const normalized = query.trim().toLowerCase();
-  if (!normalized) return byTab;
-  return byTab.filter((cue) => {
-    const inOriginal = cue.text.toLowerCase().includes(normalized);
-    const inTranslation = cue.translatedText?.toLowerCase().includes(normalized) ?? false;
-    return inOriginal || inTranslation;
-  });
+  return searchCues(byTab, query);
 }
 
 function formatLanguageChip(

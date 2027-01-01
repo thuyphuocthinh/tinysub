@@ -9,21 +9,26 @@ const EARLY_CONFIDENCE = 0.9;
 const MID_CONFIDENCE = 0.6;
 const MIN_FALLBACK_CONFIDENCE = 0.4;
 
+export interface CapturedChunk {
+  readonly samples: Float32Array;
+  readonly capturedAt: number;
+}
+
 export class LidAudioBuffer {
-  private readonly chunks: Float32Array[] = [];
+  private readonly chunks: CapturedChunk[] = [];
   private bufferedSamples = 0;
   private samplesSinceProbe = 0;
 
   constructor(readonly candidatesCsv: string) {}
 
-  push(chunk: Float32Array): void {
-    this.chunks.push(chunk);
-    this.bufferedSamples += chunk.length;
-    this.samplesSinceProbe += chunk.length;
+  push(samples: Float32Array, capturedAt: number): void {
+    this.chunks.push({ samples, capturedAt });
+    this.bufferedSamples += samples.length;
+    this.samplesSinceProbe += samples.length;
 
     while (this.bufferedSamples > MAX_BUFFER_SAMPLES && this.chunks.length > 1) {
       const dropped = this.chunks.shift();
-      if (dropped) this.bufferedSamples -= dropped.length;
+      if (dropped) this.bufferedSamples -= dropped.samples.length;
     }
   }
 
@@ -45,14 +50,14 @@ export class LidAudioBuffer {
   snapshot(): Float32Array {
     const merged = new Float32Array(this.bufferedSamples);
     let offset = 0;
-    for (const chunk of this.chunks) {
-      merged.set(chunk, offset);
-      offset += chunk.length;
+    for (const { samples } of this.chunks) {
+      merged.set(samples, offset);
+      offset += samples.length;
     }
     return merged;
   }
 
-  takeChunks(): readonly Float32Array[] {
+  takeChunks(): readonly CapturedChunk[] {
     const copy = [...this.chunks];
     this.chunks.length = 0;
     this.bufferedSamples = 0;

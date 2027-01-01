@@ -1,10 +1,12 @@
+import { AudioClock } from '../domain/audio-clock';
 import { Pcm16kResampler } from '../domain/pcm-resampler';
-import type {
-  TinyAsrStreamEvent,
-  WorkerCommand,
-  WorkerEvent,
+import {
+  TINYASR_TARGET_SAMPLE_RATE,
+  type TinyAsrStreamEvent,
+  type WorkerCommand,
+  type WorkerEvent,
 } from '../domain/tinyasr.types';
-import { LidAudioBuffer } from './lid-audio-buffer';
+import { type CapturedChunk, LidAudioBuffer } from './lid-audio-buffer';
 import {
   detectFileLanguage,
   extractTinyAsrFileExports,
@@ -25,7 +27,9 @@ export class TinyAsrWorkerController {
   private vadBytes: Uint8Array | null = null;
   private resampler: Pcm16kResampler | null = null;
   private lidBuffer: LidAudioBuffer | null = null;
-  private replayChunks: readonly Float32Array[] = [];
+  private replayChunks: readonly CapturedChunk[] = [];
+  /** Chỉ có khi đang nhận diện trực tiếp. */
+  private clock: AudioClock | null = null;
 
   constructor(
     private readonly emit: (event: WorkerEvent) => void,
@@ -70,7 +74,7 @@ export class TinyAsrWorkerController {
         this.handleTranscribeFile(command);
         return;
       case 'audio':
-        this.handleAudio(command.samples);
+        this.handleAudio(command.samples, command.capturedAt);
         return;
       case 'stop':
         this.handleStop();
@@ -122,19 +126,25 @@ export class TinyAsrWorkerController {
     this.lidBuffer = null;
     this.resampler = new Pcm16kResampler(command.inputSampleRate);
     this.emitEvents(bridge.startSession(command.file, command.lang));
+    this.clock = new AudioClock();
     this.emit({ type: 'started', file: command.file, lang: command.lang });
-    if (command.replayBuffered && this.replayChunks.length > 0) {
-      for (const chunk of this.replayChunks) {
-        this.emitEvents(bridge.pushSamples(chunk));
-      }
+    if (command.replayBuffered) {
+      for (const chunk of this.replayChunks) this.recognize(chunk);
       this.replayChunks = [];
     }
   }
 
-  private handleAudio(samples: Float32Array): void {
+  private recognize({ samples, capturedAt }: CapturedChunk): void {
+    // Gói ngôn ngữ còn đang tải: bộ nhận diện chưa nghe được đoạn này.
+    if (!this.bridge || !this.clock) return;
+    this.clock.advance(samples.length / TINYASR_TARGET_SAMPLE_RATE, capturedAt);
+    this.emitEvents(this.bridge.pushSamples(samples));
+  }
+
+  private handleAudio(samples: Float32Array, capturedAt: number): void {
     if (!this.resampler) return;
     if (this.lidBuffer && this.lidBridge) {
-      for (const chunk of this.resampler.push(samples)) this.lidBuffer.push(chunk);
+      for (const chunk of this.resampler.push(samples)) this.lidBuffer.push(chunk, capturedAt);
       if (this.lidBuffer.shouldProbe()) {
         const result = this.lidBridge.detect(this.lidBuffer.snapshot(), this.lidBuffer.candidatesCsv);
         if (result && this.lidBuffer.isConfidentEnough(result.confidence)) {
@@ -145,9 +155,8 @@ export class TinyAsrWorkerController {
       }
       return;
     }
-    if (!this.bridge) return;
     for (const chunk of this.resampler.push(samples)) {
-      this.emitEvents(this.bridge.pushSamples(chunk));
+      this.recognize({ samples: chunk, capturedAt });
     }
   }
 
@@ -164,6 +173,7 @@ export class TinyAsrWorkerController {
       this.resampler = null;
     }
     this.emitEvents(this.bridge.finishSession());
+    this.clock = null;
     this.emit({ type: 'stopped' });
   }
 
@@ -173,6 +183,7 @@ export class TinyAsrWorkerController {
   }
 
   private emitEvents(events: readonly TinyAsrStreamEvent[]): void {
-    if (events.length > 0) this.emit({ type: 'events', events });
+    if (events.length === 0) return;
+    this.emit({ type: 'events', events: this.clock?.stamp(events) ?? events });
   }
 }

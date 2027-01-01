@@ -148,7 +148,7 @@ const VI_MESSAGES: AppMessages = {
     startButton: 'Bật phụ đề trực tiếp',
     stopButton: 'Dừng phụ đề',
     openSidePanelButton: 'Mở lịch sử & ghi chú',
-    openHistoryButton: 'Lịch sử',
+    openHistoryButton: 'Lời thoại',
     openStudioButton: 'Tệp → SRT',
     loadingCopy: 'Đang tải…',
     downloadPackFor: (langLabel) => `Tải gói dịch cho ${langLabel}`,

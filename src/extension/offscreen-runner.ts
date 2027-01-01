@@ -74,7 +74,7 @@ export class OffscreenSubtitleRunner {
     try {
       // streamId hết hạn sau vài giây nên phải mở âm thanh trước khi tải gói ngôn ngữ.
       const capture = await openTabAudioCapture(options.tabId, options.streamId, (samples) => {
-        this.workerClient.post({ type: 'audio', samples }, [samples.buffer]);
+        this.workerClient.post({ type: 'audio', samples, capturedAt: Date.now() }, [samples.buffer]);
       });
       if (session.signal.aborted) {
         capture.close();
@@ -233,7 +233,7 @@ export class OffscreenSubtitleRunner {
       type: 'OFFSCREEN_SUBTITLE',
       tabId,
       payload: { ...this.captions.display, translatedLine: this.translator.getLatestTranslation() },
-      committedChunks: extractCommittedChunks(events, this.concreteLang ?? 'en'),
+      committedChunks: extractCommittedChunks(events, this.concreteLang ?? 'en', Date.now()),
     });
   }
 

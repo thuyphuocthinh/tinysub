@@ -1,10 +1,12 @@
-import { ArrowLeft, History, Trash2, Undo2 } from 'lucide-react';
-import { useState, type ReactElement } from 'react';
+import { ArrowLeft, History, Search, Trash2, Undo2 } from 'lucide-react';
+import { useMemo, useState, type ReactElement } from 'react';
 import { getMessages } from '../../domain/i18n';
 import type { AppLocale, SessionTranscriptRecord } from '../../domain/tinyasr.types';
+import { searchSessions, type SessionMatch } from '../../domain/transcript-search';
 import { Button } from '../components/button';
 import { EmptyState } from '../components/empty-state';
 import { InlineAlert } from '../components/inline-alert';
+import { SearchInput } from '../components/search-input';
 import { CueCard } from './cue-card';
 import { ExportBar } from './export-bar';
 import type { TranscriptHistoryState } from './use-transcript-history';
@@ -51,17 +53,19 @@ function BackButton(props: {
 }
 
 function SessionRow(props: {
-  readonly session: SessionTranscriptRecord;
+  readonly match: SessionMatch;
   readonly locale: AppLocale;
   readonly onOpen: () => void;
   readonly onDelete: () => void;
 }): ReactElement {
-  const { session, locale } = props;
+  const { locale } = props;
+  const { session, cues: matches } = props.match;
   const { history, sidepanel } = getMessages(locale);
   const title = session.title || history.untitled;
   const pinned = session.cues.filter((cue) => cue.bookmarked).length;
   const meta = [formatStartedAt(session.startedAt, locale), sidepanel.cueCount(session.cues.length)];
   if (pinned > 0) meta.push(sidepanel.tabBookmarks(pinned));
+  const [example] = matches;
   return (
     <li className="flex items-center gap-1 rounded-xl border border-border-strong bg-surface-card pr-1.5 transition-colors duration-150 hover:border-accent-ring/60">
       <Button
@@ -77,6 +81,15 @@ function SessionRow(props: {
           <span className="text-[11px] font-medium text-ink-secondary tabular-nums">
             {meta.join(' · ')}
           </span>
+          {example && (
+            <span className="mt-1 flex flex-col gap-0.5 border-l-2 border-accent-border pl-2 text-xs leading-snug">
+              <span className="font-semibold text-accent-ink tabular-nums">{history.matchCount(matches.length)}</span>
+              <span className="line-clamp-2 break-words text-ink-primary">{example.text}</span>
+              {example.translatedText && (
+                <span className="line-clamp-2 break-words text-ink-secondary">{example.translatedText}</span>
+              )}
+            </span>
+          )}
         </span>
       </Button>
       <Button variant="ghost" size="icon" className="h-8 w-8" onClick={props.onDelete} aria-label={history.deleteSession(title)} title={history.deleteSession(title)}>
@@ -90,6 +103,7 @@ function SessionRow(props: {
 function HistoryToolbar(props: {
   readonly locale: AppLocale;
   readonly count: number;
+  readonly searching: boolean;
   readonly onClearAll: () => void;
 }): ReactElement {
   const copy = getMessages(props.locale).history;
@@ -97,15 +111,18 @@ function HistoryToolbar(props: {
   return (
     <>
       <div className="flex min-h-8 items-center justify-between gap-2">
-        <h2 className="m-0 text-xs font-medium text-ink-secondary tabular-nums">{copy.savedCount(props.count)}</h2>
-        {!confirming && (
+        <h2 className="m-0 text-xs font-medium text-ink-secondary tabular-nums">
+          {props.searching ? copy.foundCount(props.count) : copy.savedCount(props.count)}
+        </h2>
+        {/* Đang tìm thì chỉ thấy vài phiên, dễ hiểu nhầm là chỉ xóa các phiên đó. */}
+        {!confirming && !props.searching && (
           <Button variant="ghost" size="sm" className="-mr-1 shrink-0 px-2" onClick={() => setConfirming(true)}>
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{copy.clearAll}</span>
           </Button>
         )}
       </div>
-      {confirming && (
+      {confirming && !props.searching && (
         <div role="group" aria-label={copy.clearAll} className="flex flex-col gap-2">
           <InlineAlert tone="warning">{copy.clearAllWarning}</InlineAlert>
           <div className="grid grid-cols-2 gap-2">
@@ -124,13 +141,18 @@ function HistoryToolbar(props: {
 
 function SessionDetail(props: {
   readonly session: SessionTranscriptRecord;
+  /** Các câu khớp từ khóa đang tìm; rỗng thì hiện cả phiên. */
+  readonly matches: SessionMatch['cues'];
   readonly locale: AppLocale;
   readonly onBack: () => void;
   readonly onDelete: () => void;
   readonly onToggleBookmark: (cueId: string) => void;
 }): ReactElement {
-  const { session, locale } = props;
+  const { session, locale, matches } = props;
   const copy = getMessages(locale).history;
+  const [showAll, setShowAll] = useState(false);
+  const filtered = matches.length > 0 && !showAll;
+  const cues = filtered ? matches : session.cues;
   return (
     <>
       <div className="flex flex-col gap-1 border-b border-border-subtle px-3.5 py-2.5">
@@ -139,13 +161,62 @@ function SessionDetail(props: {
           {session.title || copy.untitled}
         </h2>
         <p className="m-0 text-[11px] text-ink-secondary">{formatStartedAt(session.startedAt, locale)}</p>
+        {filtered && (
+          <div className="flex items-center justify-between gap-2">
+            <span role="status" className="text-xs font-semibold text-accent-ink tabular-nums">{copy.matchCount(matches.length)}</span>
+            <Button variant="soft" size="sm" onClick={() => setShowAll(true)}>{copy.showAllLines}</Button>
+          </div>
+        )}
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-3.5 py-3">
-        {session.cues.map((cue) => (
+        {cues.map((cue) => (
           <CueCard key={cue.id} cue={cue} locale={locale} onToggleBookmark={props.onToggleBookmark} />
         ))}
       </div>
       <ExportBar cues={session.cues} title={session.title} locale={locale} bookmarksOnly={false} showShortcutHint={false} onDelete={props.onDelete} />
+    </>
+  );
+}
+
+/** Danh sách phiên kèm ô tìm; khi tìm thì mỗi phiên hiện số câu khớp và một câu ví dụ. */
+function SessionList(props: {
+  readonly locale: AppLocale;
+  readonly history: TranscriptHistoryState;
+  readonly query: string;
+  readonly matches: readonly SessionMatch[];
+  readonly onQueryChange: (query: string) => void;
+  readonly onOpen: (sessionId: string) => void;
+}): ReactElement {
+  const { locale, history, matches, query } = props;
+  const { history: copy, sidepanel } = getMessages(locale);
+  const count = matches.length;
+  const searching = query.trim() !== '';
+  return (
+    <>
+      <div className="border-b border-border-subtle px-3.5 py-2.5">
+        <SearchInput name="history-search" value={query} onChange={props.onQueryChange} placeholder={copy.searchPlaceholder} clearLabel={sidepanel.clearSearchLabel} />
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-3.5 py-2.5">
+        {count === 0 && (
+          <EmptyState icon={<Search className="h-6 w-6" />} title={sidepanel.emptySearchTitle} description={sidepanel.emptySearchDesc} />
+        )}
+        {count > 0 && (
+          <>
+            <HistoryToolbar locale={locale} count={count} searching={searching} onClearAll={() => void history.clearAll()} />
+            <ul className="m-0 flex list-none flex-col gap-2 p-0">
+              {matches.map((match) => (
+                <SessionRow
+                  key={match.session.id}
+                  match={match}
+                  locale={locale}
+                  onOpen={() => props.onOpen(match.session.id)}
+                  onDelete={() => void history.deleteSession(match.session.id)}
+                />
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
     </>
   );
 }
@@ -157,45 +228,33 @@ export function SessionHistoryView(props: {
 }): ReactElement {
   const { locale, history } = props;
   const [openedId, setOpenedId] = useState<string | null>(null);
-  const copy = getMessages(locale).history;
-  const opened = history.sessions.find((item) => item.id === openedId);
+  const [query, setQuery] = useState('');
+  const matches = useMemo(() => searchSessions(history.sessions, query), [history.sessions, query]);
+  const opened = matches.find((item) => item.session.id === openedId);
   if (opened) {
     return (
       <SessionDetail
-        session={opened}
+        session={opened.session}
+        matches={opened.cues}
         locale={locale}
         onBack={() => setOpenedId(null)}
         onDelete={() => {
           setOpenedId(null);
-          void history.deleteSession(opened.id);
+          void history.deleteSession(opened.session.id);
         }}
         onToggleBookmark={props.onToggleBookmark}
       />
     );
   }
-
-  const count = history.sessions.length;
-  return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-3.5 py-2.5">
-      {count === 0 && (
+  if (history.sessions.length === 0) {
+    const copy = getMessages(locale).history;
+    return (
+      <div className="flex min-h-0 flex-1 flex-col px-3.5 py-2.5">
         <EmptyState icon={<History className="h-6 w-6" />} title={copy.emptyTitle} description={copy.emptyDesc} />
-      )}
-      {count > 0 && (
-        <>
-          <HistoryToolbar locale={locale} count={count} onClearAll={() => void history.clearAll()} />
-          <ul className="m-0 flex list-none flex-col gap-2 p-0">
-            {history.sessions.map((item) => (
-              <SessionRow
-                key={item.id}
-                session={item}
-                locale={locale}
-                onOpen={() => setOpenedId(item.id)}
-                onDelete={() => void history.deleteSession(item.id)}
-              />
-            ))}
-          </ul>
-        </>
-      )}
-    </div>
+      </div>
+    );
+  }
+  return (
+    <SessionList locale={locale} history={history} query={query} matches={matches} onQueryChange={setQuery} onOpen={setOpenedId} />
   );
 }

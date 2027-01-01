@@ -4,8 +4,9 @@ import type {
   TranscriptCue,
 } from '../domain/tinyasr.types';
 import { getElapsedOffsetSec, toVideoKey } from '../domain/transcript-history';
+import { resolveCueTiming, type CueTiming } from '../domain/video-timeline';
 import { appendSessionCue, beginSessionTranscript, readSessionTranscript } from './session-store';
-import { queryTabVideoTime } from './tab-bridge';
+import { queryTabVideoTimes } from './tab-bridge';
 
 interface TabMeta {
   readonly title: string;
@@ -61,23 +62,38 @@ export async function followVideoChange(
   await openSession(tabId, lang, '', { title: '', videoKey, isPrivate: current.isPrivate });
 }
 
+/** Mốc của từng câu tính theo lúc câu được nói; trang không có video thì tính theo giờ của phiên. */
+async function resolveTimings(
+  tabId: number,
+  chunks: readonly CommittedSpeechChunk[],
+): Promise<readonly CueTiming[]> {
+  const moments = chunks.flatMap((chunk) => [chunk.startAt, chunk.endAt]);
+  const { seconds, seekable } = await queryTabVideoTimes(tabId, moments);
+  const toElapsed = (at: number): number =>
+    clockStartedAt > 0 ? Math.max(0, (at - clockStartedAt) / 1_000) : 0;
+  return chunks.map((chunk, index) => {
+    const startSec = seconds[index * 2] ?? toElapsed(chunk.startAt);
+    const endSec = seconds[index * 2 + 1] ?? toElapsed(chunk.endAt);
+    return resolveCueTiming(startSec, endSec, (chunk.endAt - chunk.startAt) / 1_000, seekable);
+  });
+}
+
 /** Trả về các mục đã ghi; hai mảnh gộp thành một mục thì chỉ trả bản mới nhất. */
 export async function recordCommittedChunks(
   tabId: number,
   lang: TinyAsrInputLanguage,
   chunks: readonly CommittedSpeechChunk[],
 ): Promise<readonly TranscriptCue[]> {
-  const [videoTime, current] = await Promise.all([
-    queryTabVideoTime(tabId),
+  const [timings, current] = await Promise.all([
+    resolveTimings(tabId, chunks),
     readSessionTranscript(),
   ]);
   const now = Date.now();
-  const elapsedSec = clockStartedAt > 0 ? Math.max(0, (now - clockStartedAt) / 1_000) : 0;
   const fallbackTitle = current.title ? undefined : (await describeTab(tabId)).title;
   const recorded = new Map<string, TranscriptCue>();
-  for (const chunk of chunks) {
-    const base = { tabId, lang, videoTime, elapsedSec, now, fallbackTitle };
-    const { cue } = await appendSessionCue({ ...base, chunk });
+  for (const [index, timing] of timings.entries()) {
+    const text = chunks[index]?.text ?? '';
+    const { cue } = await appendSessionCue({ tabId, lang, text, timing, now, fallbackTitle });
     if (cue) recorded.set(cue.id, cue);
   }
   return [...recorded.values()];

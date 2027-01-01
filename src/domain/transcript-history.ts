@@ -10,6 +10,8 @@ export const MAX_HISTORY_SESSIONS = 10;
 const IGNORED_URL_PARAMS = ['t', 'start', 'time_continue', 'si', 'pp'] as const;
 const REPLAY_OVERLAP_RATIO = 0.5;
 const REPLAY_TEXT_RATIO = 0.5;
+/** Ngắn hơn mức này so với mục cũ thì chỉ là nghe lại một phần của mục đó. */
+const PARTIAL_REPLAY_RATIO = 0.75;
 /** Chữ viết không dùng khoảng trắng được so theo từng ký tự, còn lại so theo từ. */
 const TOKEN_REGEX =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]|[\p{L}\p{N}]+/gu;
@@ -122,14 +124,21 @@ function isReplayOf(old: TranscriptCue, latest: TranscriptCue): boolean {
   return shared / oldTokens.length >= REPLAY_TEXT_RATIO;
 }
 
+/** Nghe lại một phần của mục dài: mục cũ đầy đủ hơn nên không được thay. */
+function isPartOf(latest: TranscriptCue, old: TranscriptCue): boolean {
+  const latestSec = latest.endSec - latest.startSec;
+  return latestSec < (old.endSec - old.startSec) * PARTIAL_REPLAY_RATIO && isReplayOf(latest, old);
+}
+
 /**
- * Tua lại xem đoạn cũ: câu mới nhất thay câu cũ cùng lúc và cùng nội dung, giữ dấu ghim.
- * Phải giống cả nội dung vì quảng cáo giữa video cũng chạy từ giây 0.
+ * Tua lại xem đoạn cũ: câu mới nhất thay câu cũ cùng lúc và cùng nội dung, giữ dấu ghim; nếu nó
+ * chỉ là một phần của mục cũ thì bỏ câu mới. Phải giống cả nội dung vì quảng cáo giữa video cũng chạy từ giây 0.
  */
 export function replaceReplayedCues(cues: readonly TranscriptCue[]): readonly TranscriptCue[] {
   const latest = cues.at(-1);
   if (!latest?.seekable) return cues;
   const older = cues.slice(0, -1);
+  if (older.some((cue) => cue.seekable && isPartOf(latest, cue))) return older;
   const replayed = older.filter((cue) => isReplayOf(cue, latest));
   if (replayed.length === 0) return cues;
   const bookmarked = latest.bookmarked || replayed.some((cue) => cue.bookmarked);

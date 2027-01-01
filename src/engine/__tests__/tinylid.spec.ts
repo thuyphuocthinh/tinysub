@@ -104,7 +104,7 @@ describe('engine/tinylid-wasm.bridge & worker auto-detect', () => {
       inputSampleRate: 16_000,
       candidates: 'en,vi',
     });
-    controller.handleCommand({ type: 'audio', samples: new Float32Array(35_200).fill(0.1) });
+    controller.handleCommand({ type: 'audio', samples: new Float32Array(35_200).fill(0.1), capturedAt: 1_000 });
 
     expect(events.some((ev) => ev.type === 'detected_lang' && ev.lang === 'en')).toBe(true);
 
@@ -121,16 +121,16 @@ describe('engine/tinylid-wasm.bridge & worker auto-detect', () => {
 
   it('requires higher confidence at 2s and relaxes progressively as more speech arrives', () => {
     const buffer = new LidAudioBuffer('en,vi,ja,zh');
-    buffer.push(new Float32Array(32_000)); // 2s
+    buffer.push(new Float32Array(32_000), 0); // 2s
     expect(buffer.shouldProbe()).toBe(true);
     expect(buffer.isConfidentEnough(0.88)).toBe(false);
     expect(buffer.isConfidentEnough(0.92)).toBe(true);
 
-    buffer.push(new Float32Array(32_000)); // 4s
+    buffer.push(new Float32Array(32_000), 0); // 4s
     expect(buffer.isConfidentEnough(0.55)).toBe(false);
     expect(buffer.isConfidentEnough(0.62)).toBe(true);
 
-    buffer.push(new Float32Array(32_000)); // 6s
+    buffer.push(new Float32Array(32_000), 0); // 6s
     expect(buffer.isConfidentEnough(0.42)).toBe(true);
   });
 });

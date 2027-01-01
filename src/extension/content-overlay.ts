@@ -7,7 +7,6 @@ import type {
   SubtitleDisplayMode,
   SubtitleDisplayPayload,
   SubtitleSessionStatus,
-  VideoTimeSnapshot,
 } from '../domain/tinyasr.types';
 import { EMPTY_STABLE_SIZE, holdStableSize } from '../domain/overlay-geometry';
 import { resolveOverlayVisibility } from '../domain/translation-policy';
@@ -20,6 +19,7 @@ import {
   findActiveAnchorElement,
   findActiveMedia,
 } from './overlay-media';
+import { OverlayVideoClock } from './overlay-video-clock';
 
 const DEFAULT_FONT_SIZE_PX = 20;
 const TOAST_DURATION_MS = 2_200;
@@ -126,14 +126,6 @@ class SubtitleOverlayController {
       this.idle.restart();
       this.renderPayload(this.lastPayload);
     } else if (this.lastStatus) this.renderStatus(this.lastStatus, this.hintShown);
-  }
-
-  getVideoTime(): VideoTimeSnapshot {
-    const media = findActiveMedia();
-    if (!media || !Number.isFinite(media.currentTime)) {
-      return { currentTime: 0, seekable: false };
-    }
-    return { currentTime: media.currentTime, seekable: true };
   }
 
   seekTo(seconds: number): boolean {
@@ -317,6 +309,7 @@ const typedWindow = window as TinySubWindow;
 if (!typedWindow.__TINYSUB_OVERLAY_ACTIVE__) {
   typedWindow.__TINYSUB_OVERLAY_ACTIVE__ = true;
   const overlay = new SubtitleOverlayController();
+  const videoClock = new OverlayVideoClock();
 
   chrome.runtime.onMessage.addListener((message: RuntimeMessage, _sender, sendResponse) => {
     if (!message || message.target !== 'overlay') return false;
@@ -330,8 +323,8 @@ if (!typedWindow.__TINYSUB_OVERLAY_ACTIVE__) {
         locale: message.locale,
       });
     } else if (message.type === 'OVERLAY_HIDE') overlay.hide();
-    else if (message.type === 'OVERLAY_GET_VIDEO_TIME') {
-      sendResponse(overlay.getVideoTime());
+    else if (message.type === 'OVERLAY_GET_VIDEO_TIMES') {
+      sendResponse(videoClock.timesAt(message.moments));
       return false;
     } else if (message.type === 'OVERLAY_SEEK') {
       sendResponse({ ok: overlay.seekTo(message.seconds) });

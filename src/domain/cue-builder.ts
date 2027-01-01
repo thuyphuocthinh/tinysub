@@ -68,10 +68,16 @@ function splitSentences(
 export function extractCommittedChunks(
   events: readonly TinyAsrStreamEvent[],
   lang: string,
+  now: number,
 ): readonly CommittedSpeechChunk[] {
   const words = events.flatMap((event) => (event.type === 'commit' ? event.words : []));
   const totalSec = estimateDurationSec(words, joinWords(words));
   const batchEnd = words.at(-1)?.end;
+  const batchEndAt = words.at(-1)?.spokenEndAt ?? now;
+  const toChunk = (text: string, durationSec: number, trailSec: number): CommittedSpeechChunk => {
+    const endAt = batchEndAt - trailSec * 1_000;
+    return { text, startAt: endAt - durationSec * 1_000, endAt };
+  };
   const sentences = splitSentences(words, lang).map((tokens) => {
     const text = joinTokens(tokens);
     return { tokens, text, end: tokens.at(-1)?.end };
@@ -82,13 +88,13 @@ export function extractCommittedChunks(
   return sentences.flatMap(({ tokens, text, end }) => {
     if (!text) return [];
     charsAfter -= text.length;
-    if (sentences.length === 1) return [{ text, durationSec: totalSec, trailSec: 0 }];
+    if (sentences.length === 1) return [toChunk(text, totalSec, 0)];
     if (end !== undefined && batchEnd !== undefined) {
       const trailSec = Math.max(0, batchEnd - end);
-      return [{ text, durationSec: estimateDurationSec(tokens, text), trailSec }];
+      return [toChunk(text, estimateDurationSec(tokens, text), trailSec)];
     }
     const secPerChar = totalSec / totalChars;
-    return [{ text, durationSec: text.length * secPerChar, trailSec: charsAfter * secPerChar }];
+    return [toChunk(text, text.length * secPerChar, charsAfter * secPerChar)];
   });
 }
 

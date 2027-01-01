@@ -100,6 +100,13 @@ describe('domain/transcript-history', () => {
     expect(result.at(-1)?.bookmarked).toBe(true);
   });
 
+  it('keeps a long line when only part of it is played again', () => {
+    const long = cue('1', 1, 'However slow channels mean styles in the West could lag', { endSec: 9 });
+    const other = cue('2', 11, 'something else');
+    const part = cue('3', 4.5, 'styles in the West could lag', { endSec: 9 });
+    expect(replaceReplayedCues([long, other, part]).map((item) => item.id)).toEqual(['1', '2']);
+  });
+
   it('keeps a line when an advert covers the same seconds with other words', () => {
     const cues = [cue('1', 0, 'We tend to repeat habits'), cue('ad', 0, 'Buy one get one free today')];
     expect(replaceReplayedCues(cues)).toBe(cues);

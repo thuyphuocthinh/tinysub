@@ -6,17 +6,17 @@ import {
   type RuntimeMessage,
   type SubtitleSessionStatus,
   type TinySubSettings,
-  type VideoTimeSnapshot,
 } from '../domain/tinyasr.types';
 import {
   resolveEffectiveDisplayMode,
   resolveSubtitleDisplayMode,
   resolveTranslationMode,
 } from '../domain/translation-policy';
+import type { VideoTimes } from '../domain/video-timeline';
 
 const OFFSCREEN_PATH = 'offscreen.html';
 const SETTINGS_STORAGE_KEY = 'tinysub_settings';
-const FALLBACK_VIDEO_TIME: VideoTimeSnapshot = { currentTime: 0, seekable: false };
+const NO_VIDEO_TIMES: VideoTimes = { seconds: [], seekable: false };
 
 export async function loadSavedSettings(): Promise<TinySubSettings> {
   const stored = await chrome.storage.local.get(SETTINGS_STORAGE_KEY);
@@ -85,19 +85,24 @@ export async function sendToOverlay(
   }
 }
 
-export async function queryTabVideoTime(tabId: number): Promise<VideoTimeSnapshot> {
+/** Hỏi trang xem video ở giây nào vào từng mốc giờ thật. */
+export async function queryTabVideoTimes(
+  tabId: number,
+  moments: readonly number[],
+): Promise<VideoTimes> {
   try {
     const response = (await chrome.tabs.sendMessage(tabId, {
       target: 'overlay',
-      type: 'OVERLAY_GET_VIDEO_TIME',
-    } satisfies RuntimeMessage)) as Partial<VideoTimeSnapshot> | undefined;
-    if (typeof response?.currentTime === 'number' && typeof response.seekable === 'boolean') {
-      return { currentTime: response.currentTime, seekable: response.seekable };
+      type: 'OVERLAY_GET_VIDEO_TIMES',
+      moments,
+    } satisfies RuntimeMessage)) as Partial<VideoTimes> | undefined;
+    if (response?.seekable && response.seconds?.length === moments.length) {
+      return { seconds: response.seconds, seekable: true };
     }
-    return FALLBACK_VIDEO_TIME;
+    return NO_VIDEO_TIMES;
   } catch (error: unknown) {
     console.warn('TinySub video time fallback:', error);
-    return FALLBACK_VIDEO_TIME;
+    return NO_VIDEO_TIMES;
   }
 }
 

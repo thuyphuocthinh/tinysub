@@ -49,7 +49,7 @@ export function SearchInput({
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         aria-label={ariaLabel ?? placeholder}
-        className="w-full min-w-0 bg-transparent text-xs text-ink-primary placeholder:text-ink-muted focus:outline-none"
+        className="w-full min-w-0 bg-transparent text-xs text-ink-primary placeholder:text-ink-muted focus:outline-none [&::-webkit-search-cancel-button]:hidden"
       />
       {clearable && value && (
         <Button
