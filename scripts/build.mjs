@@ -7,6 +7,26 @@ import { build } from 'vite';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(ROOT, 'dist');
 
+function buildInjectedScript(entry, name) {
+  return build({
+    root: ROOT,
+    configFile: false,
+    publicDir: false,
+    build: {
+      outDir: OUT_DIR,
+      emptyOutDir: false,
+      target: 'es2022',
+      lib: {
+        entry: path.join(ROOT, `src/extension/${entry}.ts`),
+        name,
+        formats: ['iife'],
+        fileName: () => `${entry}.js`,
+      },
+      rollupOptions: { output: { extend: true } },
+    },
+  });
+}
+
 async function buildExtension() {
   // Pass 1: Extension pages (React + Tailwind v4), service worker, offscreen document, and WASM worker.
   await build({
@@ -36,28 +56,9 @@ async function buildExtension() {
     },
   });
 
-  // Pass 2: Content overlay as a pure zero-React IIFE so chrome.scripting.executeScript works on every page.
-  await build({
-    root: ROOT,
-    configFile: false,
-    publicDir: false,
-    build: {
-      outDir: OUT_DIR,
-      emptyOutDir: false,
-      target: 'es2022',
-      lib: {
-        entry: path.join(ROOT, 'src/extension/content-overlay.ts'),
-        name: 'TinySubOverlay',
-        formats: ['iife'],
-        fileName: () => 'content-overlay.js',
-      },
-      rollupOptions: {
-        output: {
-          extend: true,
-        },
-      },
-    },
-  });
+  // Pass 2: pure zero-React IIFEs so chrome.scripting.executeScript works on every page.
+  await buildInjectedScript('content-overlay', 'TinySubOverlay');
+  await buildInjectedScript('player-bridge', 'TinySubPlayerBridge');
 }
 
 buildExtension().catch((error) => {

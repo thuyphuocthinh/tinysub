@@ -139,7 +139,9 @@ Code: `src/domain/live-clause-tracker.ts`, `src/domain/translation-pacer.ts`, `s
 
 Mỗi câu đã chốt thành một mục, kèm giây của video lúc câu đó **được nói**, nên bấm vào là nhảy đúng chỗ. Tab ẩn danh thì không lưu xuống máy.
 
-Code: `src/domain/cue-builder.ts`, `src/domain/audio-clock.ts`, `src/extension/transcript-recorder.ts`
+Trên web phim, video thường nằm trong khung nhúng. Khung cùng trang thì tua được luôn. Khung của trang khác thì Side Panel hỏi xin phép một lần; quyền này chỉ dùng để đọc vị trí và tua video. Câu ghi trước khi cho phép thì không tua được.
+
+Code: `src/domain/cue-builder.ts`, `src/domain/audio-clock.ts`, `src/extension/transcript-recorder.ts`, `src/domain/embedded-player.ts`, `src/extension/player-frames.ts`
 
 ## Thuật ngữ
 

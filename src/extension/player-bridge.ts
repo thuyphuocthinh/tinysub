@@ -1,0 +1,54 @@
+/** Chạy trong mọi khung mà TinySub với tới: chỉ đọc vị trí video và tua, không đọc nội dung trang. */
+import { toWebOrigin, type PlayerReport } from '../domain/embedded-player';
+import { findActiveAnchorElement, findActiveMedia } from './overlay-media';
+import { OverlayVideoClock } from './overlay-video-clock';
+
+export interface PlayerBridge {
+  readonly inspect: (moments: readonly number[]) => Omit<PlayerReport, 'frameId'>;
+  readonly seek: (seconds: number) => boolean;
+}
+
+export interface PlayerBridgeScope {
+  __TINYSUB_PLAYER__?: PlayerBridge;
+}
+
+const PLAYING_BONUS = 4;
+
+function areaOf(element: Element): number {
+  const { width, height } = element.getBoundingClientRect();
+  return width * height;
+}
+
+function scoreMedia(media: HTMLMediaElement): number {
+  return Math.max(1, areaOf(media)) * (media.paused ? 1 : PLAYING_BONUS);
+}
+
+function findBlockedFrame(): Pick<PlayerReport, 'blockedOrigin' | 'blockedArea'> {
+  const frame = findActiveAnchorElement();
+  const origin = frame instanceof HTMLIFrameElement ? toWebOrigin(frame.src) : null;
+  if (!frame || origin === null || origin === window.location.origin) {
+    return { blockedOrigin: null, blockedArea: 0 };
+  }
+  return { blockedOrigin: origin, blockedArea: areaOf(frame) };
+}
+
+function createPlayerBridge(): PlayerBridge {
+  const clock = new OverlayVideoClock();
+  return {
+    inspect: (moments) => {
+      const media = findActiveMedia();
+      if (!media) return { score: 0, seconds: [], ...findBlockedFrame() };
+      const { seconds } = clock.timesAt(moments);
+      return { score: scoreMedia(media), seconds, blockedOrigin: null, blockedArea: 0 };
+    },
+    seek: (seconds) => {
+      const media = findActiveMedia();
+      if (!media) return false;
+      media.currentTime = Math.max(0, seconds);
+      return true;
+    },
+  };
+}
+
+const scope = globalThis as PlayerBridgeScope;
+scope.__TINYSUB_PLAYER__ ??= createPlayerBridge();

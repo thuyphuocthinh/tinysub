@@ -15,10 +15,12 @@ import { Button } from '../components/button';
 import { DisplayModeControl } from '../components/display-mode-control';
 import { SearchInput } from '../components/search-input';
 import { ExportBar } from './export-bar';
+import { PlayerAccessNotice } from './player-access-notice';
 import { HistoryNotices, SessionHistoryView } from './session-history';
 import { SidePanelHeader, useSyncedWorkspace } from './sidepanel-header';
 import { StudioPanel } from './studio/studio-panel';
 import { TranscriptViewport, type FilterTab } from './transcript-viewport';
+import { usePlayerAccess } from './use-player-access';
 import { useSidePanelTranscript, type SidePanelTranscriptState } from './use-sidepanel-transcript';
 import { useTranscriptHistory } from './use-transcript-history';
 
@@ -91,6 +93,7 @@ function LiveWorkspaceBody(props: {
   const { session } = props;
   const [query, setQuery] = useState('');
   const [selectedTab, setSelectedTab] = useState<FilterTab>('all');
+  const access = usePlayerAccess(session.record.tabId, session.status === 'listening');
   const cues = session.record.cues;
   const hasCues = cues.length > 0;
   // Bộ lọc bị ẩn khi chưa có câu nào, nên không được tiếp tục lọc ngầm.
@@ -112,6 +115,7 @@ function LiveWorkspaceBody(props: {
         onTabChange={setSelectedTab}
         onDisplayModeChange={(mode) => void session.setDisplayMode(mode)}
       />
+      <PlayerAccessNotice locale={session.locale} access={access} />
       <TranscriptViewport
         session={session}
         cues={visibleCues}

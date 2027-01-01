@@ -14,6 +14,7 @@ import {
   stopTabSubtitles,
   toggleTabSubtitles,
 } from './session-controller';
+import { findBlockedPlayer } from './player-frames';
 import {
   bookmarkSessionLatestCue,
   clearAllTranscripts,
@@ -49,6 +50,8 @@ async function handleBackgroundMessage(
       return stopTabSubtitles();
     case 'SEEK_TAB_VIDEO':
       return seekTabVideo(message.tabId, message.seconds);
+    case 'FIND_BLOCKED_PLAYER':
+      return { origin: await findBlockedPlayer(message.tabId) };
     case 'CLEAR_TRANSCRIPT':
       return clearSessionTranscript();
     case 'UPDATE_SETTINGS':

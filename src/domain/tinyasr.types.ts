@@ -205,6 +205,7 @@ export type RuntimeMessage =
       readonly tabId: number;
       readonly seconds: number;
     }
+  | { readonly target: 'background'; readonly type: 'FIND_BLOCKED_PLAYER'; readonly tabId: number }
   | { readonly target: 'background'; readonly type: 'TOGGLE_CUE_BOOKMARK'; readonly cueId: string }
   | { readonly target: 'background'; readonly type: 'CLEAR_TRANSCRIPT' }
   | { readonly target: 'background'; readonly type: 'DELETE_PAST_SESSION'; readonly sessionId: string }

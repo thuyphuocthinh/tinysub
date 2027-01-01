@@ -1,5 +1,6 @@
-import { resolveLocale } from '../domain/i18n';
+import { getMessages, resolveLocale } from '../domain/i18n';
 import { SessionError } from '../domain/session-error';
+import { formatDisplayTimestamp } from '../domain/subtitle-exporter';
 import {
   DEFAULT_SETTINGS,
   isRunningStatus,
@@ -13,10 +14,10 @@ import {
   resolveTranslationMode,
 } from '../domain/translation-policy';
 import type { VideoTimes } from '../domain/video-timeline';
+import { injectPlayerBridge, queryFrameVideoTimes, seekFrameVideo } from './player-frames';
 
 const OFFSCREEN_PATH = 'offscreen.html';
 const SETTINGS_STORAGE_KEY = 'tinysub_settings';
-const NO_VIDEO_TIMES: VideoTimes = { seconds: [], seekable: false };
 
 export async function loadSavedSettings(): Promise<TinySubSettings> {
   const stored = await chrome.storage.local.get(SETTINGS_STORAGE_KEY);
@@ -85,7 +86,7 @@ export async function sendToOverlay(
   }
 }
 
-/** Hỏi trang xem video ở giây nào vào từng mốc giờ thật. */
+/** Hỏi trang xem video ở giây nào vào từng mốc giờ thật; trang không có thì tìm trong khung nhúng. */
 export async function queryTabVideoTimes(
   tabId: number,
   moments: readonly number[],
@@ -99,11 +100,18 @@ export async function queryTabVideoTimes(
     if (response?.seekable && response.seconds?.length === moments.length) {
       return { seconds: response.seconds, seekable: true };
     }
-    return NO_VIDEO_TIMES;
   } catch (error: unknown) {
     console.warn('TinySub video time fallback:', error);
-    return NO_VIDEO_TIMES;
   }
+  return queryFrameVideoTimes(tabId, moments);
+}
+
+async function seekEmbeddedVideo(tabId: number, seconds: number): Promise<boolean> {
+  if (!(await seekFrameVideo(tabId, seconds))) return false;
+  const { overlay } = getMessages((await loadSavedSettings()).locale);
+  const message = overlay.jumpedTo(formatDisplayTimestamp(seconds));
+  await sendToOverlay(tabId, { target: 'overlay', type: 'OVERLAY_TOAST', message });
+  return true;
 }
 
 export async function seekTabVideo(tabId: number, seconds: number): Promise<{ readonly ok: boolean }> {
@@ -113,7 +121,7 @@ export async function seekTabVideo(tabId: number, seconds: number): Promise<{ re
       type: 'OVERLAY_SEEK',
       seconds,
     } satisfies RuntimeMessage)) as { ok?: boolean } | undefined;
-    return { ok: response?.ok === true };
+    return { ok: response?.ok === true || (await seekEmbeddedVideo(tabId, seconds)) };
   } catch (error: unknown) {
     console.warn('TinySub seek failed:', error);
     return { ok: false };
@@ -146,6 +154,7 @@ export async function sendToOffscreen(
 export async function injectOverlay(tabId: number): Promise<boolean> {
   try {
     await chrome.scripting.executeScript({ target: { tabId }, files: ['content-overlay.js'] });
+    await injectPlayerBridge(tabId);
     return true;
   } catch (error: unknown) {
     console.warn('TinySub cannot inject into tab:', error);
