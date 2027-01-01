@@ -53,31 +53,31 @@ describe('domain/translation-policy & bilingual export', () => {
       hideBox: false,
       showOriginal: true,
       showTranslated: true,
-      translatedPrimary: false,
+      bilingual: true,
     });
     expect(resolveOverlayVisibility('original', true, true)).toEqual({
       hideBox: false,
       showOriginal: true,
       showTranslated: false,
-      translatedPrimary: false,
+      bilingual: false,
     });
     expect(resolveOverlayVisibility('translated', true, true)).toEqual({
       hideBox: false,
       showOriginal: false,
       showTranslated: true,
-      translatedPrimary: true,
+      bilingual: false,
     });
     expect(resolveOverlayVisibility('translated', true, false)).toEqual({
       hideBox: true,
       showOriginal: false,
       showTranslated: false,
-      translatedPrimary: true,
+      bilingual: false,
     });
     expect(resolveOverlayVisibility('hidden', true, true)).toEqual({
       hideBox: true,
       showOriginal: false,
       showTranslated: false,
-      translatedPrimary: false,
+      bilingual: false,
     });
   });
 

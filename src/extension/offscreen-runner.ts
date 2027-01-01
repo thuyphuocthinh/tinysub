@@ -221,7 +221,7 @@ export class OffscreenSubtitleRunner {
       target: 'background',
       type: 'OFFSCREEN_SUBTITLE',
       tabId: this.activeTabId,
-      payload: { ...this.captions.display, translatedLine },
+      payload: { ...this.captions.display, translatedLine, translatedFrom: this.translator.getLatestSource() },
     });
   }
 
@@ -232,7 +232,11 @@ export class OffscreenSubtitleRunner {
       target: 'background',
       type: 'OFFSCREEN_SUBTITLE',
       tabId,
-      payload: { ...this.captions.display, translatedLine: this.translator.getLatestTranslation() },
+      payload: {
+        ...this.captions.display,
+        translatedLine: this.translator.getLatestTranslation(),
+        translatedFrom: this.translator.getLatestSource(),
+      },
       committedChunks: extractCommittedChunks(events, this.concreteLang ?? 'en', Date.now()),
     });
   }

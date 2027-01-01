@@ -127,13 +127,16 @@ Dịch xong chưa chắc hiện ngay. Dòng dịch đi qua một bước giữ n
 - **Chỉ nối dài dòng đang hiện.** Chữ đã hiện chỉ bị viết lại khi hai bản nháp liên tiếp khớp nhau, hoặc khi hết câu.
 - **Giữ câu đang hiện 0,8–1,5 giây** rồi mới sang câu sau, tính theo số chữ mới. Khi nhiều câu đang chờ thì giữ tối đa 1 giây, và chỉ cho chờ tối đa 4 trang.
 - **Bản dịch dài thì chia trang**, mỗi trang tối đa 130 ký tự để vừa 2 dòng. Nhờ vậy câu gốc được dịch trọn, không bị cắt đôi rồi dịch từng nửa.
+- **Hai dòng đi cùng nhau.** Lời gốc sang câu mới mà bản dịch chưa kịp thì dòng gốc chờ tối đa 0,8 giây. Quá mức đó thì dòng gốc đi tiếp, dòng dịch cũ mờ đi.
+
+Chữ to dần theo chiều cao video, gấp 1,6 lần ở 1080p. Chỗ đã kéo khung được nhớ theo tỉ lệ video, nên vào toàn màn hình vẫn đúng chỗ.
 
 Hai bộ dịch:
 
 - **Nhanh** (mặc định): bộ dịch có sẵn của Chrome. Hai thứ tiếng không có tiếng Anh thì phải đi vòng qua tiếng Anh, ví dụ Nhật → Anh → Việt.
 - **AI**: Gemini Nano có sẵn trong Chrome. Chỉ dùng khi tiếng gốc là Anh, Nhật, Pháp, Đức, Tây Ban Nha; không dùng được hoặc quá 8 giây thì quay về Nhanh.
 
-Code: `src/domain/live-clause-tracker.ts`, `src/domain/translation-pacer.ts`, `src/domain/translation-pages.ts`, `src/extension/live-translator.ts`, `src/engine/translator.service.ts`
+Code: `src/domain/live-clause-tracker.ts`, `src/domain/translation-pacer.ts`, `src/domain/translation-pages.ts`, `src/domain/bilingual-sync.ts`, `src/domain/overlay-geometry.ts`, `src/extension/live-translator.ts`, `src/engine/translator.service.ts`
 
 ### 8. Lịch sử
 

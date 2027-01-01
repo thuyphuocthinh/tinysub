@@ -1,3 +1,5 @@
+import type { BoxPosition, OverlayFrame } from '../domain/overlay-geometry';
+
 const POSITION_STORAGE_KEY = 'tinysub_overlay_position';
 const STEP_PX = 16;
 const LARGE_STEP_PX = 64;
@@ -9,43 +11,63 @@ const KEY_DIRECTIONS: Readonly<Record<string, readonly [number, number]>> = {
   ArrowDown: [0, -1],
 };
 
-/** Độ lệch của khung phụ đề khỏi vị trí mặc định: kéo chuột, phím mũi tên, và nhớ qua lần tải trang. */
+/** Bản cũ lưu khoảng kéo bằng px tính từ vị trí mặc định. */
+interface SavedPosition {
+  readonly xRatio?: unknown;
+  readonly bottomRatio?: unknown;
+  readonly x?: unknown;
+  readonly y?: unknown;
+}
+
+/** TinySub vừa được cập nhật hoặc tải lại: khung đang nằm trên trang không còn nối với app nữa. */
+function isDisconnected(): boolean {
+  return !chrome.runtime?.id;
+}
+
+function shift(from: BoxPosition, frame: OverlayFrame, rightPx: number, upPx: number): BoxPosition {
+  return { x: from.x + rightPx / frame.widthPx, bottom: from.bottom + upPx / frame.heightPx };
+}
+
+function defaultPosition(frame: OverlayFrame): BoxPosition {
+  return { x: 0.5, bottom: frame.defaultBottomPx / frame.heightPx };
+}
+
+/** Vị trí khung phụ đề trên video: kéo chuột, phím mũi tên, và nhớ qua lần tải trang. */
 export class OverlayDrag {
-  private x = 0;
-  private y = 0;
+  private moved: BoxPosition | null = null;
   private touched = false;
 
-  constructor(private readonly onMove: () => void) {
+  constructor(
+    private readonly onMove: () => void,
+    private readonly findFrame: () => OverlayFrame,
+    private readonly onDisconnected: () => void,
+  ) {
     void this.restore();
   }
 
-  get offsetX(): number {
-    return this.x;
-  }
-
-  get offsetY(): number {
-    return this.y;
-  }
-
-  get isMoved(): boolean {
-    return this.x !== 0 || this.y !== 0;
+  /** `null`: đang ở vị trí mặc định. */
+  get position(): BoxPosition | null {
+    return this.moved;
   }
 
   reset(): void {
-    this.moveTo(0, 0);
+    this.moveTo(null);
     void this.save();
   }
 
   attach(box: HTMLElement): void {
-    let origin: { readonly x: number; readonly y: number } | null = null;
+    let origin: { readonly x: number; readonly y: number; readonly from: BoxPosition } | null = null;
     // Bấm chuột vào khung không được lấy focus khỏi trình phát, nếu không phím tắt của video ngừng chạy.
     box.addEventListener('mousedown', (event) => event.preventDefault());
     box.addEventListener('pointerdown', (event) => {
-      origin = { x: event.clientX - this.x, y: event.clientY + this.y };
+      const from = this.moved ?? defaultPosition(this.findFrame());
+      origin = { x: event.clientX, y: event.clientY, from };
       box.setPointerCapture(event.pointerId);
     });
     box.addEventListener('pointermove', (event) => {
-      if (origin) this.moveTo(event.clientX - origin.x, origin.y - event.clientY);
+      if (!origin) return;
+      const [rightPx, upPx] = [event.clientX - origin.x, origin.y - event.clientY];
+      this.moveTo(shift(origin.from, this.findFrame(), rightPx, upPx));
     });
     const endDrag = (): void => {
       if (origin && this.touched) void this.save();
@@ -63,29 +85,36 @@ export class OverlayDrag {
     event.preventDefault();
     event.stopPropagation();
     const step = event.shiftKey ? LARGE_STEP_PX : STEP_PX;
-    const [prevX, prevY] = [this.x, this.y];
+    const frame = this.findFrame();
+    const previous = this.moved;
     const before = box.getBoundingClientRect();
-    this.moveTo(prevX + direction[0] * step, prevY + direction[1] * step);
+    const from = previous ?? defaultPosition(frame);
+    this.moveTo(shift(from, frame, direction[0] * step, direction[1] * step));
     const after = box.getBoundingClientRect();
     // Đã chạm mép: không cộng dồn, để bấm ngược lại là khung di chuyển ngay.
-    if (after.left === before.left && after.top === before.top) this.moveTo(prevX, prevY);
+    if (after.left === before.left && after.top === before.top) this.moveTo(previous);
     void this.save();
   }
 
-  private moveTo(x: number, y: number): void {
+  private moveTo(position: BoxPosition | null): void {
     this.touched = true;
-    this.x = x;
-    this.y = y;
+    this.moved = position;
     this.onMove();
   }
 
   private async restore(): Promise<void> {
     try {
       const stored = await chrome.storage.local.get(POSITION_STORAGE_KEY);
-      const saved = stored[POSITION_STORAGE_KEY] as { x?: unknown; y?: unknown } | undefined;
-      if (this.touched || !Number.isFinite(saved?.x) || !Number.isFinite(saved?.y)) return;
-      this.x = Number(saved?.x);
-      this.y = Number(saved?.y);
+      const saved = stored[POSITION_STORAGE_KEY] as SavedPosition | null | undefined;
+      if (this.touched || !saved) return;
+      const { xRatio, bottomRatio, x, y } = saved;
+      if (Number.isFinite(xRatio) && Number.isFinite(bottomRatio)) {
+        this.moved = { x: Number(xRatio), bottom: Number(bottomRatio) };
+      } else if (Number.isFinite(x) && Number.isFinite(y) && (x !== 0 || y !== 0)) {
+        const frame = this.findFrame();
+        this.moved = shift(defaultPosition(frame), frame, Number(x), Number(y));
+        void this.save();
+      } else return;
       this.onMove();
     } catch (error: unknown) {
       console.warn('TinySub overlay position not restored:', error);
@@ -93,8 +122,13 @@ export class OverlayDrag {
   }
 
   private async save(): Promise<void> {
+    if (isDisconnected()) {
+      this.onDisconnected();
+      return;
+    }
+    const saved = this.moved && { xRatio: this.moved.x, bottomRatio: this.moved.bottom };
     try {
-      await chrome.storage.local.set({ [POSITION_STORAGE_KEY]: { x: this.x, y: this.y } });
+      await chrome.storage.local.set({ [POSITION_STORAGE_KEY]: saved });
     } catch (error: unknown) {
       console.warn('TinySub overlay position not saved:', error);
     }

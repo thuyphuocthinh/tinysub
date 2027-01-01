@@ -1,9 +1,13 @@
 import {
   computeAnchoredOverlayGeometry,
   computeAnchoredToastGeometry,
+  resolveOverlayFrame,
   type AnchorBoxRect,
+  type OverlayFrame,
   type OverlayGeometry,
+  type OverlayLayoutInput,
   type ToastGeometry,
+  type ViewportSize,
 } from '../domain/overlay-geometry';
 
 export type { OverlayGeometry, ToastGeometry };
@@ -103,22 +107,21 @@ export function findActiveMedia(): HTMLMediaElement | null {
   return audios.find((el) => el.readyState >= 1) ?? null;
 }
 
+function viewportSize(): ViewportSize {
+  return { width: window.innerWidth, height: window.innerHeight };
+}
+
 export function computeOverlayGeometry(
   anchor: Element | null,
-  dragOffsetX: number,
-  dragOffsetY: number,
+  input: OverlayLayoutInput,
 ): OverlayGeometry {
-  return computeAnchoredOverlayGeometry(
-    toAnchorRect(anchor),
-    { width: window.innerWidth, height: window.innerHeight },
-    dragOffsetX,
-    dragOffsetY,
-  );
+  return computeAnchoredOverlayGeometry(toAnchorRect(anchor), viewportSize(), input);
+}
+
+export function findOverlayFrame(): OverlayFrame {
+  return resolveOverlayFrame(toAnchorRect(findActiveAnchorElement()), viewportSize());
 }
 
 export function computeToastGeometry(anchor: Element | null): ToastGeometry {
-  return computeAnchoredToastGeometry(toAnchorRect(anchor), {
-    width: window.innerWidth,
-    height: window.innerHeight,
-  });
+  return computeAnchoredToastGeometry(toAnchorRect(anchor), viewportSize());
 }

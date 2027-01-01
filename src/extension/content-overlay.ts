@@ -8,8 +8,8 @@ import type {
   SubtitleDisplayPayload,
   SubtitleSessionStatus,
 } from '../domain/tinyasr.types';
-import { EMPTY_STABLE_SIZE, holdStableSize } from '../domain/overlay-geometry';
 import { resolveOverlayVisibility } from '../domain/translation-policy';
+import { OverlayBoxSize } from './overlay-box-size';
 import { clearOverlayText, mountOverlayShadowDom, keepOverlayOnTop, type OverlayDomRefs } from './overlay-dom';
 import { OverlayDrag } from './overlay-drag';
 import { IdleTimer } from './overlay-idle';
@@ -18,7 +18,9 @@ import {
   computeToastGeometry,
   findActiveAnchorElement,
   findActiveMedia,
+  findOverlayFrame,
 } from './overlay-media';
+import { OverlayPairing } from './overlay-pairing';
 import { OverlayVideoClock } from './overlay-video-clock';
 
 const DEFAULT_FONT_SIZE_PX = 20;
@@ -51,10 +53,17 @@ class SubtitleOverlayController {
   private contentVisible = false;
   private lastStatus: SubtitleSessionStatus | null = null;
   private lastPayload: SubtitleDisplayPayload | null = null;
-  private stableSize = EMPTY_STABLE_SIZE;
+  private readonly size = new OverlayBoxSize();
+  private readonly pairing = new OverlayPairing(() => {
+    if (this.lastPayload) this.renderPayload(this.lastPayload);
+  });
   private hintTimer: number | null = null;
   private hintShown = false;
-  private readonly drag = new OverlayDrag(() => this.syncPosition());
+  private readonly drag = new OverlayDrag(
+    () => this.syncPosition(),
+    findOverlayFrame,
+    () => this.hide(),
+  );
   private readonly idle = new IdleTimer({
     delayMs: IDLE_HIDE_MS,
     // Đang di chuyển khung bằng bàn phím thì cũng chưa ẩn.
@@ -114,7 +123,6 @@ class SubtitleOverlayController {
 
     const copy = getMessages(this.locale).overlay;
     if (this.dom) {
-      this.dom.box.style.fontSize = `${this.fontSizePx}px`;
       this.dom.box.dataset.backdrop = this.backdrop;
       this.dom.box.setAttribute('aria-label', copy.regionAriaLabel);
       this.dom.resetBtn.setAttribute('aria-label', copy.resetPositionLabel);
@@ -181,7 +189,7 @@ class SubtitleOverlayController {
     }
     const { overlay: copy, session } = getMessages(this.locale);
     this.contentVisible = true;
-    this.dom.box.dataset.translatedPrimary = 'false';
+    this.dom.box.dataset.bilingual = 'false';
     this.dom.textWrap.hidden = false;
     clearOverlayText(this.dom);
     this.dom.statusEl.hidden = false;
@@ -196,10 +204,11 @@ class SubtitleOverlayController {
     const vis = resolveOverlayVisibility(this.displayMode, hasOriginal, Boolean(cleanTrans));
 
     this.contentVisible = !vis.hideBox;
-    this.dom.box.dataset.translatedPrimary = vis.translatedPrimary ? 'true' : 'false';
+    this.dom.box.dataset.bilingual = String(vis.bilingual);
     this.dom.statusEl.hidden = true;
     this.dom.textWrap.hidden = !vis.showOriginal;
-    const caption = payload.liveLine || payload.committedLine;
+    const { caption, stale } = this.pairing.resolve(payload, vis.bilingual);
+    this.dom.box.dataset.stale = String(stale);
     this.dom.captionEl.textContent = vis.showOriginal ? caption : '';
     this.dom.translatedEl.textContent = vis.showTranslated ? cleanTrans : '';
     this.dom.translatedEl.hidden = !vis.showTranslated;
@@ -258,35 +267,23 @@ class SubtitleOverlayController {
       return;
     }
 
-    const geo = computeOverlayGeometry(anchor, this.drag.offsetX, this.drag.offsetY);
+    const { position } = this.drag;
+    const boxHeightPx = this.dom.box.offsetHeight;
+    const geo = computeOverlayGeometry(anchor, { position, fontSizePx: this.fontSizePx, boxHeightPx });
     this.dom.box.hidden = !geo.visible;
     if (geo.visible) {
+      this.size.applyFont(this.dom, geo);
       this.dom.box.style.left = `${geo.leftPx}px`;
       this.dom.box.style.maxWidth = `${geo.maxWidthPx}px`;
       this.dom.box.style.bottom = `${geo.bottomPx}px`;
-      this.dom.resetBtn.hidden = !this.drag.isMoved;
-      if (this.lastPayload) this.holdBoxSize(geo.maxWidthPx);
+      this.dom.resetBtn.hidden = position === null;
+      if (this.lastPayload) this.size.hold(this.dom, geo.maxWidthPx);
     }
     this.syncToastPosition(anchor);
   }
 
-  private holdBoxSize(maxWidthPx: number): void {
-    if (!this.dom) return;
-    const { box, textWrap, translatedEl } = this.dom;
-    const widthPx = Math.ceil(Math.max(textWrap.offsetWidth, translatedEl.offsetWidth));
-    box.style.minWidth = `${Math.min(Math.max(this.stableSize.widthPx, widthPx), maxWidthPx)}px`;
-
-    const lastEl = translatedEl.hidden ? textWrap : translatedEl;
-    const firstEl = textWrap.hidden ? translatedEl : textWrap;
-    const heightPx = lastEl.offsetTop + lastEl.offsetHeight - firstEl.offsetTop;
-    this.stableSize = holdStableSize(this.stableSize, widthPx, heightPx, performance.now());
-    box.style.minHeight = `${this.stableSize.heightPx}px`;
-  }
-
   private releaseStableSize(): void {
-    this.stableSize = EMPTY_STABLE_SIZE;
-    this.dom?.box.style.removeProperty('min-width');
-    this.dom?.box.style.removeProperty('min-height');
+    this.size.release(this.dom?.box);
   }
 
   /** Mờ dần khi im lặng; khung co về đúng nội dung khi hiện lại, không co lúc đang mờ. */
@@ -294,10 +291,13 @@ class SubtitleOverlayController {
     if (!this.dom) return;
     const { dataset } = this.dom.box;
     if (!idle && dataset.idle === 'true') this.releaseStableSize();
+    // Im lặng lâu rồi nói tiếp: không giữ lại câu cũ nữa.
+    if (idle) this.pairing.reset();
     dataset.idle = String(idle);
   }
 
   private resetTimers(): void {
+    this.pairing.reset();
     this.idle.stop();
     this.setIdle(false);
     if (this.hintTimer !== null) window.clearTimeout(this.hintTimer);

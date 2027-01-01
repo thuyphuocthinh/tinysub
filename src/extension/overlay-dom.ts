@@ -94,7 +94,7 @@ export function mountOverlayShadowDom(options: MountOverlayOptions): OverlayDomR
   const box = document.createElement('div');
   box.className = 'ts-box';
   box.dataset.backdrop = options.backdrop;
-  box.dataset.translatedPrimary = 'false';
+  box.dataset.bilingual = 'false';
   box.setAttribute('role', 'region');
   box.setAttribute('aria-label', copy.regionAriaLabel);
   box.tabIndex = 0;

@@ -8,7 +8,13 @@ const MAX_OVERLAY_WIDTH_PX = 760;
 const MIN_OVERLAY_WIDTH_PX = 240;
 /** Phần đệm và viền hai bên của .ts-box, nằm ngoài max-width của nội dung. */
 const BOX_CHROME_WIDTH_PX = 38;
-const MAX_BOX_WIDTH_PX = MAX_OVERLAY_WIDTH_PX + BOX_CHROME_WIDTH_PX;
+/** Một trang bản dịch dài nhất (130 ký tự) vừa hai dòng ở bề rộng này. */
+const TRANSLATED_PAGE_EM = 33;
+const MIN_TRANSLATED_EM = 0.88;
+/** Video cao tới mức này thì dùng đúng cỡ chữ đã chọn; cao gấp đôi thì chữ to gấp 1,6. */
+const BASE_VIDEO_HEIGHT_PX = 540;
+const SCALE_PER_BASE_HEIGHT = 0.6;
+const MAX_CAPTION_SCALE = 1.8;
 const MIN_VISIBLE_ANCHOR_HEIGHT_PX = 64;
 const MIN_VISIBLE_ANCHOR_WIDTH_PX = 140;
 const SHRINK_HOLD_MS = 6_000;
@@ -32,6 +38,29 @@ export interface OverlayGeometry {
   readonly leftPx: number;
   readonly maxWidthPx: number;
   readonly bottomPx: number;
+  readonly fontSizePx: number;
+  readonly scale: number;
+  /** Cỡ dòng dịch so với cỡ chữ của khung; nhỏ hơn 1 khi video hẹp. */
+  readonly translatedEm: number;
+}
+
+/** Chỗ người dùng đã kéo tới, tính theo tỉ lệ khung video để đúng ở mọi kích thước. */
+export interface BoxPosition {
+  readonly x: number;
+  readonly bottom: number;
+}
+
+export interface OverlayFrame {
+  readonly widthPx: number;
+  readonly heightPx: number;
+  readonly defaultBottomPx: number;
+}
+
+export interface OverlayLayoutInput {
+  /** `null`: chưa kéo đi đâu. */
+  readonly position: BoxPosition | null;
+  readonly fontSizePx: number;
+  readonly boxHeightPx: number;
 }
 
 /** Kích thước nội dung đang được giữ để khung không co giãn theo từng từ. */
@@ -69,77 +98,90 @@ export function holdStableSize(
   return { ...held, widthPx };
 }
 
+/** Video dọc thì bề ngang mới là thứ giới hạn chữ, nên tính theo khung 16:9 nằm vừa bên trong. */
+export function computeCaptionScale(widthPx: number, heightPx: number): number {
+  const effectiveHeight = Math.min(heightPx, (widthPx * 9) / 16);
+  const extra = (effectiveHeight - BASE_VIDEO_HEIGHT_PX) / BASE_VIDEO_HEIGHT_PX;
+  return clamp(1 + extra * SCALE_PER_BASE_HEIGHT, 1, MAX_CAPTION_SCALE);
+}
+
+/** Khung chứa phụ đề: video, hoặc cả cửa sổ khi trang chỉ có âm thanh. */
+export function resolveOverlayFrame(
+  anchor: AnchorBoxRect | null,
+  viewport: ViewportSize,
+): OverlayFrame {
+  if (anchor) {
+    const { width, height } = anchor;
+    return { widthPx: width, heightPx: height, defaultBottomPx: VIDEO_CONTROL_CLEARANCE_PX };
+  }
+  return { widthPx: viewport.width, heightPx: viewport.height, defaultBottomPx: DEFAULT_BOTTOM_PX };
+}
+
+function computeText(
+  availableBoxPx: number,
+  chosenFontPx: number,
+  scale: number,
+): Pick<OverlayGeometry, 'fontSizePx' | 'scale' | 'translatedEm' | 'maxWidthPx'> {
+  const wantedPx = Math.max(MAX_OVERLAY_WIDTH_PX, chosenFontPx * TRANSLATED_PAGE_EM) * scale;
+  const boxWidth = clamp(availableBoxPx, MIN_OVERLAY_WIDTH_PX, wantedPx + BOX_CHROME_WIDTH_PX);
+  const maxWidthPx = Math.round(boxWidth - BOX_CHROME_WIDTH_PX);
+  const fontSizePx = Math.round(chosenFontPx * scale);
+  const fitting = maxWidthPx / (fontSizePx * TRANSLATED_PAGE_EM);
+  const translatedEm = Number(clamp(fitting, MIN_TRANSLATED_EM, 1).toFixed(2));
+  return { fontSizePx, scale, translatedEm, maxWidthPx };
+}
+
 function computeViewportFallbackGeometry(
   viewport: ViewportSize,
-  dragOffsetX: number,
-  dragOffsetY: number,
+  { position, fontSizePx, boxHeightPx }: OverlayLayoutInput,
 ): OverlayGeometry {
-  const boxWidth = Math.max(
-    MIN_OVERLAY_WIDTH_PX,
-    Math.min(viewport.width * 0.82, MAX_BOX_WIDTH_PX),
-  );
-  const halfWidth = boxWidth / 2;
-  const clampedX = clamp(
-    viewport.width / 2 + dragOffsetX,
+  const text = computeText(viewport.width * 0.82, fontSizePx, 1);
+  const halfWidth = (text.maxWidthPx + BOX_CHROME_WIDTH_PX) / 2;
+  const leftPx = clamp(
+    (position?.x ?? 0.5) * viewport.width,
     halfWidth + 8,
     viewport.width - halfWidth - 8,
   );
-  const clampedBottom = clamp(
-    DEFAULT_BOTTOM_PX + dragOffsetY,
+  const bottomPx = clamp(
+    position ? position.bottom * viewport.height : DEFAULT_BOTTOM_PX,
     MIN_BOTTOM_PX,
-    Math.max(MIN_BOTTOM_PX, viewport.height - MIN_OVERLAY_HEIGHT_PX - MIN_TOP_PX),
+    viewport.height - Math.max(MIN_OVERLAY_HEIGHT_PX, boxHeightPx) - MIN_TOP_PX,
   );
-  return {
-    visible: true,
-    leftPx: Math.round(clampedX),
-    maxWidthPx: Math.round(boxWidth - BOX_CHROME_WIDTH_PX),
-    bottomPx: Math.round(clampedBottom),
-  };
+  return { visible: true, ...text, leftPx: Math.round(leftPx), bottomPx: Math.round(bottomPx) };
 }
 
 export function computeAnchoredOverlayGeometry(
   anchor: AnchorBoxRect | null,
   viewport: ViewportSize,
-  dragOffsetX: number,
-  dragOffsetY: number,
+  input: OverlayLayoutInput,
 ): OverlayGeometry {
-  if (!anchor) {
-    return computeViewportFallbackGeometry(viewport, dragOffsetX, dragOffsetY);
-  }
+  if (!anchor) return computeViewportFallbackGeometry(viewport, input);
 
-  const visTop = Math.max(0, anchor.top);
-  const visBottom = Math.min(viewport.height, anchor.bottom);
-  const visLeft = Math.max(0, anchor.left);
-  const visRight = Math.min(viewport.width, anchor.right);
-  const visHeight = visBottom - visTop;
-  const visWidth = visRight - visLeft;
-
-  if (visHeight < MIN_VISIBLE_ANCHOR_HEIGHT_PX || visWidth < MIN_VISIBLE_ANCHOR_WIDTH_PX) {
-    return { visible: false, leftPx: 0, maxWidthPx: MIN_OVERLAY_WIDTH_PX, bottomPx: 0 };
-  }
-
+  const visHeight = Math.min(viewport.height, anchor.bottom) - Math.max(0, anchor.top);
+  const visWidth = Math.min(viewport.width, anchor.right) - Math.max(0, anchor.left);
+  const scale = computeCaptionScale(anchor.width, anchor.height);
   const availableWidth = Math.min(anchor.width, viewport.width) - 32;
-  const boxWidth = clamp(availableWidth, MIN_OVERLAY_WIDTH_PX, MAX_BOX_WIDTH_PX);
-  const halfWidth = boxWidth / 2;
+  const text = computeText(availableWidth, input.fontSizePx, scale);
+  if (visHeight < MIN_VISIBLE_ANCHOR_HEIGHT_PX || visWidth < MIN_VISIBLE_ANCHOR_WIDTH_PX) {
+    return { visible: false, ...text, leftPx: 0, bottomPx: 0 };
+  }
+
+  const halfWidth = (text.maxWidthPx + BOX_CHROME_WIDTH_PX) / 2;
   const centerX = anchor.left + anchor.width / 2;
+  const wantedX = anchor.left + anchor.width * (input.position?.x ?? 0.5);
   const minX = Math.max(8, anchor.left + 8) + halfWidth;
   const maxX = Math.min(viewport.width - 8, anchor.right - 8) - halfWidth;
-  const clampedX = maxX >= minX ? clamp(centerX + dragOffsetX, minX, maxX) : centerX;
+  const leftPx = maxX >= minX ? clamp(wantedX, minX, maxX) : centerX;
 
-  const anchorBottom = viewport.height - anchor.bottom + VIDEO_CONTROL_CLEARANCE_PX;
-  const minBottom = Math.max(MIN_BOTTOM_PX, viewport.height - anchor.bottom + VIDEO_EDGE_PADDING_PX);
-  const maxBottom = Math.min(
-    viewport.height - MIN_TOP_PX - MIN_OVERLAY_HEIGHT_PX,
-    viewport.height - anchor.top - MIN_OVERLAY_HEIGHT_PX,
-  );
-  const clampedBottom = clamp(anchorBottom + dragOffsetY, minBottom, Math.max(minBottom, maxBottom));
+  const videoBottom = viewport.height - anchor.bottom;
+  const { position } = input;
+  const fromVideoBottom = position ? position.bottom * anchor.height : VIDEO_CONTROL_CLEARANCE_PX;
+  const minBottom = Math.max(MIN_BOTTOM_PX, videoBottom + VIDEO_EDGE_PADDING_PX);
+  const boxHeight = Math.max(MIN_OVERLAY_HEIGHT_PX, input.boxHeightPx);
+  const maxBottom = viewport.height - boxHeight - Math.max(MIN_TOP_PX, anchor.top);
+  const bottomPx = clamp(videoBottom + fromVideoBottom, minBottom, maxBottom);
 
-  return {
-    visible: true,
-    leftPx: Math.round(clampedX),
-    maxWidthPx: Math.round(boxWidth - BOX_CHROME_WIDTH_PX),
-    bottomPx: Math.round(clampedBottom),
-  };
+  return { visible: true, ...text, leftPx: Math.round(leftPx), bottomPx: Math.round(bottomPx) };
 }
 
 export function computeAnchoredToastGeometry(

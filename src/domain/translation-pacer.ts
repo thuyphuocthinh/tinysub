@@ -93,6 +93,11 @@ export class TranslationPacer {
   /** Toàn bộ phần đã cho hiện của câu gần nhất, gộp mọi trang. */
   private visible: SentenceLine | null = null;
 
+  /** Lời gốc của dòng đang hiện. */
+  get shownSource(): string {
+    return this.shown?.source ?? '';
+  }
+
   reset(): void {
     this.shown = null;
     this.waiting = [];

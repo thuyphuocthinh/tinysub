@@ -73,6 +73,7 @@ describe('extension/live-translator', () => {
     expect(translator.isConfiguredFor('vi', 'ai')).toBe(false);
     translator.processTranscript(committed(text), () => undefined);
     await vi.advanceTimersByTimeAsync(10);
+    expect(translator.getLatestSource()).toBe(text);
 
     const switching = translator.configure('en', 'vi', 'ai');
     expect(translator.getLatestTranslation()).toBe(`VI:${text}`);

@@ -53,11 +53,21 @@ export const OVERLAY_STYLES = `
   background: transparent;
   border: none;
   padding: 4px 12px;
+}
+/* Đặt ở từng dòng chứ không ở khung: viền theo đúng cỡ chữ của dòng đó. */
+.ts-box[data-backdrop='outline'] .ts-text,
+.ts-box[data-backdrop='outline'] .ts-translated {
+  padding: 0 0.15em;
   text-shadow:
-    0 2px 6px rgba(0, 0, 0, 0.95),
-    0 0 2px rgba(0, 0, 0, 0.95),
-    1px 1px 0 rgba(0, 0, 0, 0.85),
-    -1px -1px 0 rgba(0, 0, 0, 0.85);
+    0.08em 0 0 #000,
+    -0.08em 0 0 #000,
+    0 0.08em 0 #000,
+    0 -0.08em 0 #000,
+    0.06em 0.06em 0 #000,
+    -0.06em 0.06em 0 #000,
+    0.06em -0.06em 0 #000,
+    -0.06em -0.06em 0 #000,
+    0 0.05em 0.3em rgba(0, 0, 0, 0.9);
 }
 .ts-text,
 .ts-translated {
@@ -75,22 +85,30 @@ export const OVERLAY_STYLES = `
   font-weight: 500;
 }
 .ts-translated {
-  margin-top: 4px;
-  color: #ccfbf1;
-  font-size: 0.88em;
-  font-weight: 500;
-  line-height: 1.4;
-  max-height: 2lh;
-}
-.ts-box[data-translated-primary='true'] .ts-translated {
-  margin-top: 0;
   color: #f8fafc;
-  font-size: 1em;
-  line-height: 1.45;
+  font-size: var(--ts-translated, 1em);
+  font-weight: 500;
+  max-height: 2lh;
+  transition: opacity 200ms ease;
+}
+.ts-box[data-bilingual='true'] .ts-text {
+  font-size: 0.82em;
+}
+.ts-box[data-bilingual='true'] .ts-caption {
+  color: #cbd5e1;
+}
+.ts-box[data-backdrop='outline'][data-bilingual='true'] .ts-caption {
+  color: #e2e8f0;
+}
+.ts-box[data-bilingual='true'] .ts-translated {
+  margin-top: 0.15em;
+}
+.ts-box[data-stale='true'] .ts-translated {
+  opacity: 0.45;
 }
 .ts-status {
   color: #99f6e4;
-  font-size: 14px;
+  font-size: calc(14px * var(--ts-scale, 1));
   font-weight: 500;
 }
 .ts-reset {
@@ -146,6 +164,7 @@ export const OVERLAY_STYLES = `
 @media (prefers-reduced-motion: reduce) {
   .ts-box,
   .ts-box[data-idle='true'],
+  .ts-translated,
   .ts-reset {
     transition: none;
   }

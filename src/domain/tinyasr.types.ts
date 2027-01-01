@@ -70,6 +70,8 @@ export interface SubtitleDisplayPayload {
   readonly committedLine: string;
   readonly liveLine: string;
   readonly translatedLine?: string;
+  /** Phần lời gốc đã sinh ra `translatedLine`. */
+  readonly translatedFrom?: string;
 }
 
 export interface CommittedSpeechChunk {

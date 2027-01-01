@@ -16,7 +16,8 @@ export interface OverlayVisibility {
   readonly hideBox: boolean;
   readonly showOriginal: boolean;
   readonly showTranslated: boolean;
-  readonly translatedPrimary: boolean;
+  /** Đang hiện đủ cả dòng gốc lẫn dòng dịch. */
+  readonly bilingual: boolean;
 }
 
 const SUPPORTED_CODES = new Set<string>(LANGUAGE_PACKS.map((pack) => pack.code));
@@ -69,14 +70,14 @@ export function resolveOverlayVisibility(
   hasTranslated: boolean,
 ): OverlayVisibility {
   if (displayMode === 'hidden') {
-    return { hideBox: true, showOriginal: false, showTranslated: false, translatedPrimary: false };
+    return { hideBox: true, showOriginal: false, showTranslated: false, bilingual: false };
   }
   if (displayMode === 'original') {
     return {
       hideBox: !hasOriginal,
       showOriginal: hasOriginal,
       showTranslated: false,
-      translatedPrimary: false,
+      bilingual: false,
     };
   }
   if (displayMode === 'translated') {
@@ -84,14 +85,14 @@ export function resolveOverlayVisibility(
       hideBox: !hasTranslated,
       showOriginal: false,
       showTranslated: hasTranslated,
-      translatedPrimary: true,
+      bilingual: false,
     };
   }
   return {
     hideBox: !hasOriginal && !hasTranslated,
     showOriginal: hasOriginal,
     showTranslated: hasTranslated,
-    translatedPrimary: false,
+    bilingual: hasOriginal && hasTranslated,
   };
 }
 

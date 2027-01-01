@@ -51,6 +51,10 @@ export class LiveSubtitleTranslator {
     return this.currentLine;
   }
 
+  getLatestSource(): string {
+    return this.pacer.shownSource;
+  }
+
   isConfiguredFor(target: TranslationTargetLanguage, mode: TranslationMode): boolean {
     const active = this.state === 'ready' || this.state === 'downloading';
     return active && this.configuredPair.endsWith(`->${target}`) && this.configuredMode === mode;
