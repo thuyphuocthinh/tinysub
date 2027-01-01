@@ -45,6 +45,9 @@ const REQUIRED_EXPORTS = [
   'tinyasr_session_free',
 ] as const;
 
+/** Đồng hồ mà bộ nhận diện dùng để tính thời gian giải mã; chỉ đổi tốc độ lúc mở phiên mới. */
+const engineClock = { speed: 1 };
+
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
@@ -63,7 +66,7 @@ export function extractTinyAsrExports(raw: WebAssembly.Exports): TinyAsrWasmExpo
 export function instantiateTinyAsrWasm(wasmBytes: ArrayBuffer): TinyAsrWasmExports {
   const wasmModule = new WebAssembly.Module(wasmBytes);
   const instance = new WebAssembly.Instance(wasmModule, {
-    env: { now: () => performance.now() / 1000 },
+    env: { now: () => (performance.now() / 1000) * engineClock.speed },
   });
   return extractTinyAsrExports(instance.exports);
 }
@@ -131,8 +134,9 @@ export class TinyAsrWasmBridge {
     this.loadedModels.set(file, modelPtr);
   }
 
-  startSession(file: string, lang: TinyAsrLanguageCode): TinyAsrStreamEvent[] {
+  startSession(file: string, lang: TinyAsrLanguageCode, clockSpeed = 1): TinyAsrStreamEvent[] {
     const flushed = this.finishSession();
+    engineClock.speed = clockSpeed;
     const modelPtr = this.getLoadedModelPtr(file);
 
     const { result: sessionPtr, errorText } = this.withCString(lang, (langPtr) =>

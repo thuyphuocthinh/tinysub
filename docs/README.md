@@ -2,6 +2,7 @@
 
 - **Project Overview & Quick Start:** [README.md](../README.md)
 - **System Architecture & Pipelines:** [ARCHITECTURE.md](ARCHITECTURE.md) (`src/domain -> src/engine -> src/extension | src/ui`, verified by `pnpm arch`)
+- **How It Works (Vietnamese):** [HOW-IT-WORKS.md](HOW-IT-WORKS.md) (audio → recognition → pauses → translation, algorithms and glossary)
 - **Design System Source of Truth:** [MASTER.md](../design-system/tinysub/MASTER.md)
 - **SDD Workflow:** [specs/_workflow.md](../specs/_workflow.md) (`idea -> start -> spec -> plan -> tasks -> implement -> review -> done`)
 

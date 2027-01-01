@@ -193,6 +193,7 @@ src/
 ├── engine/
 │   ├── asset-cache.ts                # Cache API storage + gzip decompression + SIMD probe
 │   ├── tinyasr-wasm.bridge.ts        # Live streaming WASM C ABI bridge
+│   ├── live-recognizer.ts            # Chains short sessions so long Japanese speech is not dropped
 │   ├── tinyasr-file.bridge.ts        # Batch file-mode WASM C ABI bridge + 4x10s LID probe
 │   ├── tinylid-wasm.bridge.ts        # TinyLID WASM bridge
 │   ├── lid-audio-buffer.ts           # Opening-speech PCM ring buffer for Auto mode

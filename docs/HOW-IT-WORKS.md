@@ -1,0 +1,169 @@
+# TinySub hoạt động thế nào
+
+Ghi chú để nắm nhanh: tiếng trong tab đi qua những bước nào thì thành phụ đề và bản dịch, dùng thuật toán gì, các từ chuyên môn nghĩa là gì. Cấu trúc code và các tiến trình của Chrome nằm ở [ARCHITECTURE.md](ARCHITECTURE.md).
+
+Mọi bước đều chạy trên máy người dùng. Mạng chỉ dùng để tải mô hình lần đầu.
+
+## Nhìn nhanh
+
+```mermaid
+flowchart TD
+  A["Tiếng của tab, thường 48 kHz"] --> B["1. Đổi về 16 kHz, chia đoạn 40 ms"]
+  B --> C{"Chọn Auto?"}
+  C -- Có --> D["2. TinyLID đoán đang nói tiếng gì"]
+  C -- Không --> E["3. TinyASR nghe ra chữ"]
+  D -- "phát lại phần đã nghe" --> E
+  E --> F["4. Chốt câu theo nhịp dừng"]
+  F --> G["5. Giữ chữ ổn định"]
+  G --> H["6. Chia trang: phụ đề gốc"]
+  G --> I["7. Gom câu rồi dịch: dòng dịch"]
+  F --> J["8. Lưu từng câu vào lịch sử"]
+```
+
+## Từng bước
+
+### 1. Lấy và chuẩn bị âm thanh
+
+- Chrome cho TinySub nghe bản sao tiếng của tab; người dùng vẫn nghe video bình thường.
+- Các kênh được trộn thành một. Âm thanh được lọc nhẹ rồi đổi về 16.000 mẫu mỗi giây, mức mà mô hình được huấn luyện.
+- Chia thành đoạn 40 ms (640 mẫu) để gửi dần cho bộ nhận diện.
+
+Code: `public/pcm-passthrough.worklet.js`, `src/extension/offscreen-audio.ts`, `src/domain/pcm-resampler.ts`
+
+### 2. Đoán ngôn ngữ (chỉ khi chọn Auto)
+
+Việc này do **TinyLID** làm, một mô hình nhỏ riêng (khoảng 4 MB), không phải TinyASR. Mỗi ngôn ngữ dùng một gói TinyASR (một số gói gồm vài ngôn ngữ), nên phải biết đang nói tiếng gì thì mới chọn được gói.
+
+Cứ 2 giây đoán một lần. Nghe càng lâu thì mức chắc chắn cần có càng thấp:
+
+| Đã nghe | Chốt khi chắc chắn ít nhất |
+|---|---|
+| Dưới 4 giây | 90% |
+| Từ 4 giây | 60% |
+| Từ 6 giây | 40% |
+| 8 giây | Chốt luôn kết quả tốt nhất |
+
+Phần đã nghe trong lúc đoán được giữ lại và phát lại cho TinyASR, nên không mất câu đầu.
+
+Code: `src/engine/lid-audio-buffer.ts`, `src/engine/tinylid-wasm.bridge.ts`
+
+### 3. Nghe ra chữ
+
+TinyASR nghe hai lượt song song:
+
+- **Lượt nhanh** nghe tới đâu ra chữ tới đó, nhưng hay sai. Phần này gọi là `tail`. Máy chậm thì lượt này tự tắt.
+- **Lượt kỹ** nghe lại cả phần đang dở để sửa cho đúng. Phần này gọi là `open`.
+
+Câu đã xong thì được **chốt** (`commit`) và không đổi nữa. Lượt kỹ tự giãn ra khi máy chậm để không bị dồn việc.
+
+Phụ đề trực tiếp dùng cách tìm nhanh (beam 1). Tệp → SRT không cần kịp giờ nên dùng cách tìm kỹ (beam 4).
+
+Code: `src/engine/tinyasr-worker.controller.ts`, `src/engine/live-recognizer.ts`, `src/engine/tinyasr-wasm.bridge.ts`
+
+### 4. Nhịp dừng: khi nào coi là hết câu
+
+VAD báo từng khoảnh khắc là tiếng nói hay im lặng. Khi bắt đầu im:
+
+| Im được | Chuyện gì xảy ra |
+|---|---|
+| 0,24 giây | Mô hình đoán: người nói đã nói xong ý chưa? |
+| 0,48 giây | Nếu đã xong: chốt câu. Nếu chưa: đoán lại lần nữa, lần này xong thì chốt |
+| 3 giây | Chốt luôn, không đoán nữa |
+
+Người nói mở miệng lại trước khi chốt thì coi như câu vẫn tiếp tục và đếm lại từ đầu.
+
+Nói liên tục không nghỉ thì có hai cách chốt khác:
+
+- Đã thấy dấu hết câu và câu sau đã bắt đầu được ít nhất 1,5 giây.
+- Phần đang dở dài quá 20 giây mà không có dấu câu: cắt ở chỗ nghỉ dài nhất.
+
+**Riêng tiếng Nhật** có thêm một quy tắc của TinySub. Người nói liên tục làm phần đang dở dài 20–40 giây, và lượt kỹ bỏ mất nguyên câu đã nghe đúng. Vì vậy:
+
+- Từ giây thứ 4, tìm chỗ hạ giọng dài ít nhất 0,2 giây để cắt.
+- Lúc đầu chỉ cắt ở chỗ nghỉ rất rõ (nhỏ hơn giọng nói 25 dB), tới giây thứ 9 thì 12 dB là đủ.
+- Giây thứ 11 thì cắt luôn.
+- Chưa có chữ nào thì không cắt.
+
+Cắt ngắn không áp dụng cho tiếng khác vì đo thấy không có lợi, tiếng Việt còn kém đi.
+
+Code: các mốc im lặng nằm trong TinyASR; quy tắc tiếng Nhật ở `src/domain/speech-window.ts`
+
+### 5. Giữ chữ ổn định
+
+Mỗi lần nghe lại, vài từ cuối hay bị đổi. Nếu hiện hết thì chữ nhảy liên tục, nên TinySub:
+
+- So hai lần đoán liên tiếp, từ nào giống nhau thì cho hiện.
+- Giữ lại tối đa 1 từ cuối chưa chắc (2 từ với tiếng viết liền như Nhật, Trung, Thái).
+- Bỏ dấu chấm tạm ở cuối phần đang đoán.
+
+Code: `src/domain/open-word-stabilizer.ts`, `src/domain/caption-pipeline.ts`
+
+### 6. Hiện phụ đề gốc
+
+- Mỗi lúc chỉ một câu. Câu cũ ở lại tới khi câu mới có ít nhất 3 từ.
+- Một trang tối đa 72 ký tự Latin hoặc 32 ký tự Nhật, Hàn, Trung. Dài hơn thì sang trang, ưu tiên cắt ở dấu phẩy.
+- Hai từ cách nhau từ 1,2 giây cũng coi là hết câu.
+
+Code: `src/domain/live-caption.ts`
+
+### 7. Dịch lúc đang phát
+
+Không đợi hết câu mới dịch. Mỗi câu được dịch nhiều lần khi nó dài thêm:
+
+| Khi nào dịch | Việt, Anh… | Nhật, Hàn, Trung |
+|---|---|---|
+| Lần đầu | Đủ 5 từ | Đủ 9 chữ |
+| Dịch lại khi câu dài thêm | 6 từ | 12 chữ |
+| Dịch lại nếu vừa tới dấu phẩy | 4 từ | 7 chữ |
+| Cắt câu quá dài | 140 ký tự | 48 ký tự |
+
+Hết câu thì dịch lại cả câu. Không có chữ mới trong 1,2 giây thì dịch nốt phần còn dở. Mỗi lúc chỉ dịch một bản; bản nháp cũ của cùng câu bị thay bằng bản mới.
+
+Hai bộ dịch:
+
+- **Nhanh** (mặc định): bộ dịch có sẵn của Chrome. Hai thứ tiếng không có tiếng Anh thì phải đi vòng qua tiếng Anh, ví dụ Nhật → Anh → Việt.
+- **AI**: Gemini Nano có sẵn trong Chrome. Chỉ dùng khi tiếng gốc là Anh, Nhật, Pháp, Đức, Tây Ban Nha; không dùng được hoặc quá 8 giây thì quay về Nhanh.
+
+Code: `src/domain/live-clause-tracker.ts`, `src/extension/live-translator.ts`, `src/engine/translator.service.ts`
+
+### 8. Lịch sử
+
+Mỗi câu đã chốt thành một mục, kèm giây của video lúc câu đó **được nói**, nên bấm vào là nhảy đúng chỗ. Tab ẩn danh thì không lưu xuống máy.
+
+Code: `src/domain/cue-builder.ts`, `src/domain/audio-clock.ts`, `src/extension/transcript-recorder.ts`
+
+## Thuật ngữ
+
+| Từ | Nghĩa |
+|---|---|
+| **ASR** | Nhận diện giọng nói: biến tiếng nói thành chữ. TinyASR là mô hình làm việc này |
+| **LID** | Nhận diện ngôn ngữ: đoán đang nói tiếng gì. TinyLID làm việc này |
+| **VAD** | Phát hiện tiếng nói: phân biệt lúc có người nói với lúc im lặng hoặc chỉ có tiếng động. Không biết người ta nói gì. TinySub dùng mô hình Silero VAD |
+| **Đoán hết lượt nói** (end-of-turn) | Phần của TinyASR đoán người nói đã xong ý hay chỉ ngừng lấy hơi |
+| **kHz** | Nghìn mẫu âm thanh mỗi giây. 16 kHz là đủ cho giọng nói |
+| **dB** | Đơn vị đo to nhỏ. Kém 25 dB là nhỏ hơn rất rõ |
+| **Giải mã** (decode) | Một lần mô hình nghe một đoạn rồi viết ra chữ |
+| **Beam** | Số phương án giữ lại khi giải mã. Beam 1 nhanh nhất; beam 4 kỹ hơn và chậm hơn |
+| **Chốt** (commit) | Câu đã xong, không sửa nữa |
+| **`open` / `tail`** | Chữ chưa chốt: `open` từ lượt kỹ, `tail` từ lượt nhanh |
+| **WASM** | Cách chạy chương trình nặng ngay trong trình duyệt. TinyASR chạy bằng WASM |
+| **WER** | Tỉ lệ từ bị sai, thiếu hoặc thừa so với bản mẫu. Càng thấp càng tốt |
+| **CER** | Giống WER nhưng tính theo từng chữ; dùng cho tiếng Nhật, Hàn, Trung |
+| **chrF** | Điểm bản dịch giống bản người dịch, 0–100. Càng cao càng tốt |
+| **Độ trễ** | Từ lúc nói xong một từ tới lúc từ đó hiện trên màn hình |
+
+## Đo chất lượng
+
+Lệnh `pnpm bench`. Từng mục đo gì, đọc kết quả ra sao và dữ liệu lấy từ đâu: [bench/README.md](../bench/README.md). Số đã lưu theo phiên bản ở `bench/results/`. Âm thanh và mô hình tải về nằm trong `.bench-cache/`, không đưa lên GitHub.
+
+## Khi muốn chỉnh
+
+| Muốn đổi | Sửa ở |
+|---|---|
+| Phụ đề dài ngắn, lúc nào sang trang | `src/domain/live-caption.ts` |
+| Chữ nhảy nhiều hay hiện chậm | `src/domain/open-word-stabilizer.ts` |
+| Dịch sớm hay muộn, dịch lại mấy lần | `LATIN_LIMITS`, `CJK_LIMITS` trong `src/domain/live-clause-tracker.ts` |
+| Cắt câu tiếng Nhật | `SPEECH_WINDOW_RULES` trong `src/domain/speech-window.ts` |
+| Đoán ngôn ngữ nhanh hay chắc | `src/engine/lid-audio-buffer.ts` |
+
+Đổi con số nào cũng nên chạy `pnpm bench` trước và sau.

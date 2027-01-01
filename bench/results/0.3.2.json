@@ -121,9 +121,9 @@
         "videos": 8
       },
       "en": {
-        "errorPercent": 14,
-        "medianPercent": 10.7,
-        "worst": 34.3,
+        "errorPercent": 6.6,
+        "medianPercent": 7.7,
+        "worst": 14.7,
         "videos": 8
       },
       "ja": {
