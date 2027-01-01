@@ -6,14 +6,15 @@ import {
   type StudioFileValidationError,
 } from '../../../domain/file-cue-builder';
 import { getMessages, type AppMessages } from '../../../domain/i18n';
-import type {
-  AppLocale,
-  TinyAsrInputLanguage,
-  TinyAsrLanguageCode,
-  TranscriptCue,
-  TranslationMode,
-  TranslationState,
-  TranslationTargetLanguage,
+import {
+  DEFAULT_SETTINGS,
+  type AppLocale,
+  type TinyAsrInputLanguage,
+  type TinyAsrLanguageCode,
+  type TranscriptCue,
+  type TranslationMode,
+  type TranslationState,
+  type TranslationTargetLanguage,
 } from '../../../domain/tinyasr.types';
 import { AudioDecodeError } from '../../../engine/audio-file-decoder';
 import {
@@ -284,7 +285,7 @@ function canRetranslateJob(job: StudioJobState, targetLang: TranslationTargetLan
 export function useFileStudio(locale: AppLocale): FileStudioState {
   const [lang, setLang] = useState<TinyAsrInputLanguage>('auto');
   const [translateTo, setTranslateTo] = useState<TranslationTargetLanguage>('off');
-  const [translationMode, setTranslationMode] = useState<TranslationMode>('ai');
+  const [translationMode, setTranslationMode] = useState<TranslationMode>(DEFAULT_SETTINGS.translationMode);
   const [job, setJob] = useState<StudioJobState>(INITIAL_JOB_STATE);
   const [currentTime, setCurrentTime] = useState(0);
   const mediaRef = useRef<HTMLMediaElement | null>(null);

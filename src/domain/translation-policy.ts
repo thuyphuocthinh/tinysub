@@ -1,4 +1,5 @@
 import {
+  DEFAULT_SETTINGS,
   LANGUAGE_PACKS,
   type SubtitleDisplayMode,
   type TinyAsrLanguageCode,
@@ -43,7 +44,7 @@ export function resolveTranslationPair(
 }
 
 export function resolveTranslationMode(value: unknown): TranslationMode {
-  return value === 'fast' ? 'fast' : 'ai';
+  return value === 'ai' ? 'ai' : DEFAULT_SETTINGS.translationMode;
 }
 
 export function resolveSubtitleDisplayMode(value: unknown): SubtitleDisplayMode {

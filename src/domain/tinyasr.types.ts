@@ -286,7 +286,7 @@ export const DEFAULT_SETTINGS: TinySubSettings = {
   locale: 'vi',
   lang: 'auto',
   translateTo: 'off',
-  translationMode: 'ai',
+  translationMode: 'fast',
   displayMode: 'both',
   fontSizePx: 20,
   backdrop: 'glass',

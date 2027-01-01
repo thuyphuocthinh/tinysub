@@ -32,8 +32,8 @@ describe('domain/translation-policy & bilingual export', () => {
   it('resolves translation mode safely with ai default (TC-M1)', () => {
     expect(resolveTranslationMode('fast')).toBe('fast');
     expect(resolveTranslationMode('ai')).toBe('ai');
-    expect(resolveTranslationMode(undefined)).toBe('ai');
-    expect(resolveTranslationMode('unknown')).toBe('ai');
+    expect(resolveTranslationMode(undefined)).toBe('fast');
+    expect(resolveTranslationMode('unknown')).toBe('fast');
   });
 
   it('resolves subtitle display modes and overlay visibility across all 4 states (TC-V1..TC-V5)', () => {

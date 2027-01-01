@@ -32,6 +32,7 @@ describe('domain/pcm-resampler & transcript.store', () => {
 
   it('resolves supported language packs with badges and default backdrop settings', () => {
     expect(DEFAULT_SETTINGS.lang).toBe('auto');
+    expect(DEFAULT_SETTINGS.translationMode).toBe('fast');
     expect(DEFAULT_SETTINGS.backdrop).toBe('glass');
     expect(getLanguagePack('vi').file).toBe('vi.tzf');
     expect(getLanguagePack('vi').badge).toBe('VI');

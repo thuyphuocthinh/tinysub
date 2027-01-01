@@ -24,7 +24,7 @@
 - **TinyLID Auto-Detect (`Auto`):** Automatically identifies the spoken language from the first few seconds of speech and replays buffered audio so opening words are never lost.
 - **Dual On-Device Translation Engines:**
   - **`AI` (Natural):** Uses Chrome Built-in `LanguageModel` (Gemini Nano) with isolated per-sentence cloned sessions for idiomatic, conversational subtitles.
-  - **`Fast` (Light):** Uses Chrome Built-in `Translator` API with automatic **2-hop English pivot** (e.g. `JA → EN → VI`) whenever Chrome lacks a direct language pack.
+  - **`Fast` (Light, default):** Uses Chrome Built-in `Translator` API with automatic **2-hop English pivot** (e.g. `JA → EN → VI`) whenever Chrome lacks a direct language pack.
 - **Non-Blocking Startup:** Subtitles appear immediately while translation models warm up or download in the background.
 - **Bilingual UI (`VI | EN`):** Instant Vietnamese / English interface switcher persisted in `chrome.storage.local`.
 
