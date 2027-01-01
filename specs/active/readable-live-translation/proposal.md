@@ -12,3 +12,4 @@ Khi đo bằng video thật, bản dịch hoàn chỉnh của nhiều câu chỉ
 - Bản nháp chỉ nối dài dòng đang hiện thay vì viết lại.
 - Câu vừa xong luôn báo một lần cho phần dịch, kể cả khi chỉ đổi dấu câu; một từ lẻ lúc ngừng nói không bị dịch riêng.
 - Bộ đo có thêm chỉ số "bản cuối vụt mất".
+- Câu dài được dịch trọn vẹn rồi mới chia trang bản dịch, thay vì cắt câu gốc và dịch từng nửa.

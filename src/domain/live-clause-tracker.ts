@@ -2,6 +2,7 @@ import type { LiveTranscriptState } from './transcript.store';
 import { joinWords } from './transcript.store';
 
 const CJK_REGEX = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/;
+const HANGUL_REGEX = /[\uac00-\ud7af]/;
 const HAS_CONTENT_REGEX = /[\p{L}\p{N}]/u;
 const TERMINAL_PUNCT_END_REGEX = /[.!?。？！]+$/;
 const ELLIPSIS_END_REGEX = /(?:\.{2,}|…+)$/;
@@ -32,7 +33,7 @@ const LATIN_LIMITS: SegmentLimits = {
   firstDraftUnits: 5,
   draftGrowthUnits: 6,
   clauseGrowthUnits: 4,
-  maxChars: 140,
+  maxChars: 240,
   minFlushUnits: 2,
 };
 const CJK_LIMITS: SegmentLimits = {
@@ -43,6 +44,8 @@ const CJK_LIMITS: SegmentLimits = {
   maxChars: 48,
   minFlushUnits: 4,
 };
+/** Tiếng Hàn viết có khoảng trắng nên cùng một ý dài hơn tiếng Nhật, Trung. */
+const KOREAN_LIMITS: SegmentLimits = { ...CJK_LIMITS, maxChars: 90 };
 
 /** Toàn bộ phần đã nói của một câu (không phải mảnh rời) để bản dịch luôn đủ ngữ cảnh. */
 export interface SentenceDraft {
@@ -67,7 +70,8 @@ interface EmittedMark {
 }
 
 function limitsFor(text: string): SegmentLimits {
-  return CJK_REGEX.test(text) ? CJK_LIMITS : LATIN_LIMITS;
+  if (!CJK_REGEX.test(text)) return LATIN_LIMITS;
+  return HANGUL_REGEX.test(text) ? KOREAN_LIMITS : CJK_LIMITS;
 }
 
 function countUnits(text: string): number {

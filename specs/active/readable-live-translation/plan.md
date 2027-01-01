@@ -7,3 +7,5 @@
 5. `bench/tasks/live-translation.mjs`: thêm `vanishedPercent`.
 6. Chỉnh trên 12 video và 48 câu đọc rõ, rồi kiểm tra lại trên 20 video chưa dùng tới.
 7. Phần cuối đang giấu chỉ hiện sau khoảng 2,2 giây không có chữ mới. Hiện ngay ở 1,2 giây làm chữ bị sửa nhiều hơn, vì bộ nhận diện hay trả chữ theo từng đợt.
+8. `src/domain/translation-pages.ts`: chia bản dịch thành trang. Chỗ ngắt chỉ phụ thuộc phần chữ phía trước nên trang đã hiện không nhảy khi câu dài thêm.
+9. Nới giới hạn cắt câu gốc: Latin 140 → 240, Hàn 48 → 90. Nhật và Trung giữ 48 vì chấm theo nghĩa chưa thấy tốt hơn khi nới. Bộ dịch nhận cả câu, còn khung phụ đề vẫn tối đa 2 dòng.

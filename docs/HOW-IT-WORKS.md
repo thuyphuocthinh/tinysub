@@ -115,7 +115,7 @@ Không đợi hết câu mới dịch. Mỗi câu được dịch nhiều lần 
 | Lần đầu | Đủ 5 từ | Đủ 9 chữ |
 | Dịch lại khi câu dài thêm | 6 từ | 12 chữ |
 | Dịch lại nếu vừa tới dấu phẩy | 4 từ | 7 chữ |
-| Cắt câu quá dài | 140 ký tự | 48 ký tự |
+| Cắt câu quá dài | 240 ký tự | 48 ký tự (Hàn: 90) |
 
 Hết câu thì dịch lại cả câu. Không có chữ mới trong 1,2 giây thì dịch nốt phần còn dở, trừ khi mới có một từ lẻ. Mỗi lúc chỉ dịch một bản; bản nháp cũ của cùng câu bị thay bằng bản mới.
 
@@ -123,14 +123,15 @@ Dịch xong chưa chắc hiện ngay. Dòng dịch đi qua một bước giữ n
 
 - **Giấu 2 từ cuối của bản nháp**, vì chỗ đó hay đổi nhất khi câu dài thêm. Hết câu, hoặc không có chữ mới trong 2,2 giây, thì hiện đủ.
 - **Chỉ nối dài dòng đang hiện.** Chữ đã hiện chỉ bị viết lại khi hai bản nháp liên tiếp khớp nhau, hoặc khi hết câu.
-- **Giữ câu đang hiện 0,8–1,5 giây** rồi mới sang câu sau, tính theo số chữ mới. Khi nhiều câu đang chờ thì giữ tối đa 1 giây, và chỉ cho chờ tối đa 3 câu.
+- **Giữ câu đang hiện 0,8–1,5 giây** rồi mới sang câu sau, tính theo số chữ mới. Khi nhiều câu đang chờ thì giữ tối đa 1 giây, và chỉ cho chờ tối đa 4 trang.
+- **Bản dịch dài thì chia trang**, mỗi trang tối đa 130 ký tự để vừa 2 dòng. Nhờ vậy câu gốc được dịch trọn, không bị cắt đôi rồi dịch từng nửa.
 
 Hai bộ dịch:
 
 - **Nhanh** (mặc định): bộ dịch có sẵn của Chrome. Hai thứ tiếng không có tiếng Anh thì phải đi vòng qua tiếng Anh, ví dụ Nhật → Anh → Việt.
 - **AI**: Gemini Nano có sẵn trong Chrome. Chỉ dùng khi tiếng gốc là Anh, Nhật, Pháp, Đức, Tây Ban Nha; không dùng được hoặc quá 8 giây thì quay về Nhanh.
 
-Code: `src/domain/live-clause-tracker.ts`, `src/domain/translation-pacer.ts`, `src/extension/live-translator.ts`, `src/engine/translator.service.ts`
+Code: `src/domain/live-clause-tracker.ts`, `src/domain/translation-pacer.ts`, `src/domain/translation-pages.ts`, `src/extension/live-translator.ts`, `src/engine/translator.service.ts`
 
 ### 8. Lịch sử
 
@@ -170,6 +171,7 @@ Lệnh `pnpm bench`. Từng mục đo gì, đọc kết quả ra sao và dữ li
 | Chữ nhảy nhiều hay hiện chậm | `src/domain/open-word-stabilizer.ts` |
 | Dịch sớm hay muộn, dịch lại mấy lần | `LATIN_LIMITS`, `CJK_LIMITS` trong `src/domain/live-clause-tracker.ts` |
 | Dòng dịch ở lại bao lâu, giấu mấy từ cuối | Các hằng số đầu file `src/domain/translation-pacer.ts` |
+| Mỗi trang bản dịch dài bao nhiêu | `src/domain/translation-pages.ts` |
 | Cắt câu tiếng Nhật | `SPEECH_WINDOW_RULES` trong `src/domain/speech-window.ts` |
 | Đoán ngôn ngữ nhanh hay chắc | `src/engine/lid-audio-buffer.ts` |
 

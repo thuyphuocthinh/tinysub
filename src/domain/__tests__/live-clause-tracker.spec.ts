@@ -82,9 +82,19 @@ describe('domain/live-clause-tracker (whole-sentence drafts)', () => {
     const ids = new Set(stream.drafts.map((draft) => draft.id));
     expect(ids.size).toBeGreaterThan(1);
     for (const draft of stream.drafts) {
-      expect(draft.text.length).toBeLessThanOrEqual(140);
+      expect(draft.text.length).toBeLessThanOrEqual(240);
       expect(draft.text.split(' ').length).toBeGreaterThanOrEqual(5);
     }
+  });
+
+  it('translates a long Korean sentence whole instead of cutting it in the middle', () => {
+    const stream = new StreamHarness();
+    stream.tracker.setLanguage('ko');
+    const sentence =
+      '다리 밑 수직 간격은 15미터이며 공사는 2011년 8월에 마무리되었으며 해당 다리의 통행금지는 2017년 3월까지이다.';
+    stream.speak(sentence, '그리고');
+    expect(new Set(stream.drafts.map((draft) => draft.id))).toEqual(new Set([0]));
+    expect(stream.drafts.at(-1)).toEqual({ id: 0, text: sentence, complete: true });
   });
 
   it('re-emits a punctuation-only change just once, when the sentence is finished', () => {

@@ -1,8 +1,9 @@
 /** Quyết định lúc nào hiện dòng dịch nào: câu xong ở lại đủ để đọc, chữ đã hiện ít bị viết lại. */
 
+import { isUnspaced, splitPages, splitUnits } from './translation-pages';
+
 const HAS_CONTENT_REGEX = /[\p{L}\p{N}]/u;
 const NON_CONTENT_REGEX = /[^\p{L}\p{N}]+/gu;
-const UNSPACED_REGEX = /[\u3040-\u30ff\u4e00-\u9fff\u0e00-\u0e7f]/;
 
 /** Chữ cuối của bản nháp hay đổi nhất khi câu dài thêm, nên giữ lại chưa hiện. */
 const SPACED_DRAFT = { hidden: 2, first: 3 } as const;
@@ -13,8 +14,11 @@ const MIN_HOLD_MS = 800;
 const MAX_HOLD_MS = 1_500;
 /** Người nói nhanh: giữ ngắn hơn để dòng dịch không tụt lại xa dần. */
 const MAX_CROWDED_HOLD_MS = 1_000;
-const MAX_WAITING_LINES = 3;
+/** Tính theo trang: một câu dài có thể chiếm vài trang. */
+const MAX_WAITING_LINES = 4;
 const SAME_SENTENCE_RATIO = 0.5;
+/** Trang người xem đã đọc cũng dừng ở đúng mấy từ này thì trang sau vẫn nối đúng ý. */
+const PAGE_JOINT_UNITS = 3;
 
 export interface TranslatedSentence {
   readonly id: number;
@@ -24,17 +28,24 @@ export interface TranslatedSentence {
   readonly settled: boolean;
 }
 
-interface PacedLine {
+interface SentenceLine {
   /** null: câu thuộc về phần đã qua, không còn nhận bản dịch mới. */
   readonly id: number | null;
   readonly source: string;
   readonly line: string;
 }
 
+interface PacedLine extends SentenceLine {
+  /** Trang thứ mấy của câu; `line` chỉ chứa chữ của trang này. */
+  readonly page: number;
+}
+
 interface ShownLine extends PacedLine {
   readonly shownAtMs: number;
   /** Số chữ người xem chưa kịp đọc tính từ lần đổi gần nhất. */
   readonly freshChars: number;
+  /** Chữ cuối cùng người xem thấy ở từng trang của câu này, tính tới trang đang hiện. */
+  readonly seenPages: readonly string[];
 }
 
 export interface PacerStep {
@@ -60,18 +71,18 @@ function isSameSentence(sourceA: string, sourceB: string): boolean {
   return commonLength(a, b) >= SAME_SENTENCE_RATIO * Math.min(a.length, b.length);
 }
 
-/** Tiếng viết liền không có khoảng trắng nên tính theo từng chữ thay vì từng từ. */
-function splitUnits(line: string): readonly string[] {
-  return UNSPACED_REGEX.test(line) ? [...line] : (line.match(/\S+\s*/g) ?? []);
-}
-
 /** Hai câu đã qua đều mang số null nhưng vẫn là hai câu khác nhau. */
-function hasSameId(a: PacedLine, b: PacedLine): boolean {
-  return a.id !== null && a.id === b.id;
+function isSamePage(a: PacedLine, b: PacedLine): boolean {
+  return a.id !== null && a.id === b.id && a.page === b.page;
 }
 
 function agreedUnits(a: readonly string[], b: readonly string[]): number {
   return commonLength(a.map(normalize), b.map(normalize));
+}
+
+function keepsJoint(seen: string | undefined, page: string): boolean {
+  const ending = splitUnits(page).slice(-PAGE_JOINT_UNITS).join('');
+  return normalize(seen ?? '').endsWith(normalize(ending));
 }
 
 export class TranslationPacer {
@@ -79,11 +90,14 @@ export class TranslationPacer {
   private waiting: readonly PacedLine[] = [];
   /** Bản dịch đầy đủ gần nhất, kể cả phần cuối đang được giữ lại. */
   private latest: TranslatedSentence | null = null;
+  /** Toàn bộ phần đã cho hiện của câu gần nhất, gộp mọi trang. */
+  private visible: SentenceLine | null = null;
 
   reset(): void {
     this.shown = null;
     this.waiting = [];
     this.latest = null;
+    this.visible = null;
   }
 
   offer(next: TranslatedSentence): void {
@@ -94,12 +108,12 @@ export class TranslationPacer {
 
     const line = next.settled ? next.line : this.draftLine(next);
     this.latest = next;
-    if (line) this.enqueue({ id: next.id, source: next.source, line });
+    if (line) this.reveal({ ...next, line });
   }
 
   /** Câu đang dở sẽ không dài thêm nữa: hiện nốt phần cuối đang giữ. */
   settle(): void {
-    if (this.latest) this.enqueue(this.latest);
+    if (this.latest) this.reveal({ ...this.latest, settled: true });
   }
 
   advance(nowMs: number): PacerStep {
@@ -120,44 +134,66 @@ export class TranslationPacer {
 
   private show(next: PacedLine, nowMs: number): void {
     const { shown } = this;
-    const kept = shown && hasSameId(shown, next) ? commonLength(shown.line, next.line) : 0;
-    this.shown = { ...next, shownAtMs: nowMs, freshChars: next.line.length - kept };
+    const kept = shown && isSamePage(shown, next) ? commonLength(shown.line, next.line) : 0;
+    const isSameLine = shown !== null && shown.id !== null && shown.id === next.id;
+    const seenPages = isSameLine ? shown.seenPages.slice(0, next.page) : [];
+    this.shown = {
+      ...next,
+      shownAtMs: nowMs,
+      freshChars: next.line.length - kept,
+      seenPages: [...seenPages, next.line],
+    };
   }
 
   private remainingHold(next: PacedLine, crowded: boolean, nowMs: number): number {
-    if (!this.shown || hasSameId(this.shown, next)) return 0;
+    if (!this.shown || isSamePage(this.shown, next)) return 0;
     const readMs = (this.shown.freshChars / READING_CHARS_PER_SEC) * 1_000;
     const maxMs = crowded ? MAX_CROWDED_HOLD_MS : MAX_HOLD_MS;
     const holdMs = Math.min(maxMs, Math.max(MIN_HOLD_MS, readMs));
     return Math.max(0, Math.ceil(holdMs - (nowMs - this.shown.shownAtMs)));
   }
 
-  private enqueue(next: PacedLine): void {
-    const entry: PacedLine = { id: next.id, source: next.source, line: next.line };
-    const isWaiting = this.waiting.some((item) => item.id === next.id);
-    if (isWaiting) {
-      this.waiting = this.waiting.map((item) => (item.id === next.id ? entry : item));
-      return;
-    }
-    if (this.shown?.id === next.id && this.shown.line === next.line) return;
-    this.waiting = [...this.waiting, entry].slice(-MAX_WAITING_LINES);
+  /** Chia câu thành trang rồi xếp hàng, bỏ qua các trang người xem đã đọc xong. */
+  private reveal({ id, source, line, settled }: TranslatedSentence): void {
+    this.visible = { id, source, line };
+    const pages = splitPages(line, settled);
+    const firstPage = this.firstUnreadPage(id, pages, settled);
+    const entries = pages
+      .map((text, page): PacedLine => ({ id, source, line: text, page }))
+      .filter(({ page }) => page >= firstPage);
+
+    const place = this.waiting.findIndex((item) => item.id === id);
+    const others = this.waiting.filter((item) => item.id !== id);
+    const at = place < 0 ? others.length : place;
+    this.waiting = [...others.slice(0, at), ...entries, ...others.slice(at)].slice(-MAX_WAITING_LINES);
+  }
+
+  /** Trang đang hiện đã đủ chữ thì không chiếu lại; bản cuối viết lại chỗ nối thì quay về trang đó. */
+  private firstUnreadPage(id: number, pages: readonly string[], settled: boolean): number {
+    const { shown } = this;
+    if (!shown || shown.id !== id) return 0;
+    const page = Math.min(shown.page, pages.length - 1);
+    const broken = pages.slice(0, page).findIndex((text, at) => !keepsJoint(shown.seenPages[at], text));
+    if (settled && broken >= 0) return broken;
+    return shown.line.startsWith(pages[page] ?? '') && shown.page === page ? page + 1 : page;
   }
 
   /** Bộ nhận diện gộp hai câu lại làm một: số thứ tự lùi, nên khớp lại theo nội dung. */
   private mergeBack(next: TranslatedSentence): void {
-    const relabel = <T extends PacedLine>(item: T): T => ({
+    const relabel = <T extends SentenceLine>(item: T): T => ({
       ...item,
       id: isSameSentence(item.source, next.source) ? next.id : null,
     });
     this.waiting = this.waiting.map(relabel).filter((item) => item.id === null);
     if (this.shown) this.shown = relabel(this.shown);
+    if (this.visible) this.visible = relabel(this.visible);
     this.latest = null;
   }
 
   /** Bản nháp chỉ được nối dài dòng đang hiện; muốn viết lại thì hai bản nháp liên tiếp phải khớp nhau. */
   private draftLine(next: TranslatedSentence): string {
     const units = splitUnits(next.line);
-    const limits = UNSPACED_REGEX.test(next.line) ? UNSPACED_DRAFT : SPACED_DRAFT;
+    const limits = isUnspaced(next.line) ? UNSPACED_DRAFT : SPACED_DRAFT;
     const visible = units.slice(0, Math.max(0, units.length - limits.hidden));
     const join = (parts: readonly string[]): string => parts.join('').trimEnd();
 
@@ -172,8 +208,8 @@ export class TranslationPacer {
   }
 
   private currentUnits(next: TranslatedSentence): readonly string[] {
-    const own = this.waiting.find((item) => item.id === next.id) ?? this.shown;
-    if (!own || own.id !== next.id) return [];
-    return isSameSentence(own.source, next.source) ? splitUnits(own.line) : [];
+    const { visible } = this;
+    if (!visible || visible.id !== next.id) return [];
+    return isSameSentence(visible.source, next.source) ? splitUnits(visible.line) : [];
   }
 }

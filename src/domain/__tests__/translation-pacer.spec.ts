@@ -85,7 +85,7 @@ describe('domain/translation-pacer', () => {
     expect(pacer.advance(3_000).line).toBe('Trận chiến cho bạn hút máu.');
   });
 
-  it('never falls more than three sentences behind fast speech', () => {
+  it('never falls more than four captions behind fast speech', () => {
     const pacer = new TranslationPacer();
     for (let id = 0; id < 8; id++) pacer.offer(done(id, `source ${id}`, `Câu dịch số ${id}`));
     const lines: string[] = [];
@@ -93,7 +93,65 @@ describe('domain/translation-pacer', () => {
       const { line } = pacer.advance(now);
       if (line) lines.push(line);
     }
-    expect(lines).toEqual(['Câu dịch số 5', 'Câu dịch số 6', 'Câu dịch số 7']);
+    expect(lines).toEqual(['Câu dịch số 4', 'Câu dịch số 5', 'Câu dịch số 6', 'Câu dịch số 7']);
+  });
+
+  it('shows a long sentence page by page, without repeating the page already read', () => {
+    const first =
+      'Vì ô nhiễm ánh sáng thời hoàng kim của chúng không phải là vấn đề như ngày nay, chúng thường nằm ở các thành phố,';
+    const second = 'dễ tiếp cận hơn những nơi được xây dựng trong thời hiện đại.';
+    const pacer = new TranslationPacer();
+    pacer.offer(draft(0, 'as light pollution was not a problem', `${first} dễ tiếp`));
+    expect(pacer.advance(0).line).toBe(first);
+    pacer.offer(done(0, 'As light pollution was not a problem, easier to reach.', `${first} ${second}`));
+    pacer.offer(done(1, 'So try again.', 'Hãy thử lại.'));
+    expect(pacer.advance(500).line).toBeNull();
+    const step = pacer.advance(1_500);
+    expect(step.line).toBe(second);
+    expect(pacer.advance(1_500 + (step.waitMs ?? 0)).line).toBe('Hãy thử lại.');
+  });
+
+  it('shows a rewritten first page before the second one', () => {
+    const tail = 'dễ tiếp cận hơn những nơi được xây dựng trong thời hiện đại và cũng rẻ hơn nhiều.';
+    const before = 'Vì ô nhiễm ánh sáng lúc đó chưa phải là một vấn đề lớn như ngày nay ở nhiều nơi,';
+    const after = 'Do ô nhiễm ánh sáng lúc đó chưa phải là một vấn đề lớn như ngày nay ở nhiều nơi,';
+    const pacer = new TranslationPacer();
+    pacer.offer(done(0, 'as light pollution was not a problem', before));
+    pacer.advance(0);
+    pacer.offer(done(0, 'as light pollution was not a problem then', `${before} ${tail}`));
+    pacer.offer(done(0, 'as light pollution was not a problem then.', `${after} ${tail}`));
+    expect(pacer.advance(200).line).toBe(after);
+    expect(pacer.advance(2_000).line).toBe(tail);
+  });
+
+  it('goes back a page when the final version no longer joins what was read', () => {
+    const start = 'Bộ sưu tập này bao gồm những thứ như vi sinh vật dưới nước, vi tảo và nhiều';
+    const tail = 'bọ cánh cứng và rất nhiều loài thực vật khác nữa mà chúng tôi đang giữ.';
+    const before = `${start} loài vật khác sống ở dưới đất,`;
+    const after = `${start} động vật có vú,`;
+    const pacer = new TranslationPacer();
+    pacer.offer(draft(0, 'this collection includes many things', `${before} ${tail}`));
+    const step = pacer.advance(0);
+    expect(step.line).toBe(before);
+    expect(pacer.advance(step.waitMs ?? 0).line?.startsWith('bọ cánh cứng')).toBe(true);
+    pacer.offer(done(0, 'this collection includes many things.', `${after} ${tail}`));
+    expect(pacer.advance(5_000).line).toBe(after);
+    expect(pacer.advance(7_000).line).toBe(tail);
+  });
+
+  it('goes back a page when the page break moved to words read earlier', () => {
+    const start = 'Về phía bắc là một thị trấn lãng mạn và hấp dẫn, nơi này đã nổi tiếng';
+    const before = `${start} với người nước ngoài từ rất nhiều năm về trước,`;
+    const after = `Xa hơn nữa ${start},`;
+    const tail = 'đối với người nước ngoài sau một câu chuyện rực rỡ về vẻ đẹp lộng lẫy của chính nơi này.';
+    const pacer = new TranslationPacer();
+    pacer.offer(draft(0, 'to the north is a romantic town', `${before} sau một câu chuyện rực rỡ về vẻ đẹp của nơi này`));
+    const step = pacer.advance(0);
+    expect(step.line).toBe(before);
+    pacer.advance(step.waitMs ?? 0);
+    pacer.offer(done(0, 'to the north is a romantic town.', `${after} ${tail}`));
+    expect(pacer.advance(5_000).line).toBe(after);
+    expect(pacer.advance(7_000).line).toBe(tail);
   });
 
   it('counts characters for languages written without spaces and ignores empty output', () => {

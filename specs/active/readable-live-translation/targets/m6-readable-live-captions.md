@@ -66,7 +66,12 @@ Then dòng dịch chỉ nối dài thêm, giấu 2 từ cuối chưa chắc (4 c
 ### AC-9: Time to read the translation
 Given một câu dịch đang hiện và câu sau đã dịch xong
 When tới lượt câu sau
-Then câu đang hiện ở lại từ 0,8 tới 1,5 giây tùy số chữ mới (tối đa 1 giây khi còn câu khác chờ), phần cuối đang giấu được hiện trước khi chuyển câu, và dòng dịch không bao giờ chậm quá 3 câu.
+Then câu đang hiện ở lại từ 0,8 tới 1,5 giây tùy số chữ mới (tối đa 1 giây khi còn câu khác chờ), phần cuối đang giấu được hiện trước khi chuyển câu, và dòng dịch không bao giờ chậm quá 4 trang.
+
+### AC-10: Whole-sentence translation
+Given một câu nói dài tới 240 ký tự Latin, 90 ký tự Hàn hoặc 48 ký tự Nhật, Trung
+When câu được dịch
+Then cả câu được dịch một lần để không mất chủ ngữ; bản dịch dài hơn 130 ký tự (44 với tiếng viết liền) được chia trang ở dấu ngắt vế, hiện lần lượt từng trang và chỉ chiếu lại trang đã hiện khi bản cuối đổi chỗ nối giữa hai trang.
 
 ## Technical Constraints
 

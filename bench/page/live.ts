@@ -9,6 +9,8 @@ export interface ShownTranslation {
   readonly line: string;
   /** Phần lời gốc đã sinh ra dòng này. */
   readonly source: string;
+  /** Dòng này bắt đầu từ ký tự thứ mấy của cả bản dịch: lớn hơn 0 khi câu dài được chia trang. */
+  readonly offset: number;
 }
 
 /** Ghi lại lời gốc của từng bản dịch: app chỉ báo ra dòng dịch nên phải nghe ở chỗ gọi bộ dịch. */
@@ -32,12 +34,13 @@ function recordTranslations(sources: Map<string, string>): () => void {
   return () => Object.defineProperty(api, 'create', { configurable: true, value: original });
 }
 
-/** App có thể hiện thiếu phần cuối của bản nháp, nên tìm bản dịch gần nhất bắt đầu bằng dòng đó. */
-function findSource(sources: ReadonlyMap<string, string>, line: string): string {
+/** App có thể hiện thiếu phần cuối hoặc chỉ hiện một trang, nên tìm bản dịch gần nhất chứa dòng đó. */
+function findOrigin(sources: ReadonlyMap<string, string>, line: string): Pick<ShownTranslation, 'source' | 'offset'> {
   const exact = sources.get(line);
-  if (exact !== undefined) return exact;
+  if (exact !== undefined) return { source: exact, offset: 0 };
   const latestFirst = [...sources].reverse();
-  return latestFirst.find(([output]) => output.startsWith(line))?.[1] ?? '';
+  const match = latestFirst.find(([output]) => output.startsWith(line)) ?? latestFirst.find(([output]) => output.includes(line));
+  return match ? { source: match[1], offset: match[0].indexOf(line) } : { source: '', offset: 0 };
 }
 
 /** Nghe và dịch cùng lúc bằng đúng bộ dịch trực tiếp của app, ghi lại từng dòng dịch hiện ra. */
@@ -58,7 +61,7 @@ export async function translateLive(
   await listen((reply) => {
     if (reply.type !== 'transcript') return;
     translator.processTranscript(reply.transcript, (line) => {
-      shown.push({ at: (Date.now() - reply.startedAt) / 1_000, line, source: findSource(sources, line) });
+      shown.push({ at: (Date.now() - reply.startedAt) / 1_000, line, ...findOrigin(sources, line) });
     });
   });
   translator.dispose();

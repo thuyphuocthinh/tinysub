@@ -86,6 +86,18 @@ describe('bench/live translation', () => {
     expect(summary.delaySec).toBe(1);
   });
 
+  it('reads a long sentence shown in pages as one translation, not as rewrites', () => {
+    const source = 'The cat sat on the mat and it rains today';
+    const sentences = [{ text: source, vi: 'Mèo đã ngồi trên thảm và hôm nay trời mưa', whole: '', endSec: 2 }];
+    const pages = [
+      { at: 1, source, line: 'Mèo ngồi trên thảm', offset: 0 },
+      { at: 2, source, line: 'Mèo đã ngồi trên thảm', offset: 0 },
+      { at: 4, source, line: 'và hôm nay', offset: 22 },
+      { at: 5, source, line: 'và hôm nay trời mưa', offset: 23 },
+    ];
+    expect(summarizeLive(pages, sentences, 12)).toMatchObject({ chrF: 100, rewritesPerSentence: 1, linesPerSentence: 1 });
+  });
+
   it('flags a final translation that is replaced before anyone can read it', () => {
     const sentences = [
       { text: 'The cat sat on the mat', vi: 'Mèo đã ngồi trên thảm', whole: '', endSec: 2 },

@@ -11,6 +11,8 @@ const SAME_SENTENCE_OVERLAP = 0.5;
 const SEEN_SEC = 1;
 /** Bản trước đã có chừng này phần đầu của bản cuối thì coi như người xem đã đọc gần hết. */
 const NEARLY_FINAL = 0.7;
+/** Dòng mới bắt đầu xa hơn chừng này của dòng cũ thì là sang trang, không phải sửa chữ. */
+const PAGE_TURN = 0.4;
 
 const simplify = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 
@@ -32,6 +34,21 @@ export function groupDrafts(shown) {
   }
   return groups;
 }
+
+/** Câu dài hiện thành nhiều trang: gom các lần sửa của từng trang, trang sau bắt đầu xa hơn trong bản dịch. */
+export function splitPages(group) {
+  const pages = [];
+  for (const item of group) {
+    const offset = item.offset ?? 0;
+    const startsAfter = (page) => offset >= (page.at(-1).offset ?? 0) + PAGE_TURN * page.at(-1).line.length;
+    let same = null;
+    while (pages.length > 0 && !startsAfter(pages.at(-1))) same = pages.pop();
+    pages.push([...(same ?? []), item]);
+  }
+  return pages;
+}
+
+const finalText = (group) => splitPages(group).map((page) => page.at(-1).line).join(' ');
 
 /** Dòng dịch đang đọc mà chữ phía trước bị đổi, chứ không chỉ dài thêm. */
 function countRewrites(group) {
@@ -61,19 +78,19 @@ export function summarizeLive(shown, sentences, totalSec) {
   const groups = groupDrafts(shown);
   const perSentence = sentences.map(() => []);
   for (const group of groups) perSentence[findSentence(group, sentences)].push(group);
-  const finals = perSentence.map((items) => items.map((group) => group.at(-1).line).join(' '));
+  const finals = perSentence.map((items) => items.map(finalText).join(' '));
   const delays = perSentence.flatMap((items, i) => (items.length > 0 ? [Math.max(0, items.at(-1).at(-1).at - sentences[i].endSec)] : []));
   const speeds = groups.map((group, i) => {
     const until = groups[i + 1]?.[0].at ?? totalSec;
-    return group.at(-1).line.length / Math.max(0.1, until - group[0].at);
+    return finalText(group).length / Math.max(0.1, until - group[0].at);
   });
-  const vanished = groups.filter((group, i) => i + 1 < groups.length && groups[i + 1][0].at - finalShownAt(group) < SEEN_SEC);
+  const vanished = groups.filter((group, i) => i + 1 < groups.length && groups[i + 1][0].at - finalShownAt(splitPages(group).at(-1)) < SEEN_SEC);
   const score = (outputs) => round(chrF(outputs.map((output, i) => [output, sentences[i].vi])));
   return {
     chrF: score(finals),
     wholeSentenceChrF: score(sentences.map((item) => item.whole)),
     missing: finals.filter((line) => !line).length,
-    rewritesPerSentence: round(mean(perSentence.map((items) => items.reduce((sum, group) => sum + countRewrites(group), 0)))),
+    rewritesPerSentence: round(mean(perSentence.map((items) => items.reduce((sum, group) => sum + splitPages(group).reduce((count, page) => count + countRewrites(page), 0), 0)))),
     linesPerSentence: round(groups.length / sentences.length),
     delaySec: round(percentile(delays, 0.5)),
     tooFastPercent: round((100 * speeds.filter((speed) => speed > READABLE_CHARS_PER_SEC).length) / Math.max(1, groups.length), 0),
