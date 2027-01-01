@@ -107,4 +107,18 @@ describe('extension/live-translator', () => {
     }
     expect(lines).toEqual([`VI:${first}`, 'VI:Oh really']);
   });
+
+  it('replaces the previous line with a very short sentence without waiting for a pause', async () => {
+    const translator = new LiveSubtitleTranslator();
+    const lines: string[] = [];
+    const onLine = (line: string) => lines.push(line);
+    await translator.configure('en', 'vi', 'fast');
+    const first = 'The first sentence is here.';
+    translator.processTranscript(committed(first), onLine);
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    translator.processTranscript(committed(`${first} Very good.`), onLine);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(lines).toEqual([`VI:${first}`, 'VI:Very good.']);
+  });
 });

@@ -51,6 +51,7 @@ const KOREAN_LIMITS: SegmentLimits = { ...CJK_LIMITS, maxChars: 90 };
 export interface SentenceDraft {
   readonly id: number;
   readonly text: string;
+  /** Đã nói xong. Câu quá ngắn vẫn có thể được nối thêm câu sau. */
   readonly complete: boolean;
 }
 
@@ -137,6 +138,12 @@ function splitSegments(full: string, from: number, lang: string): readonly Segme
   return segments;
 }
 
+/** "Hay lắm.": quá ngắn nên còn chờ ghép với câu sau, nhưng đã được chốt thì là đã nói xong. */
+function isShortSentenceDone(segment: Segment, committedLength: number): boolean {
+  if (segment.end > committedLength) return false;
+  return TERMINAL_PUNCT_END_REGEX.test(segment.text) && isRealSentenceEnd(segment.text);
+}
+
 /** Câu vừa xong mà chỉ đổi dấu câu vẫn phải báo một lần, để dòng dịch biết đó là bản cuối. */
 function isFirstClose(segment: Segment, previous: EmittedMark, normalized: string): boolean {
   if (!segment.complete || previous.complete) return false;
@@ -182,7 +189,8 @@ export class LiveClauseTracker {
     const drafts: SentenceDraft[] = [];
     segments.forEach((segment, index) => {
       const isLast = index === segments.length - 1;
-      const draft = this.toDraft(segment, baseId + index, isLast, flushDraft);
+      const complete = segment.complete || isShortSentenceDone(segment, committed.length);
+      const draft = this.toDraft({ ...segment, complete }, baseId + index, isLast, flushDraft);
       if (draft) drafts.push(draft);
       if (segment.complete && segment.end <= committed.length) {
         this.moveAnchor(full, segment.end, baseId + index + 1);

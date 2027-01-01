@@ -148,4 +148,14 @@ describe('domain/live-clause-tracker (whole-sentence drafts)', () => {
     const next = stream.feed(partial('A brand new sentence follows it.'));
     expect(next.map((draft) => draft.text)).toEqual(['A brand new sentence follows it.']);
   });
+
+  it('reports a very short sentence as finished once it is committed, then joins it with the next', () => {
+    const stream = new StreamHarness();
+    expect(stream.feed(partial('Very good.')).at(-1)?.complete).toBe(false);
+    expect(stream.feed(commit('Very good.'))).toEqual([{ id: 0, text: 'Very good.', complete: true }]);
+    expect(stream.feed(partial('Now stand'))).toEqual([]);
+    expect(stream.feed(commit('Now stand up.'))).toEqual([
+      { id: 0, text: 'Very good. Now stand up.', complete: true },
+    ]);
+  });
 });
