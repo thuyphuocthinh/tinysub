@@ -63,6 +63,26 @@ Then:
 - All 4 UI states (**Loading**, **Empty** [no cues / no bookmarks / no search matches], **Success** with auto-scroll & live preview, **Error**) render clearly in plain Vietnamese without technical jargon.
 - `pnpm arch`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`, and `npx speckit-ai hygiene` pass with 0 errors and 0 warnings.
 
+### AC-6: Replay inside an embedded player of the same site
+Given video nằm trong khung nhúng cùng trang với tab
+When một câu được chốt
+Then câu đó mang mốc của video và bấm vào là tua được, không cần hỏi thêm quyền.
+
+### AC-7: Ask once for a player from another site
+Given phụ đề đang chạy và trình phát nằm trong khung nhúng của trang khác
+When người dùng mở tab "Trực tiếp"
+Then Side Panel hiện một thông báo nhỏ ghi tên trang đó, nói rõ quyền chỉ dùng để tua video, kèm nút "Cho phép" và "Để sau"; hộp hỏi của Chrome chỉ hiện sau khi bấm "Cho phép", và lần sau gặp lại trang đó thì không hỏi nữa.
+
+### AC-8: After the answer
+Given thông báo xin phép đang hiện
+When người dùng đồng ý
+Then các câu từ lúc đó trở đi tua được; câu ghi trước đó giữ nguyên và chú thích nói rõ vì sao chưa tua được. Nếu từ chối hoặc chọn "Để sau" thì phụ đề vẫn chạy bình thường và không hỏi lại trong phiên đó.
+
+### AC-9: No new permission at install
+Given người dùng cài hoặc cập nhật TinySub
+When Chrome hiện danh sách quyền
+Then không có quyền nào mới; phần chạy trong khung nhúng chỉ đọc vị trí và tua video, không đọc nội dung trang và không gửi gì ra ngoài.
+
 ## Technical Constraints
 
 - Pure domain logic (`src/domain/cue-builder.ts`, `src/domain/subtitle-exporter.ts`) must have zero Chrome API or React dependencies.
@@ -85,3 +105,4 @@ Then:
 - 2026-12-31 · m5-ux-reliability · Rà soát giao diện ngày 2026-12-31 (chụp 9 trạng thái Popup/Side Panel, đo Overlay bằng dữ liệu giả lập, đọc code) cho... · review: code, test · chi tiết: .history/2026-12-31-m5-ux-reliability
 - 2026-12-31 · m6-readable-live-captions · Người dùng thử ngày 2026-12-31 góp ý: các câu thoại dính vào nhau, chữ đang hiện bị sửa liên tục, câu cũ và câu mới đ... · review: code, test · chi tiết: .history/2026-12-31-m6-readable-live-captions
 - 2027-01-01 · m7-accurate-timing-and-search · Mốc trong lịch sử lấy theo lúc nhận diện xong nên trễ 1,7 tới 5,6 giây so với lúc câu được nói: bấm vào câu thì tua q... · review: code, test · chi tiết: .history/2027-01-01-m7-accurate-timing-and-search
+- 2027-01-01 · replay-on-embedded-players · Nhiều web phim nhúng trình phát từ một trang khác. TinySub vẫn ra phụ đề nhưng không với tới video bên trong, nên bấm... · review: code, test · chi tiết: .history/2027-01-01-replay-on-embedded-players

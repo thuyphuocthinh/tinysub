@@ -26,7 +26,7 @@ Phụ đề trực tiếp phải đọc kịp: mỗi lúc một câu, chữ đã
 ### AC-1: One sentence at a time
 Given lời nói gồm nhiều câu liên tiếp
 When câu mới bắt đầu
-Then câu vừa xong được giữ tới khi câu mới có ít nhất 3 từ, rồi được thay hẳn; hai câu không bao giờ hiện cùng lúc. Khoảng lặng từ 1,2 giây giữa hai từ cũng được coi là hết câu.
+Then câu vừa xong được giữ tới khi câu mới có ít nhất 3 từ, rồi được thay hẳn (khi hiện cả hai dòng thì theo thêm AC-12); hai câu gốc không bao giờ hiện cùng lúc. Khoảng lặng từ 1,2 giây giữa hai từ cũng được coi là hết câu.
 
 ### AC-2: Stable words
 Given ASR đoán lại cả câu nhiều lần
@@ -78,6 +78,31 @@ Given một câu nói dài tới 240 ký tự Latin, 90 ký tự Hàn hoặc 48 
 When câu được dịch
 Then cả câu được dịch một lần để không mất chủ ngữ; bản dịch dài hơn 130 ký tự (44 với tiếng viết liền) được chia trang ở dấu ngắt vế, hiện lần lượt từng trang và chỉ chiếu lại trang đã hiện khi bản cuối đổi chỗ nối giữa hai trang.
 
+### AC-12: Both lines in step
+Given phụ đề hiện cả dòng gốc lẫn dòng dịch
+When lời gốc sang câu mới mà dòng dịch còn ở câu cũ
+Then dòng gốc cũ được giữ tới khi dòng dịch sang câu mới, tối đa 0,8 giây; quá mức đó thì dòng gốc đi tiếp và dòng dịch cũ mờ đi cho tới khi có bản dịch mới. Dòng dịch không chậm thêm. Chế độ chỉ hiện dòng gốc không bị giữ.
+
+### AC-13: Text that fits the screen
+Given cỡ chữ người dùng đã chọn
+When video cao hơn 540px, kể cả toàn màn hình
+Then chữ và bề rộng khung to dần theo chiều cao video: gấp 1,6 lần ở 1080px và không quá 1,8 lần; video cao 540px trở xuống giữ đúng cỡ đã chọn; mỗi phần vẫn tối đa 2 dòng và khung không tràn khỏi video.
+
+### AC-14: Translation first
+Given phụ đề hiện cả hai dòng
+When có bản dịch
+Then dòng dịch dùng cỡ chữ đã chọn và nổi hơn dòng gốc; dòng gốc nằm trên, nhỏ và dịu hơn nhưng vẫn đạt tương phản 4,5:1. Khi không có bản dịch thì dòng gốc dùng cỡ đầy đủ.
+
+### AC-15: Readable on any scene
+Given kiểu chữ viền không có nền
+When cảnh phim rất sáng hoặc rất tối
+Then chữ có viền đen liền, dày theo cỡ chữ, nên vẫn tách khỏi cảnh phim.
+
+### AC-16: Position that follows the video
+Given người dùng đã kéo khung khỏi phụ đề có sẵn của phim
+When chuyển giữa khung nhỏ và toàn màn hình, hoặc tải lại trang
+Then khung nằm ở cùng vị trí tương đối trên video; vị trí đã lưu từ bản cũ không bị mất và khung luôn nằm trong video.
+
 ## Technical Constraints
 
 - Phần chọn chữ để hiện nằm trong `src/domain`, không phụ thuộc trình duyệt và có test riêng.
@@ -99,3 +124,4 @@ Then cả câu được dịch một lần để không mất chủ ngữ; bản
 - 2027-01-01 · m7-accurate-timing-and-search · Mốc trong lịch sử lấy theo lúc nhận diện xong nên trễ 1,7 tới 5,6 giây so với lúc câu được nói: bấm vào câu thì tua q... · review: code, test · chi tiết: .history/2027-01-01-m7-accurate-timing-and-search
 - 2027-01-01 · keep-every-spoken-sentence · Trên video thật, phụ đề tiếng Nhật mất khoảng 18% lời. Bộ nhận diện giải mã lại toàn bộ phần chưa chốt mỗi lần nghe t... · review: code, test · forced: baseline · chi tiết: .history/2027-01-01-keep-every-spoken-sentence
 - 2027-01-01 · readable-live-translation · Khi đo bằng video thật, bản dịch hoàn chỉnh của nhiều câu chỉ hiện khoảng 0,1 giây rồi bị câu sau đè lên, và chữ đang... · review: code, test · forced: baseline · chi tiết: .history/2027-01-01-readable-live-translation
+- 2027-01-01 · comfortable-bilingual-viewing · Rà ngày 2027-01-01, bằng 24 đoạn lời nói đã ghi lại và ảnh chụp bản build 0.3.4 trên cảnh giả lập: · review: code, test · chi tiết: .history/2027-01-01-comfortable-bilingual-viewing
