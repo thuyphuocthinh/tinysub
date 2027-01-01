@@ -54,6 +54,11 @@ Then:
 - The popup uses a refined Neutral Slate + Teal Light/Dark theme with zero raw `<select>` or `<input type="range">` controls: a keyboard-accessible custom language picker (search + Arrow/Enter/Escape + checkmark), segmented pill buttons for font size (`16` / `20` / `24` / `28`) and backdrop style (`glass` / `solid` / `outline`).
 - Exactly one icon (Play OR Stop) renders on the primary action button (`[hidden] { display: none !important; }`), loading displays plain `"Đang tải…"` copy with zero technical jargon, and all settings persist in `chrome.storage.local`.
 
+### AC-6: Quiet Audio Stays Readable
+Given the captured speech is quieter than about -30 dBFS (a quiet recording or a low player volume)
+When audio is prepared for language detection and live recognition
+Then only the copy sent to the recogniser is raised towards -30 dBFS, by at most 40 dB and no faster than 20 dB per second, drops at once when the speech gets louder, and is left untouched at normal volume or when it is quieter than -80 dBFS; what the user hears never changes.
+
 ## Technical Constraints
 
 - Extension UI surfaces (`src/ui/` — Popup and future M2–M4 Side Panel) use **React 19 + Tailwind CSS v4 + Lucide** with reusable primitives under `src/ui/components/` (`Select`, `SegmentedGroup`, `Button`, `InlineAlert`); ESLint bans raw `<select>` and `<input type="range">` outside `src/ui/components/**`.
@@ -76,3 +81,4 @@ Then:
 - 2026-12-31 · m1-ui-polish-and-video-anchor · Qua kiểm thử thực tế trên YouTube, bản M1 đầu tiên gặp 4 vấn đề UI/UX rõ rệt: · review: code, test · chi tiết: .history/2026-12-31-m1-ui-polish-and-video-anchor
 - 2026-12-31 · m5-ux-reliability · Rà soát giao diện ngày 2026-12-31 (chụp 9 trạng thái Popup/Side Panel, đo Overlay bằng dữ liệu giả lập, đọc code) cho... · review: code, test · chi tiết: .history/2026-12-31-m5-ux-reliability
 - 2026-12-31 · m6-readable-live-captions · Người dùng thử ngày 2026-12-31 góp ý: các câu thoại dính vào nhau, chữ đang hiện bị sửa liên tục, câu cũ và câu mới đ... · review: code, test · chi tiết: .history/2026-12-31-m6-readable-live-captions
+- 2027-01-01 · hear-quiet-videos · Khi video nhỏ tiếng hoặc người dùng vặn nhỏ âm lượng của video, bộ nhận diện bỏ mất lời. Giảm âm lượng 10 lần làm lỗi... · review: code, test · chi tiết: .history/2027-01-01-hear-quiet-videos

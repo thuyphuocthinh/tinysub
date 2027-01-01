@@ -3,9 +3,10 @@
 ## Code Review
 
 - **AC-1, AC-2, AC-3, AC-4, AC-5, AC-6, AC-7**: không đổi; test cũ vẫn qua.
-- **AC-8**: `TranslationPacer` giấu phần cuối bản nháp, chỉ nối dài, viết lại khi hai bản nháp khớp nhau, khi hết câu hoặc khi ngừng nói. Có test cho từng trường hợp và cho tiếng viết liền.
-- **AC-9**: câu đang hiện được giữ theo số chữ mới; phần cuối đang giấu hiện trước khi sang câu sau; tối đa 4 trang chờ. Có test.
-- **AC-10**: câu gốc không còn bị cắt ở 140 ký tự Latin hay 48 ký tự Hàn; `splitPages` chia bản dịch dài thành trang, pacer hiện lần lượt từng trang. Có test cho chỗ ngắt, câu Hàn dài và hai trường hợp bản cuối đổi chỗ nối trang.
+- **AC-8**: làm ở spec `keep-every-spoken-sentence`; test cũ vẫn qua.
+- **AC-9**: `TranslationPacer` giấu phần cuối bản nháp, chỉ nối dài, viết lại khi hai bản nháp khớp nhau, khi hết câu hoặc khi ngừng nói. Có test cho từng trường hợp và cho tiếng viết liền.
+- **AC-10**: câu đang hiện được giữ theo số chữ mới; phần cuối đang giấu hiện trước khi sang câu sau; tối đa 4 trang chờ. Có test.
+- **AC-11**: câu gốc không còn bị cắt ở 140 ký tự Latin hay 48 ký tự Hàn; `splitPages` chia bản dịch dài thành trang, pacer hiện lần lượt từng trang. Có test cho chỗ ngắt, câu Hàn dài và hai trường hợp bản cuối đổi chỗ nối trang.
 - Câu đang chờ bị hủy khi tắt dịch hoặc đổi ngôn ngữ, có test.
 - Lỗi gặp khi làm: bộ nhận diện gộp hai câu làm số thứ tự lùi, khiến câu gộp bị bỏ. Đã khớp lại theo nội dung, có test.
 - Một test cũ của tracker được đổi có chủ ý: câu vừa xong nay được báo thêm một lần dù chỉ đổi dấu câu.
@@ -28,7 +29,7 @@ Mô phỏng trên 20 video thật chưa dùng để chỉnh, cũ → mới:
 | Đổi chữ mỗi phút | 19 → 10,4 | 14,2 → 12 | 16,8 → 12,1 | 10,7 → 8,6 |
 | Bản cuối vụt mất | 36% → 14% | 29% → 9% | 42% → 4% | 49% → 16% |
 
-### Dịch trọn câu (AC-10)
+### Dịch trọn câu (AC-11)
 
 Chấm mù theo nghĩa trên 301 đoạn: 256 đoạn giống hệt, 45 đoạn khác nhau. Người chấm là một AI không biết bản nào cũ, bản nào mới. Cũ → mới, trên 45 đoạn khác nhau:
 

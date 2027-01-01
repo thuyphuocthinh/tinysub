@@ -17,4 +17,4 @@
 
 - [x] Test cho đồng hồ âm thanh, vị trí video, ghi mốc và tìm kiếm
 - [x] Đo mốc thời gian trên extension thật
-- [ ] Người dùng xác nhận bản 0.3.2
+- [x] Người dùng xác nhận trên video thật (2027-01-01)

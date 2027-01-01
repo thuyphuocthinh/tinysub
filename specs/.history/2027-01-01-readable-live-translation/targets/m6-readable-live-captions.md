@@ -58,17 +58,22 @@ Given người dùng tạo phụ đề từ tệp
 When nhận diện
 Then dùng chế độ tìm kỹ (beam 4); phụ đề trực tiếp vẫn dùng chế độ nhanh để không tăng độ trễ.
 
-### AC-8: Readable live translation
+### AC-8: No lost Japanese speech
+Given người nói tiếng Nhật nói liên tục, gần như không nghỉ
+When phần chưa chốt dài từ 4 giây
+Then TinySub chốt phần đó ở chỗ nghỉ rõ, chậm nhất ở giây thứ 11, và nghe tiếp ngay mà không lệch mốc thời gian; khi chưa có chữ nào thì không cắt. Máy không phải xử lý nhiều hơn trước. Các tiếng khác không bị cắt thêm.
+
+### AC-9: Readable live translation
 Given bản dịch của một câu được làm lại nhiều lần trong lúc câu đang được nói
 When bản nháp mới về
 Then dòng dịch chỉ nối dài thêm, giấu 2 từ cuối chưa chắc (4 chữ với tiếng viết liền); chữ đã hiện chỉ bị viết lại khi hai bản nháp liên tiếp khớp nhau, khi hết câu hoặc khi người nói ngừng khoảng 2,2 giây.
 
-### AC-9: Time to read the translation
+### AC-10: Time to read the translation
 Given một câu dịch đang hiện và câu sau đã dịch xong
 When tới lượt câu sau
 Then câu đang hiện ở lại từ 0,8 tới 1,5 giây tùy số chữ mới (tối đa 1 giây khi còn câu khác chờ), phần cuối đang giấu được hiện trước khi chuyển câu, và dòng dịch không bao giờ chậm quá 4 trang.
 
-### AC-10: Whole-sentence translation
+### AC-11: Whole-sentence translation
 Given một câu nói dài tới 240 ký tự Latin, 90 ký tự Hàn hoặc 48 ký tự Nhật, Trung
 When câu được dịch
 Then cả câu được dịch một lần để không mất chủ ngữ; bản dịch dài hơn 130 ký tự (44 với tiếng viết liền) được chia trang ở dấu ngắt vế, hiện lần lượt từng trang và chỉ chiếu lại trang đã hiện khi bản cuối đổi chỗ nối giữa hai trang.
@@ -91,3 +96,5 @@ Then cả câu được dịch một lần để không mất chủ ngữ; bản
 
 <!-- Lines are appended by `speckit-ai done`. Do not edit by hand. -->
 - 2026-12-31 · m6-readable-live-captions · Người dùng thử ngày 2026-12-31 góp ý: các câu thoại dính vào nhau, chữ đang hiện bị sửa liên tục, câu cũ và câu mới đ... · review: code, test · chi tiết: .history/2026-12-31-m6-readable-live-captions
+- 2027-01-01 · m7-accurate-timing-and-search · Mốc trong lịch sử lấy theo lúc nhận diện xong nên trễ 1,7 tới 5,6 giây so với lúc câu được nói: bấm vào câu thì tua q... · review: code, test · chi tiết: .history/2027-01-01-m7-accurate-timing-and-search
+- 2027-01-01 · keep-every-spoken-sentence · Trên video thật, phụ đề tiếng Nhật mất khoảng 18% lời. Bộ nhận diện giải mã lại toàn bộ phần chưa chốt mỗi lần nghe t... · review: code, test · forced: baseline · chi tiết: .history/2027-01-01-keep-every-spoken-sentence

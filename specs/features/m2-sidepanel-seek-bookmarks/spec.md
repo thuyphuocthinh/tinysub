@@ -38,7 +38,7 @@ Given TinyASR emits streaming `commit` / `replace` / `partial` events in `offscr
 When `background.ts` receives committed text chunks for an active tab
 Then:
 - `src/domain/cue-builder.ts` merges short consecutive non-terminal fragments into readable sentence cues (≤ 110 chars) while preserving the earliest `startSec` and updated `endSec`.
-- `background.ts` queries the active tab's `<video>`/`<audio>` `currentTime` via `OVERLAY_GET_VIDEO_TIME` (falling back gracefully to session elapsed time with `seekable: false` when no media element exists) and persists the session transcript in `chrome.storage.session` so Side Panel updates reactively via `chrome.storage.onChanged` and survives Service Worker sleep. Restarting subtitles resumes or archives the previous session instead of erasing it (see `m5-ux-reliability` AC-1).
+- `background.ts` queries the active tab's `<video>`/`<audio>` position at the moment each line was spoken via `OVERLAY_GET_VIDEO_TIMES` (see `m7-accurate-timing-and-search` AC-1; falling back gracefully to session elapsed time with `seekable: false` when no media element exists) and persists the session transcript in `chrome.storage.session` so Side Panel updates reactively via `chrome.storage.onChanged` and survives Service Worker sleep. Restarting subtitles resumes or archives the previous session instead of erasing it (see `m5-ux-reliability` AC-1).
 
 ### AC-3: Click-to-Seek & `Alt+B` Bookmark Shortcut With Visual Confirmation
 Given committed cues exist in the active session
@@ -84,3 +84,4 @@ Then:
 - 2026-12-31 · m2-sidepanel-seek-bookmarks · Live subtitles disappear once spoken. Viewers watching long lectures, talks, or meetings need a persistent Side Panel... · review: code, test · chi tiết: .history/2026-12-31-m2-sidepanel-seek-bookmarks
 - 2026-12-31 · m5-ux-reliability · Rà soát giao diện ngày 2026-12-31 (chụp 9 trạng thái Popup/Side Panel, đo Overlay bằng dữ liệu giả lập, đọc code) cho... · review: code, test · chi tiết: .history/2026-12-31-m5-ux-reliability
 - 2026-12-31 · m6-readable-live-captions · Người dùng thử ngày 2026-12-31 góp ý: các câu thoại dính vào nhau, chữ đang hiện bị sửa liên tục, câu cũ và câu mới đ... · review: code, test · chi tiết: .history/2026-12-31-m6-readable-live-captions
+- 2027-01-01 · m7-accurate-timing-and-search · Mốc trong lịch sử lấy theo lúc nhận diện xong nên trễ 1,7 tới 5,6 giây so với lúc câu được nói: bấm vào câu thì tua q... · review: code, test · chi tiết: .history/2027-01-01-m7-accurate-timing-and-search
