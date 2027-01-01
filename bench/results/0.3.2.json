@@ -1,0 +1,83 @@
+{
+  "version": "0.3.2",
+  "environment": {
+    "chrome": "Chrome/159.0.8154.113",
+    "cores": 16,
+    "platform": "win32",
+    "clips": 20
+  },
+  "results": {
+    "recognition": {
+      "vi": {
+        "unit": "WER",
+        "errorPercent": 5.8,
+        "clips": 20
+      },
+      "en": {
+        "unit": "WER",
+        "errorPercent": 6.3,
+        "clips": 20
+      },
+      "ja": {
+        "unit": "CER",
+        "errorPercent": 6.6,
+        "clips": 20
+      },
+      "ko": {
+        "unit": "CER",
+        "errorPercent": 2.6,
+        "clips": 20
+      },
+      "zh-Hans": {
+        "unit": "CER",
+        "errorPercent": 9.1,
+        "clips": 20
+      }
+    },
+    "latency": {
+      "vi": {
+        "medianSec": 2.17,
+        "p90Sec": 4.4,
+        "rewrites": 1,
+        "words": 64,
+        "cpuMs": 229
+      },
+      "en": {
+        "medianSec": 1.55,
+        "p90Sec": 2.8,
+        "rewrites": 9,
+        "words": 70,
+        "cpuMs": 227
+      }
+    },
+    "timing": {
+      "linesFound": 4,
+      "linesPlayed": 4,
+      "startErrorMeanSec": 0.17,
+      "startErrorMaxSec": 0.32,
+      "endErrorMeanSec": 0.35
+    },
+    "translation": {
+      "en": {
+        "chrF": 59.7,
+        "sentences": 100,
+        "heardLossPoints": 7.2
+      },
+      "ja": {
+        "chrF": 46.5,
+        "sentences": 100,
+        "heardLossPoints": 7.1
+      },
+      "ko": {
+        "chrF": 46.9,
+        "sentences": 100,
+        "heardLossPoints": 2.8
+      },
+      "zh-Hans": {
+        "chrF": 49.2,
+        "sentences": 100,
+        "heardLossPoints": 5.7
+      }
+    }
+  }
+}

@@ -100,6 +100,7 @@ pnpm build
 | `pnpm typecheck` | Strict TypeScript type-checking (`tsc --noEmit`) |
 | `pnpm lint` | ESLint checks (zero `any`, zero `@ts-ignore`, shared UI kit enforcement) |
 | `pnpm test` | Run Vitest unit test suite (domain, WASM bridges, file mode, translators) |
+| `pnpm bench` | Measure recognition, latency, timing and translation quality on fixed sentences ([details](bench/README.md)) |
 | `pnpm build` | Dual-pass Vite 6 production build into `dist/` |
 | `pnpm icons` | Regenerate extension icon PNGs (`16`, `48`, `128`) |
 
@@ -111,6 +112,7 @@ pnpm build
 ├── public/                 # Manifest V3 config & static icons
 ├── scripts/                # Dual-pass Vite build script & icon generator
 ├── docs/                   # Architecture & engineering documentation
+├── bench/                  # Quality benchmark (`pnpm bench`) & results per version
 ├── design-system/          # TinySub UI/UX design tokens & guidelines
 ├── specs/                  # Spec-Driven Development (SDD) specs & lessons
 └── src/
