@@ -207,8 +207,8 @@ class SubtitleOverlayController {
     this.dom.box.dataset.bilingual = String(vis.bilingual);
     this.dom.statusEl.hidden = true;
     this.dom.textWrap.hidden = !vis.showOriginal;
-    const { caption, stale } = this.pairing.resolve(payload, vis.bilingual);
-    this.dom.box.dataset.stale = String(stale);
+    const caption = payload.liveLine || payload.committedLine;
+    this.dom.box.dataset.stale = String(this.pairing.isStale(caption, payload, vis.bilingual));
     this.dom.captionEl.textContent = vis.showOriginal ? caption : '';
     this.dom.translatedEl.textContent = vis.showTranslated ? cleanTrans : '';
     this.dom.translatedEl.hidden = !vis.showTranslated;
@@ -291,7 +291,7 @@ class SubtitleOverlayController {
     if (!this.dom) return;
     const { dataset } = this.dom.box;
     if (!idle && dataset.idle === 'true') this.releaseStableSize();
-    // Im lặng lâu rồi nói tiếp: không giữ lại câu cũ nữa.
+    // Im lặng lâu rồi nói tiếp: tính lại từ đầu.
     if (idle) this.pairing.reset();
     dataset.idle = String(idle);
   }

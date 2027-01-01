@@ -1,30 +1,26 @@
-import { BilingualSync } from '../domain/bilingual-sync';
+import { TranslationLag } from '../domain/bilingual-sync';
 import type { SubtitleDisplayPayload } from '../domain/tinyasr.types';
 
-/** Hiện cả hai dòng thì dòng gốc chờ dòng dịch một chút để cùng sang câu mới. */
+/** Khi hiện cả hai dòng: dòng dịch ở lại câu cũ quá lâu thì cần làm mờ. */
 export class OverlayPairing {
-  private readonly sync = new BilingualSync();
+  private readonly lag = new TranslationLag();
   private timer: number | null = null;
 
-  /** `onDue`: đã chờ đủ, vẽ lại dù chưa có chữ mới. */
+  /** `onDue`: đã tới lúc làm mờ, vẽ lại dù chưa có chữ mới. */
   constructor(private readonly onDue: () => void) {}
 
-  resolve(
-    payload: SubtitleDisplayPayload,
-    bilingual: boolean,
-  ): { readonly caption: string; readonly stale: boolean } {
+  isStale(caption: string, payload: SubtitleDisplayPayload, bilingual: boolean): boolean {
     this.clearTimer();
-    const caption = payload.liveLine || payload.committedLine;
     const translation = bilingual ? (payload.translatedLine ?? '') : '';
     const lines = { caption, translation, source: payload.translatedFrom ?? '' };
-    const next = this.sync.advance(lines, performance.now());
-    if (next.waitMs !== null) this.timer = window.setTimeout(this.onDue, next.waitMs);
-    return next;
+    const { stale, waitMs } = this.lag.check(lines, performance.now());
+    if (waitMs !== null) this.timer = window.setTimeout(this.onDue, waitMs);
+    return stale;
   }
 
   reset(): void {
     this.clearTimer();
-    this.sync.reset();
+    this.lag.reset();
   }
 
   private clearTimer(): void {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BilingualSync, isTranslationBehind } from '../bilingual-sync';
+import { isTranslationBehind, TranslationLag } from '../bilingual-sync';
 
 const FIRST = { caption: 'The brain does not care', translation: 'Não không quan tâm', source: 'The brain does not care.' };
 const AHEAD = { ...FIRST, caption: 'So try it again tomorrow' };
@@ -15,28 +15,20 @@ describe('domain/bilingual-sync', () => {
     expect(isTranslationBehind('Hello there', '')).toBe(false);
   });
 
-  it('holds the old original line until the translation moves on', () => {
-    const sync = new BilingualSync();
-    expect(sync.advance(FIRST, 0)).toEqual({ caption: FIRST.caption, stale: false, waitMs: null });
-    expect(sync.advance(AHEAD, 1_000)).toEqual({ caption: FIRST.caption, stale: false, waitMs: 800 });
-    expect(sync.advance(CAUGHT_UP, 1_500)).toEqual({ caption: CAUGHT_UP.caption, stale: false, waitMs: null });
+  it('dims the old translation only when it stays behind for 0.8 seconds', () => {
+    const lag = new TranslationLag();
+    expect(lag.check(FIRST, 0)).toEqual({ stale: false, waitMs: null });
+    expect(lag.check(AHEAD, 1_000)).toEqual({ stale: false, waitMs: 800 });
+    expect(lag.check({ ...AHEAD, caption: 'And then tell me about it' }, 1_800)).toEqual({ stale: true, waitMs: null });
+    expect(lag.check(CAUGHT_UP, 2_100)).toEqual({ stale: false, waitMs: null });
   });
 
-  it('never holds longer than 0.8 seconds, then marks the old translation', () => {
-    const sync = new BilingualSync();
-    sync.advance(FIRST, 0);
-    sync.advance(AHEAD, 1_000);
-    expect(sync.advance(AHEAD, 1_800)).toEqual({ caption: AHEAD.caption, stale: true, waitMs: null });
-    const nextSentence = { ...AHEAD, caption: 'And then tell me about it' };
-    expect(sync.advance(nextSentence, 2_000)).toMatchObject({ caption: nextSentence.caption, stale: true });
-    expect(sync.advance(CAUGHT_UP, 2_100).stale).toBe(false);
-  });
-
-  it('does not delay the original line without a translation or right after a pause', () => {
-    const sync = new BilingualSync();
-    sync.advance({ ...FIRST, translation: '' }, 0);
-    expect(sync.advance({ ...AHEAD, translation: '' }, 100).caption).toBe(AHEAD.caption);
-    sync.reset();
-    expect(sync.advance(AHEAD, 200)).toMatchObject({ caption: AHEAD.caption, stale: true });
+  it('does not dim when the translation arrives in time, or when there is none', () => {
+    const lag = new TranslationLag();
+    lag.check(AHEAD, 0);
+    expect(lag.check(CAUGHT_UP, 700).stale).toBe(false);
+    expect(lag.check(AHEAD, 900).waitMs).toBe(800);
+    lag.reset();
+    expect(lag.check({ ...AHEAD, translation: '' }, 5_000)).toEqual({ stale: false, waitMs: null });
   });
 });

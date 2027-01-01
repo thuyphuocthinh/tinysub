@@ -1,8 +1,9 @@
-/** Giữ dòng gốc và dòng dịch cùng nói về một câu: dòng gốc chờ một chút khi bản dịch chưa kịp. */
+/** Báo khi dòng dịch đang hiện thuộc về câu trước. Dòng gốc không bao giờ chờ dòng dịch. */
 
 import { getOverlapRatio } from './text-overlap';
 
-const MAX_HOLD_MS = 800;
+/** Bản dịch thường tới trong khoảng này; làm mờ sớm hơn thì dòng dịch chớp ở mỗi câu. */
+const STALE_AFTER_MS = 800;
 
 export interface BilingualLines {
   readonly caption: string;
@@ -11,11 +12,9 @@ export interface BilingualLines {
   readonly source: string;
 }
 
-export interface SyncedCaption {
-  readonly caption: string;
-  /** Dòng dịch đang hiện thuộc về câu trước. */
+export interface TranslationLagState {
   readonly stale: boolean;
-  /** Đang giữ dòng gốc cũ: gọi lại sau chừng này. */
+  /** Chưa tới lúc làm mờ: kiểm tra lại sau chừng này. */
   readonly waitMs: number | null;
 }
 
@@ -24,23 +23,20 @@ export function isTranslationBehind(caption: string, source: string): boolean {
   return getOverlapRatio(caption, source) === 0;
 }
 
-export class BilingualSync {
-  private shown = '';
+export class TranslationLag {
   private behindSinceMs: number | null = null;
 
   reset(): void {
-    this.shown = '';
     this.behindSinceMs = null;
   }
 
-  advance({ caption, translation, source }: BilingualLines, nowMs: number): SyncedCaption {
-    const isBehind = translation !== '' && isTranslationBehind(caption, source);
-    this.behindSinceMs = isBehind ? (this.behindSinceMs ?? nowMs) : null;
-    const waitMs = MAX_HOLD_MS - (nowMs - (this.behindSinceMs ?? nowMs));
-    if (isBehind && this.shown && waitMs > 0) {
-      return { caption: this.shown, stale: false, waitMs: Math.ceil(waitMs) };
+  check({ caption, translation, source }: BilingualLines, nowMs: number): TranslationLagState {
+    if (translation === '' || !isTranslationBehind(caption, source)) {
+      this.behindSinceMs = null;
+      return { stale: false, waitMs: null };
     }
-    this.shown = caption;
-    return { caption, stale: isBehind, waitMs: null };
+    this.behindSinceMs ??= nowMs;
+    const waitMs = STALE_AFTER_MS - (nowMs - this.behindSinceMs);
+    return waitMs > 0 ? { stale: false, waitMs: Math.ceil(waitMs) } : { stale: true, waitMs: null };
   }
 }

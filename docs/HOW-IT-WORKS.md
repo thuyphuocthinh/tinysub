@@ -127,7 +127,7 @@ Dịch xong chưa chắc hiện ngay. Dòng dịch đi qua một bước giữ n
 - **Chỉ nối dài dòng đang hiện.** Chữ đã hiện chỉ bị viết lại khi hai bản nháp liên tiếp khớp nhau, hoặc khi hết câu.
 - **Giữ câu đang hiện 0,8–1,5 giây** rồi mới sang câu sau, tính theo số chữ mới. Khi nhiều câu đang chờ thì giữ tối đa 1 giây, và chỉ cho chờ tối đa 4 trang.
 - **Bản dịch dài thì chia trang**, mỗi trang tối đa 130 ký tự để vừa 2 dòng. Nhờ vậy câu gốc được dịch trọn, không bị cắt đôi rồi dịch từng nửa.
-- **Hai dòng đi cùng nhau.** Lời gốc sang câu mới mà bản dịch chưa kịp thì dòng gốc chờ tối đa 0,8 giây. Quá mức đó thì dòng gốc đi tiếp, dòng dịch cũ mờ đi.
+- **Hai dòng đi cùng nhau.** Lời gốc luôn hiện ngay, không chờ bản dịch. Dòng dịch còn ở câu cũ quá 0,8 giây thì mờ đi cho tới khi có bản dịch mới.
 
 Chữ to dần theo chiều cao video, gấp 1,6 lần ở 1080p. Chỗ đã kéo khung được nhớ theo tỉ lệ video, nên vào toàn màn hình vẫn đúng chỗ.
 
