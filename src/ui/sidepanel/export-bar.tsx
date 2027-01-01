@@ -1,6 +1,7 @@
-import { Download, Trash2 } from 'lucide-react';
+import { Download, NotebookText, Trash2 } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { getMessages } from '../../domain/i18n';
+import { exportToStudySheet } from '../../domain/study-sheet';
 import { exportToMarkdown, exportToSrt, exportToVtt } from '../../domain/subtitle-exporter';
 import type { AppLocale, TranscriptCue } from '../../domain/tinyasr.types';
 import { Button } from '../components/button';
@@ -15,7 +16,7 @@ export interface ExportBarProps {
   readonly onDelete?: () => void;
 }
 
-function buildFilename(title: string, ext: 'srt' | 'vtt' | 'md'): string {
+function buildFilename(title: string, ext: 'srt' | 'vtt' | 'md' | 'html'): string {
   const slug = title
     .toLowerCase()
     .replace(/[^a-z0-9\u00c0-\u1ef9]+/gi, '-')
@@ -54,6 +55,36 @@ function ShortcutHint(props: { readonly locale: AppLocale; readonly count: numbe
   );
 }
 
+/** Nút chính: tệp ôn tập ai cũng mở được; các đuôi tệp bên dưới dành cho trình phát và ghi chú. */
+function StudySheetButton(props: {
+  readonly cues: readonly TranscriptCue[];
+  readonly title: string;
+  readonly locale: AppLocale;
+}): ReactElement {
+  const { cues, title, locale } = props;
+  const { history, sidepanel } = getMessages(locale);
+  const handleClick = (): void => {
+    const sheet = exportToStudySheet(cues, {
+      title: title || history.untitled,
+      locale,
+      labels: {
+        time: history.columnTime,
+        original: history.columnOriginal,
+        translation: history.columnTranslation,
+        pinned: history.pinnedLine,
+        lineCount: sidepanel.cueCount(cues.length),
+      },
+    });
+    downloadTextFile(sheet, buildFilename(title, 'html'), 'text/html');
+  };
+  return (
+    <Button variant="soft" size="sm" fullWidth disabled={cues.length === 0} onClick={handleClick} title={history.studySheetHint}>
+      <NotebookText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      <span>{history.studySheet}</span>
+    </Button>
+  );
+}
+
 export function ExportBar({
   cues,
   title,
@@ -83,6 +114,7 @@ export function ExportBar({
     <footer className="flex flex-col gap-2 border-t border-border-subtle bg-surface-card px-3.5 py-2.5">
       {showShortcutHint && <ShortcutHint locale={locale} count={targetCues.length} />}
 
+      <StudySheetButton cues={targetCues} title={title} locale={locale} />
       <div className={cn('grid gap-1.5', onDelete ? 'grid-cols-[1fr_1fr_1fr_auto]' : 'grid-cols-3')}>
         <Button variant="secondary" size="sm" className="min-w-0 px-2" disabled={disabled} onClick={handleSrt}>
           <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

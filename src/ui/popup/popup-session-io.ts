@@ -2,13 +2,16 @@ import { resolveLocale } from '../../domain/i18n';
 import {
   DEFAULT_SETTINGS,
   isRunningStatus,
+  type PackRequest,
   type RuntimeMessage,
   type SubtitleSessionStatus,
   type TabSessionSnapshot,
   type TinySubSettings,
+  type TranslationState,
 } from '../../domain/tinyasr.types';
 import {
   resolveSubtitleDisplayMode,
+  resolveTranslateTo,
   resolveTranslationMode,
 } from '../../domain/translation-policy';
 
@@ -56,18 +59,38 @@ export async function sendBackground<T>(
   return chrome.runtime.sendMessage(message) as Promise<T>;
 }
 
+/** Phần chạy nền tải gói thay, để đóng Popup không làm hỏng việc tải. Gọi trong user click. */
+export async function requestTranslationPack(request: PackRequest): Promise<TranslationState> {
+  try {
+    await sendBackground({ target: 'background', type: 'OPEN_OFFSCREEN' });
+    const message: RuntimeMessage = { target: 'offscreen', type: 'OFFSCREEN_PREPARE_PACK', ...request };
+    const response = (await chrome.runtime.sendMessage(message)) as { state?: TranslationState } | undefined;
+    return response?.state ?? 'unavailable';
+  } catch (error: unknown) {
+    console.warn('[TinySub popup] Translation pack request failed:', error);
+    return 'unavailable';
+  }
+}
+
 export async function readSavedSettings(): Promise<TinySubSettings> {
   const stored = await chrome.storage.local.get(SETTINGS_STORAGE_KEY);
   const saved = stored[SETTINGS_STORAGE_KEY] as Partial<TinySubSettings> | undefined;
+  const locale = resolveLocale(saved?.locale);
   return {
-    locale: resolveLocale(saved?.locale),
+    locale,
     lang: saved?.lang ?? DEFAULT_SETTINGS.lang,
-    translateTo: saved?.translateTo ?? DEFAULT_SETTINGS.translateTo,
+    translateTo: resolveTranslateTo(saved, locale),
     translationMode: resolveTranslationMode(saved?.translationMode),
     displayMode: resolveSubtitleDisplayMode(saved?.displayMode),
     fontSizePx: snapFontSizeToPreset(saved?.fontSizePx ?? DEFAULT_SETTINGS.fontSizePx),
     backdrop: saved?.backdrop ?? DEFAULT_SETTINGS.backdrop,
   };
+}
+
+/** Chưa lưu cài đặt lần nào: các lựa chọn đang hiện đều là mặc định. */
+export async function isFirstUse(): Promise<boolean> {
+  const stored = await chrome.storage.local.get(SETTINGS_STORAGE_KEY);
+  return stored[SETTINGS_STORAGE_KEY] === undefined;
 }
 
 export function isRunningOnTab(snapshot: TabSessionSnapshot, activeTabId: number | null): boolean {

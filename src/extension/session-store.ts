@@ -167,21 +167,21 @@ export function toggleSessionCueBookmark(cueId: string): Promise<void> {
   return updateCues(cueId, (cues) => toggleCueBookmark(cues, cueId));
 }
 
+export function pinSessionCue(cueId: string): Promise<void> {
+  return updateCues(cueId, (cues) =>
+    cues.map((cue) => (cue.id === cueId ? { ...cue, bookmarked: true } : cue)),
+  );
+}
+
 export function bookmarkSessionLatestCue(): Promise<{
-  readonly record: SessionTranscriptRecord;
   readonly changed: boolean;
-  readonly hasCue: boolean;
+  readonly cue: TranscriptCue | null;
 }> {
   return enqueue(async () => {
     const current = await readSessionTranscript();
     const result = bookmarkLatestCue(current.cues);
-    const next: SessionTranscriptRecord = { ...current, cues: result.cues };
-    if (result.changed) await writeSessionTranscript(next);
-    return {
-      record: next,
-      changed: result.changed,
-      hasCue: result.bookmarkedCue !== null,
-    };
+    if (result.changed) await writeSessionTranscript({ ...current, cues: result.cues });
+    return { changed: result.changed, cue: result.bookmarkedCue };
   });
 }
 

@@ -155,4 +155,24 @@ describe('extension/offscreen-runner', () => {
     vi.advanceTimersByTime(60_000);
     expect(pings()).toBe(3);
   });
+
+  it('starts translating by itself once the missing pack has arrived', async () => {
+    vi.useFakeTimers();
+    let availability = 'downloadable';
+    vi.stubGlobal('window', globalThis);
+    vi.stubGlobal('Translator', {
+      availability: async () => availability,
+      create: async () => ({ translate: async (text: string) => text }),
+    });
+    const states = () =>
+      sent.flatMap((item) => (item.type === 'OFFSCREEN_STATUS' ? [item.translationState] : []));
+    const runner = new OffscreenSubtitleRunner();
+    await runner.start({ ...START, translateTo: 'vi' });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(states().filter((state) => state === 'needs_download')).toHaveLength(1);
+    availability = 'available';
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(states().at(-1)).toBe('ready');
+    runner.stop();
+  });
 });

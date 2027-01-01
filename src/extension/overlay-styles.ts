@@ -150,7 +150,7 @@ export const OVERLAY_STYLES = `
   position: fixed;
   transform: translateX(-50%);
   padding: 6px 14px;
-  border-radius: 999px;
+  border-radius: 16px;
   background: rgba(15, 118, 110, 0.94);
   border: 1px solid rgba(94, 234, 212, 0.35);
   color: #ffffff;
@@ -159,7 +159,11 @@ export const OVERLAY_STYLES = `
   line-height: 1.3;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
   pointer-events: none;
-  white-space: nowrap;
+  width: max-content;
+  max-width: min(88vw, 460px);
+  box-sizing: border-box;
+  text-align: center;
+  text-wrap: balance;
 }
 @media (prefers-reduced-motion: reduce) {
   .ts-box,

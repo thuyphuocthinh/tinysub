@@ -145,7 +145,7 @@ class SubtitleOverlayController {
     return true;
   }
 
-  showToast(message: string): void {
+  showToast(message: string, durationMs = TOAST_DURATION_MS): void {
     this.ensureMounted();
     if (!this.dom) return;
     this.dom.toastEl.textContent = message;
@@ -155,7 +155,7 @@ class SubtitleOverlayController {
     this.toastTimer = window.setTimeout(() => {
       if (this.dom) this.dom.toastEl.hidden = true;
       this.toastTimer = null;
-    }, TOAST_DURATION_MS);
+    }, durationMs);
   }
 
   hide(): void {
@@ -330,7 +330,7 @@ if (!typedWindow.__TINYSUB_OVERLAY_ACTIVE__) {
       sendResponse({ ok: overlay.seekTo(message.seconds) });
       return false;
     } else if (message.type === 'OVERLAY_TOAST') {
-      overlay.showToast(message.message);
+      overlay.showToast(message.message, message.durationMs);
     }
     sendResponse({ ok: true });
     return false;

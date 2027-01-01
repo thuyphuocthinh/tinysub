@@ -1,8 +1,10 @@
 import {
   DEFAULT_SETTINGS,
   LANGUAGE_PACKS,
+  type AppLocale,
   type SubtitleDisplayMode,
   type TinyAsrLanguageCode,
+  type TinySubSettings,
   type TranslationMode,
   type TranslationTargetLanguage,
 } from './tinyasr.types';
@@ -26,6 +28,9 @@ const TRANSLATOR_CODE_OVERRIDES: Readonly<Partial<Record<TinyAsrLanguageCode, st
   'zh-Hans': 'zh',
 };
 
+/** Chưa biết video nói tiếng gì thì tải sẵn gói này: gặp nhiều nhất, và tiếng khác cũng dịch qua nó. */
+export const COMMON_SOURCE_LANG: TinyAsrLanguageCode = 'en';
+
 export function toTranslatorBcp47(code: TinyAsrLanguageCode): string {
   return TRANSLATOR_CODE_OVERRIDES[code] ?? code;
 }
@@ -42,6 +47,14 @@ export function resolveTranslationPair(
   const targetLanguage = toTranslatorBcp47(target);
   if (sourceLanguage === targetLanguage) return null;
   return { sourceLanguage, targetLanguage };
+}
+
+/** Người mới được dịch sẵn sang ngôn ngữ giao diện; đã từng lưu cài đặt thì giữ đúng lựa chọn cũ. */
+export function resolveTranslateTo(
+  saved: Partial<TinySubSettings> | undefined,
+  locale: AppLocale,
+): TranslationTargetLanguage {
+  return saved ? (saved.translateTo ?? DEFAULT_SETTINGS.translateTo) : locale;
 }
 
 export function resolveTranslationMode(value: unknown): TranslationMode {

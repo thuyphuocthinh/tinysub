@@ -11,6 +11,7 @@ import {
 import {
   resolveEffectiveDisplayMode,
   resolveSubtitleDisplayMode,
+  resolveTranslateTo,
   resolveTranslationMode,
 } from '../domain/translation-policy';
 import type { VideoTimes } from '../domain/video-timeline';
@@ -22,10 +23,11 @@ const SETTINGS_STORAGE_KEY = 'tinysub_settings';
 export async function loadSavedSettings(): Promise<TinySubSettings> {
   const stored = await chrome.storage.local.get(SETTINGS_STORAGE_KEY);
   const candidate = stored[SETTINGS_STORAGE_KEY] as Partial<TinySubSettings> | undefined;
+  const locale = resolveLocale(candidate?.locale);
   return {
-    locale: resolveLocale(candidate?.locale),
+    locale,
     lang: candidate?.lang ?? DEFAULT_SETTINGS.lang,
-    translateTo: candidate?.translateTo ?? DEFAULT_SETTINGS.translateTo,
+    translateTo: resolveTranslateTo(candidate, locale),
     translationMode: resolveTranslationMode(candidate?.translationMode),
     displayMode: resolveSubtitleDisplayMode(candidate?.displayMode),
     fontSizePx: candidate?.fontSizePx ?? DEFAULT_SETTINGS.fontSizePx,
@@ -37,7 +39,17 @@ export async function saveSavedSettings(settings: TinySubSettings): Promise<void
   await chrome.storage.local.set({ [SETTINGS_STORAGE_KEY]: settings });
 }
 
-export async function ensureOffscreenDocument(): Promise<void> {
+let openingOffscreen: Promise<void> | null = null;
+
+/** Bật phụ đề và tải gói dịch cùng lúc đều cần trang này, mà Chrome chỉ cho tạo một trang. */
+export function ensureOffscreenDocument(): Promise<void> {
+  openingOffscreen ??= openOffscreenDocument().finally(() => {
+    openingOffscreen = null;
+  });
+  return openingOffscreen;
+}
+
+async function openOffscreenDocument(): Promise<void> {
   const contexts = await chrome.runtime.getContexts({
     contextTypes: [chrome.runtime.ContextType.OFFSCREEN_DOCUMENT],
     documentUrls: [chrome.runtime.getURL(OFFSCREEN_PATH)],

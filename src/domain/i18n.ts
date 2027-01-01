@@ -95,8 +95,8 @@ export interface AppMessages {
     readonly status: Readonly<Record<SubtitleSessionStatus, string>>;
     readonly resetPositionLabel: string;
     readonly jumpedTo: (time: string) => string;
-    readonly bookmarkedToast: string;
-    readonly alreadyBookmarkedToast: string;
+    readonly bookmarkedToast: (line: string) => string;
+    readonly alreadyBookmarkedToast: (line: string) => string;
     readonly noCueToBookmarkToast: string;
     readonly detectedLangToast: (langLabel: string) => string;
   };
@@ -194,8 +194,8 @@ const VI_MESSAGES: AppMessages = {
     },
     resetPositionLabel: 'Căn giữa lại phụ đề',
     jumpedTo: (time) => `Tua tới ${time}`,
-    bookmarkedToast: 'Đã ghim câu phụ đề',
-    alreadyBookmarkedToast: 'Câu mới nhất đã được ghim',
+    bookmarkedToast: (line) => `Đã ghim: “${line}”`,
+    alreadyBookmarkedToast: (line) => `Câu này đã ghim rồi: “${line}”`,
     noCueToBookmarkToast: 'Chưa có câu phụ đề để ghim',
     detectedLangToast: (langLabel) => `Đã nhận diện: ${langLabel}`,
   },
@@ -293,8 +293,8 @@ const EN_MESSAGES: AppMessages = {
     },
     resetPositionLabel: 'Reset subtitle position',
     jumpedTo: (time) => `Jumped to ${time}`,
-    bookmarkedToast: 'Bookmarked cue',
-    alreadyBookmarkedToast: 'Latest cue already bookmarked',
+    bookmarkedToast: (line) => `Saved: “${line}”`,
+    alreadyBookmarkedToast: (line) => `Already saved: “${line}”`,
     noCueToBookmarkToast: 'No subtitle cue to bookmark yet',
     detectedLangToast: (langLabel) => `Detected: ${langLabel}`,
   },

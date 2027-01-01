@@ -49,6 +49,19 @@ export function toVideoKey(url: string | undefined): string | null {
   }
 }
 
+/** Địa chỉ để mở lại video từ định danh đã lưu; null khi bản ghi không có địa chỉ dùng được. */
+export function toVideoUrl(videoKey: string | null): string | null {
+  if (!videoKey) return null;
+  const youtubeId = /^youtube:(.+)$/.exec(videoKey)?.[1];
+  if (youtubeId) return `https://www.youtube.com/watch?v=${encodeURIComponent(youtubeId)}`;
+  const protocol = /^(localhost|127\.0\.0\.1)[:/]/.test(videoKey) ? 'http' : 'https';
+  try {
+    return new URL(`${protocol}://${videoKey}`).href;
+  } catch {
+    return null;
+  }
+}
+
 /** Bù trường còn thiếu của bản ghi do phiên bản cũ lưu. */
 export function normalizeRecord(value: unknown): SessionTranscriptRecord {
   if (typeof value !== 'object' || value === null) return EMPTY_SESSION_TRANSCRIPT;

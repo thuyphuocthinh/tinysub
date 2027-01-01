@@ -22,6 +22,7 @@ import {
 import { normalizeRecord } from '../../domain/transcript-history';
 import {
   resolveSubtitleDisplayMode,
+  resolveTranslateTo,
   resolveTranslationMode,
 } from '../../domain/translation-policy';
 import { prepareTranslationPack } from '../../engine/translator.service';
@@ -69,10 +70,11 @@ async function readStoredTranscript(): Promise<SessionTranscriptRecord> {
 async function readSavedSettings(): Promise<TinySubSettings> {
   const stored = await chrome.storage.local.get(SETTINGS_STORAGE_KEY);
   const saved = stored[SETTINGS_STORAGE_KEY] as Partial<TinySubSettings> | undefined;
+  const locale = resolveLocale(saved?.locale);
   return {
-    locale: resolveLocale(saved?.locale),
+    locale,
     lang: saved?.lang ?? DEFAULT_SETTINGS.lang,
-    translateTo: saved?.translateTo ?? DEFAULT_SETTINGS.translateTo,
+    translateTo: resolveTranslateTo(saved, locale),
     translationMode: resolveTranslationMode(saved?.translationMode),
     displayMode: resolveSubtitleDisplayMode(saved?.displayMode),
     fontSizePx: saved?.fontSizePx ?? DEFAULT_SETTINGS.fontSizePx,

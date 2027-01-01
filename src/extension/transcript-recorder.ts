@@ -49,15 +49,21 @@ export async function openTranscript(
   await openSession(tabId, lang, title || meta.title, meta);
 }
 
+interface VideoChange {
+  readonly tabId: number;
+  readonly lang: TinyAsrInputLanguage;
+  readonly url: string;
+  /** Việc phải xong khi phiên của video cũ vẫn đang mở. */
+  readonly beforeSwitch: () => Promise<void>;
+}
+
 /** Trang như YouTube đổi video mà không tải lại: tách phiên để hai video không lẫn vào nhau. */
-export async function followVideoChange(
-  tabId: number,
-  lang: TinyAsrInputLanguage,
-  url: string,
-): Promise<void> {
+export async function followVideoChange(change: VideoChange): Promise<void> {
+  const { tabId, lang, url, beforeSwitch } = change;
   const videoKey = toVideoKey(url);
   const current = await readSessionTranscript();
   if (videoKey === null || videoKey === current.videoKey) return;
+  await beforeSwitch();
   // Tiêu đề lúc này vẫn là của video cũ; sẽ điền khi có câu đầu tiên.
   await openSession(tabId, lang, '', { title: '', videoKey, isPrivate: current.isPrivate });
 }

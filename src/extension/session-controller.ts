@@ -17,7 +17,14 @@ import {
   type TranslationState,
   type TranslationTargetLanguage,
 } from '../domain/tinyasr.types';
+import { COMMON_SOURCE_LANG } from '../domain/translation-policy';
 import { flushTranscriptHistory, updateSessionCueTranslation } from './session-store';
+import {
+  noteScreenLine,
+  resetScreenLine,
+  savePendingPins,
+  settlePendingPins,
+} from './screen-line-pin';
 import {
   ensureOffscreenDocument,
   getTabMediaStreamId,
@@ -32,6 +39,11 @@ import {
   syncOverlayStyle,
 } from './tab-bridge';
 import { followVideoChange, openTranscript, recordCommittedChunks } from './transcript-recorder';
+import {
+  cancelPackPrompt,
+  resetPackPrompt,
+  schedulePackPrompt,
+} from './translation-pack-prompt';
 
 export interface StartTabOptions {
   readonly tabId: number;
@@ -103,6 +115,8 @@ async function beginCapturePipeline(
   currentStatus = 'loading';
   lastErrorCode = null;
   download = null;
+  resetScreenLine();
+  resetPackPrompt();
   // Mã thu âm hết hạn sau vài giây: gửi đi trước, rồi mới chuẩn bị lịch sử và khung phụ đề.
   await chrome.runtime.sendMessage({
     target: 'offscreen',
@@ -146,6 +160,8 @@ export async function startTabSubtitles(options: StartTabOptions): Promise<TabSe
 
 export async function stopTabSubtitles(): Promise<TabSessionSnapshot> {
   const prevTabId = activeTabId;
+  const prevLang = detectedLang ?? currentLang;
+  cancelPackPrompt();
   activeTabId = null;
   activeTabTitle = '';
   currentStatus = 'idle';
@@ -157,6 +173,7 @@ export async function stopTabSubtitles(): Promise<TabSessionSnapshot> {
 
   await sendToOffscreen({ target: 'offscreen', type: 'OFFSCREEN_STOP' });
   if (prevTabId !== null) {
+    await savePendingPins(prevTabId, prevLang);
     await flushTranscriptHistory();
     await sendToOverlay(prevTabId, { target: 'overlay', type: 'OVERLAY_HIDE' });
     void sendToSidePanel({
@@ -214,14 +231,25 @@ export async function applySettings(settings: TinySubSettings): Promise<void> {
 /** Nhận diện lại bằng ngôn ngữ khác trên cùng luồng âm thanh, lịch sử vẫn ghi tiếp. */
 export async function changeSessionLanguage(lang: TinyAsrInputLanguage): Promise<void> {
   if (activeTabId === null || lang === currentLang) return;
+  const savedPins = savePendingPins(activeTabId, detectedLang ?? currentLang);
   currentLang = lang;
   detectedLang = lang === 'auto' ? null : lang;
   await sendToOffscreen({ target: 'offscreen', type: 'OFFSCREEN_SET_LANGUAGE', lang });
+  await savedPins;
 }
 
 export async function showActiveTabToast(message: string): Promise<void> {
   if (activeTabId === null) return;
   await sendToOverlay(activeTabId, { target: 'overlay', type: 'OVERLAY_TOAST', message });
+}
+
+function watchTranslationPack(tabId: number): void {
+  if (translationState !== 'needs_download' || detectedLang === null) {
+    cancelPackPrompt();
+    return;
+  }
+  const requested = currentLang !== 'auto' || detectedLang === COMMON_SOURCE_LANG;
+  schedulePackPrompt({ tabId, source: detectedLang, requested });
 }
 
 export async function handleOffscreenStatus(
@@ -241,10 +269,13 @@ export async function handleOffscreenStatus(
 
   if (status === 'error') {
     activeTabId = null;
+    cancelPackPrompt();
     await sendToOverlay(tabId, { target: 'overlay', type: 'OVERLAY_HIDE' });
+    await savePendingPins(tabId, detectedLang ?? currentLang);
     await flushTranscriptHistory();
     return;
   }
+  watchTranslationPack(tabId);
   // Đổi chế độ dịch vẫn gửi 'listening': không được xoá phụ đề đang hiện.
   if (status !== prevStatus) {
     await sendToOverlay(tabId, { target: 'overlay', type: 'OVERLAY_STATUS', status });
@@ -261,6 +292,7 @@ export async function handleOffscreenSubtitle(
 ): Promise<void> {
   const { tabId, payload, committedChunks = [] } = message;
   if (activeTabId !== tabId) return;
+  noteScreenLine(payload);
   await sendToOverlay(tabId, { target: 'overlay', type: 'OVERLAY_UPDATE', payload });
   void sendToSidePanel({
     target: 'sidepanel',
@@ -272,6 +304,7 @@ export async function handleOffscreenSubtitle(
 
   if (committedChunks.length === 0) return;
   const cues = await recordCommittedChunks(tabId, detectedLang ?? currentLang, committedChunks);
+  await settlePendingPins(cues);
   if (translationState !== 'ready') return;
   for (const cue of cues) {
     const translated = await requestOffscreenTranslation(cue.text);
@@ -285,7 +318,11 @@ export async function handleTabUpdated(
 ): Promise<void> {
   if (tabId !== activeTabId) return;
   if (changeInfo.title) activeTabTitle = changeInfo.title;
-  if (changeInfo.url) void followVideoChange(tabId, detectedLang ?? currentLang, changeInfo.url);
+  if (changeInfo.url) {
+    const lang = detectedLang ?? currentLang;
+    const beforeSwitch = (): Promise<void> => savePendingPins(tabId, lang);
+    void followVideoChange({ tabId, lang, url: changeInfo.url, beforeSwitch });
+  }
   if (changeInfo.status !== 'complete') return;
   const settings = await loadSavedSettings();
   if (activeTabId !== tabId) return;

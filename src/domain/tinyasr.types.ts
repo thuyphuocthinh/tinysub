@@ -115,8 +115,13 @@ export interface TinySubSettings {
   readonly backdrop: SubtitleBackdropStyle;
 }
 
-export interface DownloadProgress {
-  readonly ratio: DownloadRatio;
+export interface DownloadProgress { readonly ratio: DownloadRatio }
+
+/** `source` null: chưa biết video nói tiếng gì, chỉ tải sẵn gói hay dùng nhất. */
+export interface PackRequest {
+  readonly source: TinyAsrLanguageCode | null;
+  readonly translateTo: TranslationTargetLanguage;
+  readonly translationMode: TranslationMode;
 }
 
 export interface TabSessionSnapshot {
@@ -201,12 +206,7 @@ export type RuntimeMessage =
   | { readonly target: 'background'; readonly type: 'UPDATE_SETTINGS'; readonly settings: TinySubSettings }
   | { readonly target: 'background'; readonly type: 'SET_SESSION_LANGUAGE'; readonly lang: TinyAsrInputLanguage }
   | { readonly target: 'background'; readonly type: 'RETRY_TRANSLATION' }
-  | {
-      readonly target: 'background';
-      readonly type: 'SEEK_TAB_VIDEO';
-      readonly tabId: number;
-      readonly seconds: number;
-    }
+  | { readonly target: 'background'; readonly type: 'SEEK_TAB_VIDEO'; readonly tabId: number; readonly seconds: number }
   | { readonly target: 'background'; readonly type: 'FIND_BLOCKED_PLAYER'; readonly tabId: number }
   | { readonly target: 'background'; readonly type: 'TOGGLE_CUE_BOOKMARK'; readonly cueId: string }
   | { readonly target: 'background'; readonly type: 'CLEAR_TRANSCRIPT' }
@@ -228,11 +228,9 @@ export type RuntimeMessage =
       readonly translateTo: TranslationTargetLanguage;
       readonly translationMode: TranslationMode;
     }
-  | {
-      readonly target: 'offscreen';
-      readonly type: 'OFFSCREEN_TRANSLATE_TEXT';
-      readonly text: string;
-    }
+  | { readonly target: 'offscreen'; readonly type: 'OFFSCREEN_TRANSLATE_TEXT'; readonly text: string }
+  | ({ readonly target: 'offscreen'; readonly type: 'OFFSCREEN_PREPARE_PACK' } & PackRequest)
+  | { readonly target: 'background'; readonly type: 'OPEN_OFFSCREEN' }
   | { readonly target: 'offscreen'; readonly type: 'OFFSCREEN_SET_LANGUAGE'; readonly lang: TinyAsrInputLanguage }
   | { readonly target: 'offscreen'; readonly type: 'OFFSCREEN_STOP' }
   | {
@@ -266,7 +264,7 @@ export type RuntimeMessage =
   | { readonly target: 'overlay'; readonly type: 'OVERLAY_HIDE' }
   | { readonly target: 'overlay'; readonly type: 'OVERLAY_GET_VIDEO_TIMES'; readonly moments: readonly number[] }
   | { readonly target: 'overlay'; readonly type: 'OVERLAY_SEEK'; readonly seconds: number }
-  | { readonly target: 'overlay'; readonly type: 'OVERLAY_TOAST'; readonly message: string }
+  | { readonly target: 'overlay'; readonly type: 'OVERLAY_TOAST'; readonly message: string; readonly durationMs?: number }
   | {
       readonly target: 'sidepanel';
       readonly type: 'SIDEPANEL_LIVE_PREVIEW';

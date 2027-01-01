@@ -14,15 +14,17 @@ import {
   type TranslationState,
   type TranslationTargetLanguage,
 } from '../../domain/tinyasr.types';
-import { canUseAiTranslation, prepareTranslationPack } from '../../engine/translator.service';
+import { canUseAiTranslation } from '../../engine/translator.service';
 import {
   EMPTY_TAB_META,
   focusTab,
   INITIAL_SNAPSHOT,
+  isFirstUse,
   isRunningOnTab,
   pushSettings,
   readSavedSettings,
   requestToggle,
+  requestTranslationPack,
   resolveDisplayStatus,
   sendBackground,
   type ActiveTabMeta,
@@ -30,6 +32,15 @@ import {
 
 const STATUS_POLL_INTERVAL_MS = 500;
 const PREPARING_NOTICE_DELAY_MS = 400;
+
+/** Người mới đổi giao diện sang tiếng của mình thì bản dịch mặc định cũng đổi theo. */
+async function followLocale(
+  current: TinySubSettings,
+  locale: AppLocale | undefined,
+): Promise<Partial<TinySubSettings>> {
+  if (!locale || current.translateTo !== current.locale) return {};
+  return (await isFirstUse()) ? { translateTo: locale } : {};
+}
 
 interface PreparePairParams {
   readonly source: TinyAsrLanguageCode | null;
@@ -102,7 +113,7 @@ async function prepareForPair(params: PreparePairParams): Promise<TranslationSta
   }
   const noticeTimer = window.setTimeout(() => onPreparing(true), PREPARING_NOTICE_DELAY_MS);
   try {
-    const state = await prepareTranslationPack(source, target, { mode });
+    const state = await requestTranslationPack({ source, translateTo: target, translationMode: mode });
     onNotice(state === 'unavailable' ? getMessages(locale).popup.translationUnavailable : null);
     return state;
   } finally {
@@ -137,6 +148,17 @@ export interface PopupSessionState {
   readonly goToRunningTab: () => Promise<void>;
 }
 
+/** Không chờ gói dịch: phụ đề gốc hiện trước, bản dịch tự nối vào khi gói tải xong. */
+function requestPack(
+  settings: TinySubSettings,
+  prepare: (source: TinyAsrLanguageCode, cfg: TinySubSettings) => Promise<TranslationState>,
+): void {
+  const { lang, translateTo, translationMode } = settings;
+  if (translateTo === 'off') return;
+  if (lang === 'auto') void requestTranslationPack({ source: null, translateTo, translationMode });
+  else void prepare(lang, settings);
+}
+
 interface PopupActionsParams {
   readonly tabMeta: ActiveTabMeta;
   readonly runningHere: boolean;
@@ -168,11 +190,14 @@ function usePopupActions(params: PopupActionsParams) {
 
   const updateSettings = useCallback(
     async (patch: Partial<TinySubSettings>): Promise<void> => {
-      const next: TinySubSettings = { ...settingsRef.current, ...patch };
+      const target = await followLocale(settingsRef.current, patch.locale);
+      const next: TinySubSettings = { ...settingsRef.current, ...patch, ...target };
       settingsRef.current = next;
       setSettings(next);
       const touched = patch.translateTo !== undefined || patch.translationMode !== undefined;
       if (touched && next.translateTo !== 'off') {
+        // Popup có thể bị đóng khi đang tải gói: lưu lựa chọn trước để không mất.
+        if (patch.translateTo !== undefined) await pushSettings(next, null);
         await prepareIfNeeded(next.lang === 'auto' ? detectedLang : next.lang, next);
         // Người dùng đã đổi tiếp trong lúc chờ: lần đổi sau sẽ gửi cấu hình mới nhất.
         if (settingsRef.current !== next) return;
@@ -190,9 +215,7 @@ function usePopupActions(params: PopupActionsParams) {
     setLocalNotice(null);
     try {
       const cur = settingsRef.current;
-      if (!runningHere && cur.lang !== 'auto' && cur.translateTo !== 'off') {
-        await prepareIfNeeded(cur.lang, cur);
-      }
+      if (!runningHere) requestPack(cur, prepareIfNeeded);
       setSnapshot(await requestToggle(tabMeta, runningHere, cur));
     } finally {
       setBusy(false);

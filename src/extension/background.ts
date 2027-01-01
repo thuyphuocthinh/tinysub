@@ -1,4 +1,5 @@
 import { getMessages } from '../domain/i18n';
+import { toLineExcerpt } from '../domain/screen-line';
 import type { RuntimeMessage } from '../domain/tinyasr.types';
 import {
   applySettings,
@@ -15,27 +16,30 @@ import {
   toggleTabSubtitles,
 } from './session-controller';
 import { findBlockedPlayer } from './player-frames';
+import { pinScreenLine } from './screen-line-pin';
 import {
-  bookmarkSessionLatestCue,
   clearAllTranscripts,
   deletePastSession,
   clearSessionTranscript,
   restoreClearedTranscript,
   toggleSessionCueBookmark,
 } from './session-store';
-import { loadSavedSettings, seekTabVideo } from './tab-bridge';
+import { ensureOffscreenDocument, loadSavedSettings, seekTabVideo } from './tab-bridge';
 
 const BOOKMARK_COMMAND = 'bookmark-current-cue';
 const TOGGLE_COMMAND = 'toggle-subtitles';
 const DONE = { ok: true } as const;
 
 async function handleBookmarkCommand(): Promise<void> {
-  const [result, settings] = await Promise.all([bookmarkSessionLatestCue(), loadSavedSettings()]);
+  const [{ status, text }, settings] = await Promise.all([pinScreenLine(), loadSavedSettings()]);
   const copy = getMessages(settings.locale).overlay;
-  let toastText = copy.noCueToBookmarkToast;
-  if (result.changed) toastText = copy.bookmarkedToast;
-  else if (result.hasCue) toastText = copy.alreadyBookmarkedToast;
-  await showActiveTabToast(toastText);
+  const line = toLineExcerpt(text);
+  const toastByStatus = {
+    pinned: copy.bookmarkedToast(line),
+    already: copy.alreadyBookmarkedToast(line),
+    none: copy.noCueToBookmarkToast,
+  } as const;
+  await showActiveTabToast(toastByStatus[status]);
 }
 
 async function handleBackgroundMessage(
@@ -44,6 +48,9 @@ async function handleBackgroundMessage(
   switch (message.type) {
     case 'GET_STATUS':
       return getSnapshot();
+    case 'OPEN_OFFSCREEN':
+      await ensureOffscreenDocument();
+      return DONE;
     case 'START_TAB_SUBTITLES':
       return startTabSubtitles(message);
     case 'STOP_TAB_SUBTITLES':

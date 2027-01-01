@@ -25,6 +25,8 @@ const KEEP_ALIVE_MS = 20_000;
 /** Bộ nhận diện chung nhẹ hơn nhiều so với gói ngôn ngữ nên chỉ chiếm đoạn đầu của thanh tải. */
 const RUNTIME_SHARE = 0.2;
 const MIN_DOWNLOAD_STEP = 0.02;
+/** Gói dịch có thể được tải từ Popup hoặc Side Panel, nên tự xem lại thay vì chờ báo. */
+const PACK_RECHECK_MS = 3_000;
 
 type RunPhase = Extract<SubtitleSessionStatus, 'loading' | 'detecting' | 'listening'>;
 
@@ -57,6 +59,7 @@ export class OffscreenSubtitleRunner {
   private concreteLang: TinyAsrLanguageCode | null = null;
   private translateTo: TranslationTargetLanguage = 'off';
   private translationMode: TranslationMode = DEFAULT_SETTINGS.translationMode;
+  private packTimer: ReturnType<typeof setTimeout> | null = null;
   private keepAliveTimer: ReturnType<typeof setInterval> | null = null;
 
   async start(options: OffscreenStartOptions): Promise<void> {
@@ -104,6 +107,7 @@ export class OffscreenSubtitleRunner {
     this.translationMode = mode;
     const signal = this.run?.signal;
     if (this.activeTabId === null || !signal || signal.aborted) return;
+    this.clearPackTimer();
     if (target === 'off') this.translator.dispose();
     this.enterPhase(this.phase);
     if (this.phase === 'listening' && this.concreteLang) {
@@ -122,6 +126,7 @@ export class OffscreenSubtitleRunner {
     this.run = null;
     if (this.keepAliveTimer !== null) clearInterval(this.keepAliveTimer);
     this.keepAliveTimer = null;
+    this.clearPackTimer();
     this.capture?.close();
     this.capture = null;
     this.translator.dispose();
@@ -139,6 +144,7 @@ export class OffscreenSubtitleRunner {
     const run = new AbortController();
     this.run = run;
     this.workerClient.post({ type: 'stop' });
+    this.clearPackTimer();
     this.translator.dispose();
     this.captions.reset();
     this.concreteLang = lang === 'auto' ? null : lang;
@@ -196,7 +202,12 @@ export class OffscreenSubtitleRunner {
     this.configureTranslator(lang, signal);
   }
 
-  private configureTranslator(lang: TinyAsrLanguageCode, signal: AbortSignal): void {
+  private configureTranslator(
+    lang: TinyAsrLanguageCode,
+    signal: AbortSignal,
+    isRecheck = false,
+  ): void {
+    this.clearPackTimer();
     const target = this.translateTo;
     const mode = this.translationMode;
     if (target === 'off') return;
@@ -205,6 +216,10 @@ export class OffscreenSubtitleRunner {
       .configure(lang, target, mode)
       .then((state) => {
         if (signal.aborted || this.translateTo !== target || this.translationMode !== mode) return;
+        if (state === 'needs_download') {
+          this.packTimer = setTimeout(() => this.configureTranslator(lang, signal, true), PACK_RECHECK_MS);
+          if (isRecheck) return;
+        }
         this.enterPhase('listening', state);
         if (state === 'ready') {
           this.translator.syncToTranscript(this.captions.transcript, (line) => this.pushTranslation(line));
@@ -213,6 +228,11 @@ export class OffscreenSubtitleRunner {
       .catch((error: unknown) => {
         console.warn('TinySub background translator warmup skipped:', error);
       });
+  }
+
+  private clearPackTimer(): void {
+    if (this.packTimer !== null) clearTimeout(this.packTimer);
+    this.packTimer = null;
   }
 
   private pushTranslation(translatedLine: string): void {

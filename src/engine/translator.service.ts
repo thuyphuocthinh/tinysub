@@ -1,4 +1,8 @@
-import { resolveTranslationPair, type TranslationPair } from '../domain/translation-policy';
+import {
+  COMMON_SOURCE_LANG,
+  resolveTranslationPair,
+  type TranslationPair,
+} from '../domain/translation-policy';
 import type {
   TinyAsrLanguageCode,
   TranslationEngine,
@@ -60,6 +64,15 @@ export async function prepareTranslationPack(
   const nanoReady = await prepareGeminiNanoModel(target, scope, srcLang);
   if (nanoReady || translatorState === 'ready') return 'ready';
   return 'unavailable';
+}
+
+/** Gọi trong user click, trước khi biết video nói tiếng gì. Chỉ tải gói dịch nhẹ, không đụng tới gói AI. */
+export async function prefetchCommonPack(
+  target: TranslationTargetLanguage,
+  scope: unknown = globalThis,
+): Promise<void> {
+  const pair = resolveTranslationPair(COMMON_SOURCE_LANG, target);
+  if (pair) await prepareChromeTranslatorPack(pair, scope);
 }
 
 /** Máy yếu, trình duyệt không kèm AI hoặc ngôn ngữ chưa hỗ trợ thì không nên mời chọn AI. */

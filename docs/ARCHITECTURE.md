@@ -188,6 +188,8 @@ src/
 │   ├── cue-builder.ts                # Live timestamped cue builder
 │   ├── file-cue-builder.ts           # Batch timed-word -> subtitle cue builder & file validator
 │   ├── subtitle-exporter.ts          # Offline .SRT, .VTT, and .MD generators
+│   ├── study-sheet.ts                # Printable bilingual study page (no scripts, no network)
+│   ├── screen-line.ts                # Matches the line on screen with the saved transcript (Alt+B)
 │   ├── i18n.ts                       # VI/EN message catalog (Popup, Side Panel, Overlay)
 │   └── i18n-studio.ts                # VI/EN message catalog (File-to-SRT Studio)
 ├── engine/

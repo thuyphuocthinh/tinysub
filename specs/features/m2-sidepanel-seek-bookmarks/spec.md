@@ -45,7 +45,7 @@ Given committed cues exist in the active session
 When the user clicks a seekable cue in Side Panel OR triggers `Alt+B` (`chrome.commands.onCommand`) OR clicks a cue's bookmark button
 Then:
 - Clicking a seekable cue sends `SEEK_TAB_VIDEO` → `OVERLAY_SEEK` to set `media.currentTime = Math.max(0, startSec)` and shows a brief Shadow DOM toast (`"Tua tới MM:SS"`).
-- Pressing `Alt+B` bookmarks the latest cue in `chrome.storage.session` and displays a subtle Shadow DOM toast (`"Đã ghim câu phụ đề"`), while toggling a cue's bookmark button updates `bookmarked` state immediately.
+- Pressing `Alt+B` bookmarks the line on screen (see AC-10) in `chrome.storage.session` and displays a subtle Shadow DOM toast (`"Đã ghim câu phụ đề"`), while toggling a cue's bookmark button updates `bookmarked` state immediately.
 
 ### AC-4: Pure Offline Exporters (`.srt`, `.vtt`, `.md`)
 Given a list of `TranscriptCue[]` in `src/domain/subtitle-exporter.ts`
@@ -83,6 +83,21 @@ Given người dùng cài hoặc cập nhật TinySub
 When Chrome hiện danh sách quyền
 Then không có quyền nào mới; phần chạy trong khung nhúng chỉ đọc vị trí và tua video, không đọc nội dung trang và không gửi gì ra ngoài.
 
+### AC-10: Save the line on screen
+Given người dùng bấm `Alt+B` khi một câu đang hiện trên video
+When câu đó chưa được lưu vào lịch sử
+Then đúng câu đó được ghim ngay khi được lưu, kể cả khi dừng phụ đề trước lúc đó; không câu nào khác bị ghim thay. Thông báo trên video cho thấy vài chữ của câu được ghim. Nếu câu đã lưu thì ghim ngay như trước.
+
+### AC-11: Review a past session
+Given một phiên cũ có câu đã ghim
+When người dùng mở phiên đó
+Then có nút lọc chỉ câu đã ghim, và tệp xuất đi theo bộ lọc; có nút mở lại video ở tab mới. Phiên không biết địa chỉ video thì không có nút này. Không lưu thêm dữ liệu nào so với trước.
+
+### AC-12: Bilingual study sheet
+Given danh sách câu ở tab Trực tiếp, phiên cũ hoặc phụ đề từ tệp
+When người dùng xuất trang ôn
+Then tải về một tệp mở được bằng trình duyệt: mỗi câu một hàng, có mốc giờ, câu gốc bên trái và câu dịch bên phải, câu đã ghim được đánh dấu, in ra được. Tệp không chứa script, không tải gì từ mạng. Câu chưa có bản dịch vẫn hiện câu gốc. `.srt`, `.vtt`, `.md` vẫn còn.
+
 ## Technical Constraints
 
 - Pure domain logic (`src/domain/cue-builder.ts`, `src/domain/subtitle-exporter.ts`) must have zero Chrome API or React dependencies.
@@ -106,3 +121,4 @@ Then không có quyền nào mới; phần chạy trong khung nhúng chỉ đọ
 - 2026-12-31 · m6-readable-live-captions · Người dùng thử ngày 2026-12-31 góp ý: các câu thoại dính vào nhau, chữ đang hiện bị sửa liên tục, câu cũ và câu mới đ... · review: code, test · chi tiết: .history/2026-12-31-m6-readable-live-captions
 - 2027-01-01 · m7-accurate-timing-and-search · Mốc trong lịch sử lấy theo lúc nhận diện xong nên trễ 1,7 tới 5,6 giây so với lúc câu được nói: bấm vào câu thì tua q... · review: code, test · chi tiết: .history/2027-01-01-m7-accurate-timing-and-search
 - 2027-01-01 · replay-on-embedded-players · Nhiều web phim nhúng trình phát từ một trang khác. TinySub vẫn ra phụ đề nhưng không với tới video bên trong, nên bấm... · review: code, test · chi tiết: .history/2027-01-01-replay-on-embedded-players
+- 2027-01-01 · first-run-and-review · Rà ngày 2027-01-01 bằng cách chạy bản 0.3.5 trên hồ sơ Chrome trắng như một người mới, và đo trên 20 đoạn video thật ... · review: review.md · chi tiết: .history/2027-01-01-first-run-and-review

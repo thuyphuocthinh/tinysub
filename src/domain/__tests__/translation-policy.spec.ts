@@ -10,6 +10,7 @@ import {
   resolveOverlayVisibility,
   resolveSubtitleDisplayMode,
   resolveSupportedLidLanguage,
+  resolveTranslateTo,
   resolveTranslationMode,
   resolveTranslationPair,
   toTranslatorBcp47,
@@ -162,5 +163,12 @@ describe('domain/translation-policy & bilingual export', () => {
     expect(vi.overlay.jumpedTo('01:20')).toBe('Tua tới 01:20');
     expect(en.overlay.jumpedTo('01:20')).toBe('Jumped to 01:20');
     expect(en.sidepanel.tabBookmarks(3)).toBe('Saved (3)');
+  });
+
+  it('translates into the app language for new users and never changes a saved choice', () => {
+    expect(resolveTranslateTo(undefined, 'vi')).toBe('vi');
+    expect(resolveTranslateTo({ translateTo: 'off' }, 'vi')).toBe('off');
+    expect(resolveTranslateTo({ translateTo: 'ja' }, 'vi')).toBe('ja');
+    expect(resolveTranslateTo({ locale: 'vi' }, 'vi')).toBe('off');
   });
 });

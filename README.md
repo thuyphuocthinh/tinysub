@@ -17,8 +17,8 @@
 - Live searchable transcript history in the Chrome Side Panel, kept on this device across browser restarts (`chrome.storage.local`; incognito sessions are never saved).
 - **Click-to-Seek:** Click any timestamped line to jump the active tab's `<video>` / `<audio>` directly to that second.
 - **On/Off Shortcut (`Alt+Shift+S`):** Turn subtitles on or off without opening the Popup; change the key in Chrome's shortcut settings.
-- **Quick Bookmarks (`Alt+B`):** Save key moments while watching with non-intrusive Shadow DOM toast confirmations and a dedicated `Saved` filter tab.
-- **Offline Exporters:** Export full transcripts or bookmarked notes to `.SRT`, `.VTT`, or `.MD` (Markdown) in one click.
+- **Quick Bookmarks (`Alt+B`):** Save the line you are watching, even while it is still being spoken, with non-intrusive Shadow DOM toast confirmations and a dedicated `Saved` filter tab.
+- **Study Sheet & Offline Exporters:** Download a printable page with the original and translation side by side, or export all or only saved lines to `.SRT`, `.VTT`, or `.MD` (Markdown).
 
 ### 3. On-Device Bilingual Subtitles & Auto Language Detection
 - **TinyLID Auto-Detect (`Auto`):** Automatically identifies the spoken language from the first few seconds of speech and replays buffered audio so opening words are never lost.

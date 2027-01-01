@@ -9,6 +9,7 @@ describe('extension/session-controller', () => {
   const openPopup = vi.fn(async () => undefined);
   const executeScript = vi.fn(async (): Promise<unknown[]> => []);
   let captureError: string | null = null;
+  let windowState = 'normal';
   let controller: typeof import('../session-controller');
 
   const tab = (id: number) => ({ id, title: `Tab ${id}` }) as chrome.tabs.Tab;
@@ -21,6 +22,7 @@ describe('extension/session-controller', () => {
     toOffscreen.length = 0;
     toOverlay.length = 0;
     captureError = null;
+    windowState = 'normal';
     const runtime = {
       lastError: undefined as { message: string } | undefined,
       getContexts: async () => [{}],
@@ -42,9 +44,10 @@ describe('extension/session-controller', () => {
       scripting: { executeScript },
       storage: { local: area, session: area },
       tabs: {
-        get: async () => PAGE,
+        get: async () => ({ ...PAGE, active: true, windowId: 1 }),
         sendMessage: async (tabId: number, message: RuntimeMessage) => void toOverlay.push({ tabId, message }),
       },
+      windows: { get: async () => ({ focused: true, state: windowState }) },
       tabCapture: {
         getMediaStreamId: (_options: unknown, done: (id?: string) => void) => {
           runtime.lastError = captureError === null ? undefined : { message: captureError };
@@ -56,6 +59,7 @@ describe('extension/session-controller', () => {
     controller = await import('../session-controller');
   });
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -107,5 +111,47 @@ describe('extension/session-controller', () => {
     await controller.handleTabUpdated(2, { title: 'Other' });
     await controller.handleTabUpdated(1, { title: 'Next video' });
     expect(controller.getSnapshot().tabTitle).toBe('Next video');
+  });
+
+  const needsPack = (detectedLang: 'en' | 'ja'): Extract<RuntimeMessage, { type: 'OFFSCREEN_STATUS' }> => ({
+    target: 'background',
+    type: 'OFFSCREEN_STATUS',
+    tabId: 1,
+    status: 'listening',
+    detectedLang,
+    translationState: 'needs_download',
+  });
+
+  it('says once on the video that the translation pack is missing, and reopens the popup', async () => {
+    vi.useFakeTimers();
+    await controller.startTabSubtitles({ tabId: 1, lang: 'auto', translateTo: 'vi' });
+    await controller.handleOffscreenStatus(needsPack('ja'));
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(toasts().at(-1)).toContain('Chưa có gói dịch cho');
+    expect(openPopup).toHaveBeenCalledTimes(1);
+    await controller.handleOffscreenStatus(needsPack('ja'));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(openPopup).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays quiet while the pack asked for at the start is still arriving', async () => {
+    vi.useFakeTimers();
+    await controller.startTabSubtitles({ tabId: 1, lang: 'auto', translateTo: 'vi' });
+    await controller.handleOffscreenStatus(needsPack('en'));
+    await vi.advanceTimersByTimeAsync(10_000);
+    await controller.handleOffscreenStatus({ ...needsPack('en'), translationState: 'ready' });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(openPopup).not.toHaveBeenCalled();
+    expect(toasts().join()).not.toContain('Chưa có gói dịch');
+  });
+
+  it('does not cover a fullscreen video with the popup', async () => {
+    vi.useFakeTimers();
+    windowState = 'fullscreen';
+    await controller.startTabSubtitles({ tabId: 1, lang: 'auto', translateTo: 'vi' });
+    await controller.handleOffscreenStatus(needsPack('ja'));
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(toasts().at(-1)).toContain('Chưa có gói dịch cho');
+    expect(openPopup).not.toHaveBeenCalled();
   });
 });

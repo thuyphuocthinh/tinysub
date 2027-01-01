@@ -152,7 +152,7 @@ export function splitCueForSubtitleFormat(
 }
 
 /** Tua lại khiến câu được ghi lệch thứ tự; tệp phụ đề phải đi theo thời gian video. */
-function sortForExport(cues: readonly TranscriptCue[]): readonly TranscriptCue[] {
+export function sortForExport(cues: readonly TranscriptCue[]): readonly TranscriptCue[] {
   if (!cues.every((cue) => cue.seekable)) return cues;
   return [...cues].sort((a, b) => a.startSec - b.startSec);
 }

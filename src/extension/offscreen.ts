@@ -1,13 +1,25 @@
-import type { RuntimeMessage } from '../domain/tinyasr.types';
+import type { PackRequest, RuntimeMessage, TranslationState } from '../domain/tinyasr.types';
+import { prefetchCommonPack, prepareTranslationPack } from '../engine/translator.service';
 import { OffscreenSubtitleRunner } from './offscreen-runner';
 
 const runner = new OffscreenSubtitleRunner();
+
+/** Tải ở đây vì Popup đóng là Chrome bỏ dở; tin nhắn mang theo cú bấm của người dùng nên được phép tải. */
+async function preparePack(request: PackRequest): Promise<TranslationState> {
+  const { source, translateTo, translationMode } = request;
+  if (source) return prepareTranslationPack(source, translateTo, { mode: translationMode });
+  await prefetchCommonPack(translateTo);
+  return 'off';
+}
 
 chrome.runtime.onMessage.addListener((message: RuntimeMessage, _sender, sendResponse) => {
   if (!message || message.target !== 'offscreen') return false;
   switch (message.type) {
     case 'OFFSCREEN_TRANSLATE_TEXT':
       void runner.translateText(message.text).then((translated) => sendResponse({ translated }));
+      return true;
+    case 'OFFSCREEN_PREPARE_PACK':
+      void preparePack(message).then((state) => sendResponse({ state }));
       return true;
     case 'OFFSCREEN_START':
       void runner.start(message);

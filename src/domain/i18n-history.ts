@@ -19,6 +19,14 @@ export interface HistoryMessages {
   readonly sessionDeleted: string;
   readonly undo: string;
   readonly saveFailed: string;
+  readonly reopenVideo: string;
+  readonly reopenHint: string;
+  readonly studySheet: string;
+  readonly studySheetHint: string;
+  readonly columnTime: string;
+  readonly columnOriginal: string;
+  readonly columnTranslation: string;
+  readonly pinnedLine: string;
 }
 
 export const VI_HISTORY_MESSAGES: HistoryMessages = {
@@ -44,6 +52,14 @@ export const VI_HISTORY_MESSAGES: HistoryMessages = {
   undo: 'Hoàn tác',
   saveFailed:
     'Chưa lưu được lịch sử xuống máy. Hãy xuất tệp nếu cần giữ, hoặc xóa bớt phiên trước.',
+  reopenVideo: 'Mở lại video',
+  reopenHint: 'Bật phụ đề lại trên video đó để bấm câu là nghe lại.',
+  studySheet: 'Tải trang ôn',
+  studySheetHint: 'Câu gốc và bản dịch nằm cạnh nhau, mở bằng trình duyệt và in được',
+  columnTime: 'Mốc giờ',
+  columnOriginal: 'Câu gốc',
+  columnTranslation: 'Bản dịch',
+  pinnedLine: 'Câu đã ghim',
 };
 
 export const EN_HISTORY_MESSAGES: HistoryMessages = {
@@ -69,4 +85,12 @@ export const EN_HISTORY_MESSAGES: HistoryMessages = {
   undo: 'Undo',
   saveFailed:
     'History could not be saved on this device. Export it if you need it, or delete past sessions.',
+  reopenVideo: 'Reopen video',
+  reopenHint: 'Turn subtitles on again there to click a line and replay it.',
+  studySheet: 'Download study sheet',
+  studySheetHint: 'Original and translation side by side. Opens in any browser and prints well',
+  columnTime: 'Time',
+  columnOriginal: 'Original',
+  columnTranslation: 'Translation',
+  pinnedLine: 'Saved line',
 };

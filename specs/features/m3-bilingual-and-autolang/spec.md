@@ -29,7 +29,7 @@ Given the existing domain types in `src/domain/tinyasr.types.ts`
 When extending settings, cues, overlay payloads, and worker commands for M3
 Then:
 - `TinyAsrInputLanguage = 'auto' | TinyAsrLanguageCode` and `TranslationTargetLanguage = 'off' | TinyAsrLanguageCode`.
-- `TinySubSettings` adds `translateTo: TranslationTargetLanguage` (default `'off'`), `translationMode: TranslationMode` (`'ai' | 'fast'`, default `'fast'`; a previously saved choice is kept), `displayMode: SubtitleDisplayMode` (`'both' | 'original' | 'translated' | 'hidden'`, default `'both'`), and `locale: AppLocale` (`'vi' | 'en'`, defaulting from `navigator.language`).
+- `TinySubSettings` adds `translateTo: TranslationTargetLanguage` (defaults to the UI language on first use, see AC-6; a previously saved choice is kept), `translationMode: TranslationMode` (`'ai' | 'fast'`, default `'fast'`; a previously saved choice is kept), `displayMode: SubtitleDisplayMode` (`'both' | 'original' | 'translated' | 'hidden'`, default `'both'`), and `locale: AppLocale` (`'vi' | 'en'`, defaulting from `navigator.language`).
 - `SubtitleDisplayPayload` adds optional `translatedLine?: string`, `TranscriptCue` adds optional `translatedText?: string`, and `TabSessionSnapshot` reports `detectedLang: TinyAsrLanguageCode | null`, `translationMode: TranslationMode`, `translationState: TranslationState` (`'off' | 'ready' | 'downloading' | 'needs_download' | 'unavailable'`), and `translationEngine: TranslationEngine` (`'nano' | 'translator' | 'none'`).
 - `src/domain/translation-policy.ts` normalizes BCP-47 language codes for Chrome `Translator` API (`zh-Hans` ↔ `zh`, skips when `source === target`), builds sentence-aware overlay translation input (`buildOverlayTranslationSource`), computes pure overlay visibility (`resolveSubtitleDisplayMode`, `resolveEffectiveDisplayMode`, `resolveOverlayVisibility`), and stays pure TypeScript with 0 Chrome/React dependencies.
 - `src/domain/i18n.ts` provides a complete type-safe `vi` / `en` message dictionary shared across Popup, Side Panel, Background, and Overlay.
@@ -69,6 +69,16 @@ Then:
 - Zero React imports exist outside `src/ui/`; `dist/content-overlay.js` stays a pure zero-React IIFE.
 - Unit tests cover `translation-policy.ts`, `tinylid-wasm.bridge.ts`, `translator.service.ts`, and bilingual exports; all gates pass with 0 errors and 0 warnings.
 
+### AC-6: Translation from the first click
+Given người mới chưa có cài đặt nào
+When mở Popup và bấm "Bật phụ đề trực tiếp" mà không chỉnh gì
+Then bản dịch được đặt sẵn theo ngôn ngữ giao diện, phụ đề gốc hiện ngay khi sẵn sàng và gói dịch được tải cùng lúc. Video nói đúng ngôn ngữ đó thì chỉ hiện dòng gốc và không báo lỗi. Người đã có cài đặt thì không bị đổi.
+
+### AC-7: Missing translation pack is never silent
+Given dịch đang bật nhưng gói dịch của tiếng trong video chưa có
+When phụ đề đang chạy
+Then trên video có lời nhắc ngắn chỉ người dùng bấm biểu tượng TinySub để tải, và Popup được mở lại một lần với nút tải; khi gói tải xong thì bản dịch tự hiện, không phải tắt bật lại. Lời nhắc không lặp lại trong cùng phiên. Đang xem toàn màn hình thì chỉ nhắc trên video, không mở Popup che phim. Đóng Popup không làm dừng việc tải.
+
 ## Technical Constraints
 
 - Zero additional MV3 manifest permissions required (`Translator` API and `tinylid` WASM run in existing extension contexts).
@@ -95,3 +105,4 @@ Then:
 - 2026-12-31 · m5-ux-reliability · Rà soát giao diện ngày 2026-12-31 (chụp 9 trạng thái Popup/Side Panel, đo Overlay bằng dữ liệu giả lập, đọc code) cho... · review: code, test · chi tiết: .history/2026-12-31-m5-ux-reliability
 - 2026-12-31 · m6-readable-live-captions · Người dùng thử ngày 2026-12-31 góp ý: các câu thoại dính vào nhau, chữ đang hiện bị sửa liên tục, câu cũ và câu mới đ... · review: code, test · chi tiết: .history/2026-12-31-m6-readable-live-captions
 - 2027-01-01 · fast-translation-by-default · pnpm bench translation-ai trên bản 0.3.2 cho thấy chế độ AI dịch sang tiếng Việt kém chế độ Nhanh 4–10 điểm chrF ở cả... · review: code, test · chi tiết: .history/2027-01-01-fast-translation-by-default
+- 2027-01-01 · first-run-and-review · Rà ngày 2027-01-01 bằng cách chạy bản 0.3.5 trên hồ sơ Chrome trắng như một người mới, và đo trên 20 đoạn video thật ... · review: review.md · chi tiết: .history/2027-01-01-first-run-and-review

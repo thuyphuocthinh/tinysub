@@ -1,7 +1,8 @@
-import { ArrowLeft, History, Search, Trash2, Undo2 } from 'lucide-react';
+import { ArrowLeft, Bookmark, ExternalLink, History, Search, Trash2, Undo2 } from 'lucide-react';
 import { useMemo, useState, type ReactElement } from 'react';
 import { getMessages } from '../../domain/i18n';
 import type { AppLocale, SessionTranscriptRecord } from '../../domain/tinyasr.types';
+import { toVideoUrl } from '../../domain/transcript-history';
 import { searchSessions, type SessionMatch } from '../../domain/transcript-search';
 import { Button } from '../components/button';
 import { EmptyState } from '../components/empty-state';
@@ -139,6 +140,40 @@ function HistoryToolbar(props: {
   );
 }
 
+function NoPinnedLines(props: { readonly locale: AppLocale }): ReactElement {
+  const copy = getMessages(props.locale).sidepanel;
+  return (
+    <EmptyState icon={<Bookmark className="h-6 w-6" />} title={copy.emptyBookmarksTitle} description={copy.emptyBookmarksDesc} />
+  );
+}
+
+/** Hai việc khi ôn lại: chỉ xem câu đã ghim, và mở lại video để nghe. */
+function SessionReviewActions(props: {
+  readonly session: SessionTranscriptRecord;
+  readonly locale: AppLocale;
+  readonly onlyPinned: boolean;
+  readonly onTogglePinned: () => void;
+}): ReactElement {
+  const { session, locale, onlyPinned } = props;
+  const { history, sidepanel } = getMessages(locale);
+  const videoUrl = toVideoUrl(session.videoKey);
+  const pinnedCount = session.cues.filter((cue) => cue.bookmarked).length;
+  return (
+    <div className="mt-1 flex flex-wrap gap-1.5">
+      <Button variant={onlyPinned ? 'soft' : 'secondary'} size="sm" className="px-2.5 tabular-nums" aria-pressed={onlyPinned} onClick={props.onTogglePinned}>
+        <Bookmark className={onlyPinned ? 'h-3.5 w-3.5 fill-current' : 'h-3.5 w-3.5'} aria-hidden="true" />
+        <span>{sidepanel.tabBookmarks(pinnedCount)}</span>
+      </Button>
+      {videoUrl && (
+        <Button variant="secondary" size="sm" className="px-2.5" title={history.reopenHint} onClick={() => void chrome.tabs.create({ url: videoUrl })}>
+          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>{history.reopenVideo}</span>
+        </Button>
+      )}
+    </div>
+  );
+}
+
 function SessionDetail(props: {
   readonly session: SessionTranscriptRecord;
   /** Các câu khớp từ khóa đang tìm; rỗng thì hiện cả phiên. */
@@ -151,8 +186,10 @@ function SessionDetail(props: {
   const { session, locale, matches } = props;
   const copy = getMessages(locale).history;
   const [showAll, setShowAll] = useState(false);
+  const [onlyPinned, setOnlyPinned] = useState(false);
   const filtered = matches.length > 0 && !showAll;
-  const cues = filtered ? matches : session.cues;
+  const found = filtered ? matches : session.cues;
+  const cues = onlyPinned ? found.filter((cue) => cue.bookmarked) : found;
   return (
     <>
       <div className="flex flex-col gap-1 border-b border-border-subtle px-3.5 py-2.5">
@@ -161,6 +198,7 @@ function SessionDetail(props: {
           {session.title || copy.untitled}
         </h2>
         <p className="m-0 text-[11px] text-ink-secondary">{formatStartedAt(session.startedAt, locale)}</p>
+        <SessionReviewActions session={session} locale={locale} onlyPinned={onlyPinned} onTogglePinned={() => setOnlyPinned(!onlyPinned)} />
         {filtered && (
           <div className="flex items-center justify-between gap-2">
             <span role="status" className="text-xs font-semibold text-accent-ink tabular-nums">{copy.matchCount(matches.length)}</span>
@@ -169,11 +207,12 @@ function SessionDetail(props: {
         )}
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-3.5 py-3">
+        {cues.length === 0 && <NoPinnedLines locale={locale} />}
         {cues.map((cue) => (
           <CueCard key={cue.id} cue={cue} locale={locale} onToggleBookmark={props.onToggleBookmark} />
         ))}
       </div>
-      <ExportBar cues={session.cues} title={session.title} locale={locale} bookmarksOnly={false} showShortcutHint={false} onDelete={props.onDelete} />
+      <ExportBar cues={session.cues} title={session.title} locale={locale} bookmarksOnly={onlyPinned} showShortcutHint={false} onDelete={props.onDelete} />
     </>
   );
 }

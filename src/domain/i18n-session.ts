@@ -23,6 +23,7 @@ export interface SessionMessages {
   readonly shortcutHint: string;
   readonly shortcutMissing: string;
   readonly changeShortcut: string;
+  readonly packMissing: (language: string) => string;
   readonly playerAccess: (site: string) => string;
   readonly playerAllow: string;
   readonly playerLater: string;
@@ -57,6 +58,8 @@ export const VI_SESSION_MESSAGES: SessionMessages = {
   shortcutHint: 'bật/tắt nhanh',
   shortcutMissing: 'Chưa có phím tắt bật/tắt',
   changeShortcut: 'Đổi phím',
+  packMissing: (language) =>
+    `Chưa có gói dịch cho ${language}. Bấm biểu tượng TinySub trên thanh công cụ để tải, chỉ cần một lần.`,
   playerAccess: (site) =>
     `Video phát từ ${site}. Cho phép TinySub tua video ở đó để bấm câu là nghe lại? Quyền này chỉ dùng để tua, không gửi gì ra ngoài.`,
   playerAllow: 'Cho phép',
@@ -92,6 +95,8 @@ export const EN_SESSION_MESSAGES: SessionMessages = {
   shortcutHint: 'to turn on or off',
   shortcutMissing: 'No on/off shortcut set',
   changeShortcut: 'Change',
+  packMissing: (language) =>
+    `The translation pack for ${language} is missing. Click the TinySub icon on the toolbar to download it once.`,
   playerAccess: (site) =>
     `This video plays from ${site}. Let TinySub seek it so you can click a line to replay it? This is only used for seeking and nothing leaves your device.`,
   playerAllow: 'Allow',

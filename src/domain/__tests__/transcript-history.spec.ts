@@ -12,6 +12,7 @@ import {
   normalizeRecord,
   replaceReplayedCues,
   toVideoKey,
+  toVideoUrl,
   upsertHistory,
 } from '../transcript-history';
 
@@ -127,5 +128,16 @@ describe('domain/transcript-history', () => {
     const old = normalizeRecord({ tabId: 1, lang: 'en', title: 'T', cues: [] });
     expect(old).toMatchObject({ title: 'T', videoKey: null, isPrivate: false });
     expect(normalizeRecord('broken')).toEqual(EMPTY_SESSION_TRANSCRIPT);
+  });
+
+  it('rebuilds an address that leads back to the same video', () => {
+    for (const url of ['https://www.youtube.com/watch?v=abc123', 'https://phim.dev/tap-2?id=7', 'https://app.dev/#/bai-2']) {
+      const key = toVideoKey(url);
+      expect(toVideoUrl(key)).toBe(url);
+      expect(toVideoKey(toVideoUrl(key) ?? undefined)).toBe(key);
+    }
+    expect(toVideoUrl(toVideoKey('http://localhost:8080/v'))).toBe('http://localhost:8080/v');
+    expect(toVideoUrl(null)).toBeNull();
+    expect(toVideoUrl('')).toBeNull();
   });
 });
