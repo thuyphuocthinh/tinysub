@@ -1,0 +1,29 @@
+# Plan: m9 shadowing practice
+
+## Đợt 1: lặp câu
+
+1. **Thử trước phần rủi ro nhất.** Cho video dừng, phát và đổi tốc độ từ Side Panel, trên trang thường và trong khung nhúng của trang khác. Nếu trình phát không cho thì dừng lại báo người dùng trước khi làm tiếp.
+2. **Vòng lặp chạy ngay cạnh video.** Đặt trong `player-bridge.js`, vì nó đã với tới được mọi khung có video. Phần tính toán (phát từ đâu tới đâu, im bao lâu) là hàm thuần trong `src/domain/practice.ts`.
+3. **Side Panel giữ một kết nối tới khung đó** bằng `chrome.tabs.connect`. Đóng Side Panel thì kết nối đứt, video tự được trả lại tốc độ cũ và chỗ cũ. Không cần quyền mới.
+4. **Khoảng phát.** Bắt đầu sớm 0,4 giây, kết thúc trễ 0,3 giây. Câu sau đứng sát thì cuối đoạn có thể nghe lẫn một chút; chấp nhận, vì cắt mất chữ khó chịu hơn.
+5. **Khoảng im để nói theo.** Bằng 1,2 lần thời gian phát câu ở tốc độ đang chọn, cộng 0,5 giây.
+6. **Câu dài hơn 6 giây.** Lúc câu được chốt thì còn mốc từng từ, nên chia luôn ở dấu phẩy hoặc chỗ ngừng và lưu kèm câu. Tiếng Nhật không có mốc từng từ nên chia theo dấu câu và độ dài, kém chính xác hơn. Câu lưu từ bản cũ thì luyện cả câu.
+7. **Tạm ngưng nhận diện.** Trong lúc luyện, trang chạy nền bỏ qua âm thanh, chốt nốt câu đang dở trước khi ngưng, và phụ đề trên video ẩn đi. Side Panel giữ bản sao của câu nên lịch sử đổi cũng không ảnh hưởng.
+8. **Giao diện.** Mỗi câu ở tab Trực tiếp có nút luyện. Bấm vào thì hiện khung luyện ở đầu Side Panel: câu gốc chữ lớn, câu dịch ẩn hiện được, trạng thái "Nghe" hoặc "Đến lượt bạn", tốc độ, câu trước, câu sau, thoát.
+
+## Đợt 2: thu âm và nghe lại
+
+9. **Thử quyền micro trước.** Side Panel có thể không hiện được bảng hỏi quyền của Chrome. Khi đó mở một tab của TinySub để hỏi một lần; cho phép rồi thì Side Panel dùng được luôn. Kiểm tra điều này trước khi làm giao diện.
+10. **Chỉ thu trong lượt của người học.** Lúc đó video đang dừng nên tiếng phim không lẫn vào. Micro được tắt hẳn ngay khi hết lượt, để biểu tượng micro của Chrome không sáng suốt buổi luyện.
+11. **Nghe lại.** Mỗi lượt: nghe câu, nói theo, nghe lại câu trong video, rồi nghe giọng mình. Lượt im lặng thì bỏ qua phần nghe lại. Có nút nghe lại giọng mình thêm lần nữa.
+12. **Chỉ giữ bản thu gần nhất, trong bộ nhớ của Side Panel.** Thu lượt mới, sang câu khác hoặc thoát là bỏ.
+
+## Alternatives
+
+- **Lưu bản thu để nghe lại sau:** phải giữ giọng người học trên máy; lợi ích ít hơn rủi ro lộ.
+- **So chữ bằng TinyASR:** tô những từ model không nghe ra. Để sau, phải đo xem model nghe nhầm giọng người học bao nhiêu trước.
+- **Chấm điểm phát âm:** model chỉ cho biết nghe ra chữ gì, không đánh giá được phát âm, nên điểm dễ sai.
+- **Lưu âm thanh từng câu để luyện khi không mở video:** nặng máy, và là âm thanh của phim có bản quyền.
+- **Vòng lặp chạy trong Side Panel:** mỗi lần dừng phải qua nhiều bước nhắn tin nên dễ lẹm sang câu sau.
+- **Để nhận diện chạy tiếp:** tốn máy vô ích và câu đang luyện có thể bị thay.
+- **Phím tắt riêng:** người dùng đang có hai phím tắt; chờ góp ý rồi mới thêm.
