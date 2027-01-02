@@ -10,10 +10,17 @@ const SPACED_DRAFT = { hidden: 2, first: 3 } as const;
 const UNSPACED_DRAFT = { hidden: 4, first: 6 } as const;
 
 const READING_CHARS_PER_SEC = 21;
-const MIN_HOLD_MS = 800;
-const MAX_HOLD_MS = 1_500;
-/** Người nói nhanh: giữ ngắn hơn để dòng dịch không tụt lại xa dần. */
-const MAX_CROWDED_HOLD_MS = 1_000;
+
+/** `crowded`: mức tối đa khi người nói nhanh, để dòng dịch không tụt lại xa dần. */
+interface HoldLimits {
+  readonly min: number;
+  readonly max: number;
+  readonly crowded: number;
+}
+const NEXT_PAGE_HOLD_MS: HoldLimits = { min: 800, max: 1_500, crowded: 1_000 };
+/** Dòng gốc đã sang câu khác. Dưới 0,6 giây thì nhiều câu vừa hiện đủ đã biến mất. */
+const NEXT_SENTENCE_HOLD_MS: HoldLimits = { min: 500, max: 800, crowded: 600 };
+
 /** Tính theo trang: một câu dài có thể chiếm vài trang. */
 const MAX_WAITING_LINES = 4;
 const SAME_SENTENCE_RATIO = 0.5;
@@ -151,11 +158,13 @@ export class TranslationPacer {
   }
 
   private remainingHold(next: PacedLine, crowded: boolean, nowMs: number): number {
-    if (!this.shown || isSamePage(this.shown, next)) return 0;
-    const readMs = (this.shown.freshChars / READING_CHARS_PER_SEC) * 1_000;
-    const maxMs = crowded ? MAX_CROWDED_HOLD_MS : MAX_HOLD_MS;
-    const holdMs = Math.min(maxMs, Math.max(MIN_HOLD_MS, readMs));
-    return Math.max(0, Math.ceil(holdMs - (nowMs - this.shown.shownAtMs)));
+    const { shown } = this;
+    if (!shown || isSamePage(shown, next)) return 0;
+    const isNextPage = shown.id !== null && shown.id === next.id;
+    const limits = isNextPage ? NEXT_PAGE_HOLD_MS : NEXT_SENTENCE_HOLD_MS;
+    const readMs = (shown.freshChars / READING_CHARS_PER_SEC) * 1_000;
+    const holdMs = Math.min(crowded ? limits.crowded : limits.max, Math.max(limits.min, readMs));
+    return Math.max(0, Math.ceil(holdMs - (nowMs - shown.shownAtMs)));
   }
 
   /** Chia câu thành trang rồi xếp hàng, bỏ qua các trang người xem đã đọc xong. */

@@ -35,13 +35,23 @@ describe('domain/translation-pacer', () => {
     expect(pacer.advance(1_500).line).toBe(LONG_LINE);
   });
 
-  it('keeps a finished sentence long enough to read before the next one replaces it', () => {
+  it('gives way to the next sentence after at most 0.8 seconds', () => {
     const pacer = new TranslationPacer();
     pacer.offer(done(0, 'The brain does not care.', LONG_LINE));
     pacer.advance(0);
     pacer.offer(done(1, 'So try again.', 'Hãy thử lại.'));
-    expect(pacer.advance(100)).toEqual({ line: null, waitMs: 1_400 });
-    expect(pacer.advance(1_500)).toEqual({ line: 'Hãy thử lại.', waitMs: null });
+    expect(pacer.advance(100)).toEqual({ line: null, waitMs: 700 });
+    expect(pacer.advance(800)).toEqual({ line: 'Hãy thử lại.', waitMs: null });
+  });
+
+  it('keeps a page of the same sentence longer than a finished sentence', () => {
+    const first =
+      'Vì ô nhiễm ánh sáng thời hoàng kim của chúng không phải là vấn đề như ngày nay, chúng thường nằm ở các thành phố,';
+    const second = 'dễ tiếp cận hơn những nơi được xây dựng trong thời hiện đại.';
+    const pacer = new TranslationPacer();
+    pacer.offer(done(0, 'As light pollution was not a problem, easier to reach.', `${first} ${second}`));
+    expect(pacer.advance(0)).toEqual({ line: first, waitMs: 1_500 });
+    expect(pacer.advance(1_500).line).toBe(second);
   });
 
   it('shows the held-back end of a sentence before moving on to the next one', () => {
@@ -80,8 +90,8 @@ describe('domain/translation-pacer', () => {
     pacer.offer(done(6, 'War axes are a good item.', 'Rìu chiến là món đồ tốt.'));
     pacer.offer(draft(7, 'Endless battle gives you', 'Trận chiến bất tận cho bạn'));
     pacer.offer(done(6, 'Endless battle gives you lifesteal.', 'Trận chiến cho bạn hút máu.'));
-    expect(pacer.advance(1_500)).toMatchObject({ line: 'Rìu chiến là món đồ tốt.' });
-    expect(pacer.advance(1_600).line).toBeNull();
+    expect(pacer.advance(800)).toMatchObject({ line: 'Rìu chiến là món đồ tốt.' });
+    expect(pacer.advance(900).line).toBeNull();
     expect(pacer.advance(3_000).line).toBe('Trận chiến cho bạn hút máu.');
   });
 

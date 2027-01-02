@@ -125,7 +125,7 @@ Dịch xong chưa chắc hiện ngay. Dòng dịch đi qua một bước giữ n
 
 - **Giấu 2 từ cuối của bản nháp**, vì chỗ đó hay đổi nhất khi câu dài thêm. Hết câu, hoặc không có chữ mới trong 2,2 giây, thì hiện đủ.
 - **Chỉ nối dài dòng đang hiện.** Chữ đã hiện chỉ bị viết lại khi hai bản nháp liên tiếp khớp nhau, hoặc khi hết câu.
-- **Giữ câu đang hiện 0,8–1,5 giây** rồi mới sang câu sau, tính theo số chữ mới. Khi nhiều câu đang chờ thì giữ tối đa 1 giây, và chỉ cho chờ tối đa 4 trang.
+- **Giữ câu đang hiện 0,5–0,8 giây** rồi mới sang câu sau, tính theo số chữ mới, vì lúc đó dòng gốc đã sang câu khác. Các trang của cùng một câu dài thì giữ 0,8–1,5 giây. Khi nhiều câu đang chờ thì giữ ngắn hơn nữa (tối đa 0,6 và 1 giây), và chỉ cho chờ tối đa 4 trang.
 - **Bản dịch dài thì chia trang**, mỗi trang tối đa 130 ký tự để vừa 2 dòng. Nhờ vậy câu gốc được dịch trọn, không bị cắt đôi rồi dịch từng nửa.
 - **Hai dòng đi cùng nhau.** Lời gốc luôn hiện ngay, không chờ bản dịch. Dòng dịch còn ở câu cũ quá 0,8 giây thì mờ đi cho tới khi có bản dịch mới.
 

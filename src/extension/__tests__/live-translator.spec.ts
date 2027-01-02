@@ -43,9 +43,9 @@ describe('extension/live-translator', () => {
     translator.processTranscript(committed(one), onLine);
     translator.processTranscript(committed(`${one} ${two}`), onLine);
     translator.processTranscript(committed(`${one} ${two} ${three}`), onLine);
-    await vi.advanceTimersByTimeAsync(1_400);
+    await vi.advanceTimersByTimeAsync(1_250);
     expect(lines).toEqual([`VI:${one}`]);
-    await vi.advanceTimersByTimeAsync(2_600);
+    await vi.advanceTimersByTimeAsync(2_750);
     expect(lines).toEqual([`VI:${one}`, `VI:${two}`, `VI:${three}`]);
   });
 
