@@ -18,6 +18,7 @@ import {
   type TranslationTargetLanguage,
 } from '../domain/tinyasr.types';
 import { COMMON_SOURCE_LANG } from '../domain/translation-policy';
+import { isPractising } from './practice-session';
 import { flushTranscriptHistory, updateSessionCueTranslation } from './session-store';
 import {
   noteScreenLine,
@@ -243,6 +244,13 @@ export async function showActiveTabToast(message: string): Promise<void> {
   await sendToOverlay(activeTabId, { target: 'overlay', type: 'OVERLAY_TOAST', message });
 }
 
+/** Chữ trên video lúc luyện sẽ không khớp câu đang lặp nên ẩn đi; thoát ra thì hiện lại. */
+export async function handlePracticeChange(practising: boolean): Promise<void> {
+  if (activeTabId === null || !isRunningStatus(currentStatus)) return;
+  if (practising) await sendToOverlay(activeTabId, { target: 'overlay', type: 'OVERLAY_HIDE' });
+  else await sendToOverlay(activeTabId, { target: 'overlay', type: 'OVERLAY_STATUS', status: currentStatus });
+}
+
 function watchTranslationPack(tabId: number): void {
   if (translationState !== 'needs_download' || detectedLang === null) {
     cancelPackPrompt();
@@ -293,7 +301,7 @@ export async function handleOffscreenSubtitle(
   const { tabId, payload, committedChunks = [] } = message;
   if (activeTabId !== tabId) return;
   noteScreenLine(payload);
-  await sendToOverlay(tabId, { target: 'overlay', type: 'OVERLAY_UPDATE', payload });
+  if (!isPractising()) await sendToOverlay(tabId, { target: 'overlay', type: 'OVERLAY_UPDATE', payload });
   void sendToSidePanel({
     target: 'sidepanel',
     type: 'SIDEPANEL_LIVE_PREVIEW',

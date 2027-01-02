@@ -16,11 +16,13 @@ import { DisplayModeControl } from '../components/display-mode-control';
 import { SearchInput } from '../components/search-input';
 import { ExportBar } from './export-bar';
 import { PlayerAccessNotice } from './player-access-notice';
+import { PracticeCard } from './practice-card';
 import { HistoryNotices, SessionHistoryView } from './session-history';
 import { SidePanelHeader, useSyncedWorkspace } from './sidepanel-header';
 import { StudioPanel } from './studio/studio-panel';
 import { TranscriptViewport, type FilterTab } from './transcript-viewport';
 import { usePlayerAccess } from './use-player-access';
+import { usePractice } from './use-practice';
 import { useSidePanelTranscript, type SidePanelTranscriptState } from './use-sidepanel-transcript';
 import { useTranscriptHistory } from './use-transcript-history';
 
@@ -100,6 +102,7 @@ function LiveWorkspaceBody(props: {
   const tab = hasCues ? selectedTab : 'all';
   const bookmarkCount = useMemo(() => cues.filter((cue) => cue.bookmarked).length, [cues]);
   const visibleCues = useMemo(() => filterCues(cues, tab, query), [cues, tab, query]);
+  const practice = usePractice(session.record.tabId, visibleCues);
 
   return (
     <>
@@ -116,6 +119,7 @@ function LiveWorkspaceBody(props: {
         onDisplayModeChange={(mode) => void session.setDisplayMode(mode)}
       />
       <PlayerAccessNotice locale={session.locale} access={access} />
+      <PracticeCard locale={session.locale} practice={practice} />
       <TranscriptViewport
         session={session}
         cues={visibleCues}
@@ -123,6 +127,7 @@ function LiveWorkspaceBody(props: {
         query={hasCues ? query : ''}
         historyCount={props.historyCount}
         onOpenHistory={props.onOpenHistory}
+        onPractice={practice.start}
       />
       {hasCues && (
         <ExportBar cues={cues} title={session.record.title} locale={session.locale} bookmarksOnly={tab === 'bookmarks'} onDelete={props.onDelete} />

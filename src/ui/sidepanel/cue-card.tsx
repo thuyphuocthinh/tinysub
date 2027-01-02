@@ -1,4 +1,4 @@
-import { Bookmark, Play } from 'lucide-react';
+import { Bookmark, Play, Repeat } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { getMessages } from '../../domain/i18n';
 import { formatDisplayTimestamp } from '../../domain/subtitle-exporter';
@@ -11,10 +11,34 @@ export interface CueCardProps {
   readonly locale: AppLocale;
   /** Bỏ trống khi xem phiên cũ: video đó có thể không còn mở. */
   readonly onSeek?: (cue: TranscriptCue) => void;
+  readonly onPractice?: (cue: TranscriptCue) => void;
   readonly onToggleBookmark: (cueId: string) => void;
 }
 
-export function CueCard({ cue, locale, onSeek, onToggleBookmark }: CueCardProps): ReactElement {
+function CueActions({ cue, locale, onPractice, onToggleBookmark }: CueCardProps): ReactElement {
+  const { sidepanel: copy, practice } = getMessages(locale);
+  return (
+    <div className="flex shrink-0 flex-col gap-1 py-2 pr-2">
+      <Button
+        variant={cue.bookmarked ? 'soft' : 'ghost'}
+        size="icon"
+        aria-label={cue.bookmarked ? copy.removeBookmarkLabel : copy.addBookmarkLabel}
+        aria-pressed={cue.bookmarked}
+        onClick={() => onToggleBookmark(cue.id)}
+      >
+        <Bookmark className={cn('h-3.5 w-3.5', cue.bookmarked ? 'fill-current' : '')} aria-hidden="true" />
+      </Button>
+      {onPractice && cue.seekable && (
+        <Button variant="ghost" size="icon" aria-label={practice.start} title={practice.start} onClick={() => onPractice(cue)}>
+          <Repeat className="h-3.5 w-3.5" aria-hidden="true" />
+        </Button>
+      )}
+    </div>
+  );
+}
+
+export function CueCard(props: CueCardProps): ReactElement {
+  const { cue, locale, onSeek } = props;
   const copy = getMessages(locale).sidepanel;
   const timestamp = formatDisplayTimestamp(cue.startSec);
   const canSeek = cue.seekable && onSeek !== undefined;
@@ -56,17 +80,7 @@ export function CueCard({ cue, locale, onSeek, onToggleBookmark }: CueCardProps)
         )}
       </Button>
 
-      <div className="shrink-0 pt-2 pr-2">
-        <Button
-          variant={cue.bookmarked ? 'soft' : 'ghost'}
-          size="icon"
-          aria-label={cue.bookmarked ? copy.removeBookmarkLabel : copy.addBookmarkLabel}
-          aria-pressed={cue.bookmarked}
-          onClick={() => onToggleBookmark(cue.id)}
-        >
-          <Bookmark className={cn('h-3.5 w-3.5', cue.bookmarked ? 'fill-current' : '')} aria-hidden="true" />
-        </Button>
-      </div>
+      <CueActions {...props} />
     </article>
   );
 }

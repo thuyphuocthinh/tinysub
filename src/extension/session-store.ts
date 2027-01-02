@@ -4,6 +4,7 @@ import {
   setCueTranslation,
   toggleCueBookmark,
 } from '../domain/cue-builder';
+import type { LinePart } from '../domain/line-part';
 import {
   HISTORY_SAVE_FAILED_KEY,
   SESSION_TRANSCRIPT_STORAGE_KEY,
@@ -103,6 +104,7 @@ export interface AppendCueParams {
   readonly lang: TinyAsrInputLanguage;
   readonly text: string;
   readonly translatedText?: string;
+  readonly parts?: readonly LinePart[];
   readonly timing: CueTiming;
   readonly now: number;
   /** Dùng khi trang chuyển video mà lúc đó tiêu đề chưa kịp đổi. */
@@ -122,6 +124,7 @@ export function appendSessionCue(params: AppendCueParams): Promise<AppendCueResu
       translatedText: params.translatedText,
       ...params.timing,
       createdAt: params.now,
+      ...(params.parts ? { parts: params.parts } : {}),
     });
     const nextCues = replaceReplayedCues(merged);
     const next: SessionTranscriptRecord = {

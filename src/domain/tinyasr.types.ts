@@ -1,4 +1,5 @@
 import type { DownloadRatio } from './download-progress';
+import type { LinePart } from './line-part';
 import type { SessionErrorCode } from './session-error';
 
 export type TinyAsrLanguageCode =
@@ -79,6 +80,7 @@ export interface CommittedSpeechChunk {
   /** Giờ thật (ms) lúc câu bắt đầu và kết thúc, không phải lúc nhận diện xong. */
   readonly startAt: number;
   readonly endAt: number;
+  readonly parts?: readonly LinePart[];
 }
 
 export interface TranscriptCue {
@@ -90,6 +92,7 @@ export interface TranscriptCue {
   readonly seekable: boolean;
   readonly bookmarked: boolean;
   readonly createdAt: number;
+  readonly parts?: readonly LinePart[];
 }
 
 export interface SessionTranscriptRecord {
@@ -143,11 +146,7 @@ export type WorkerCommand =
   | { readonly type: 'init'; readonly wasm: ArrayBuffer; readonly vad: ArrayBuffer }
   | { readonly type: 'lid_model'; readonly buffer: ArrayBuffer }
   | { readonly type: 'detect_start'; readonly inputSampleRate: number; readonly candidates: string }
-  | {
-      readonly type: 'detect_file_lang';
-      readonly samples: Float32Array;
-      readonly candidates: string;
-    }
+  | { readonly type: 'detect_file_lang'; readonly samples: Float32Array; readonly candidates: string }
   | { readonly type: 'model'; readonly file: string; readonly buffer: ArrayBuffer }
   | {
       readonly type: 'start';
@@ -208,6 +207,7 @@ export type RuntimeMessage =
   | { readonly target: 'background'; readonly type: 'RETRY_TRANSLATION' }
   | { readonly target: 'background'; readonly type: 'SEEK_TAB_VIDEO'; readonly tabId: number; readonly seconds: number }
   | { readonly target: 'background'; readonly type: 'FIND_BLOCKED_PLAYER'; readonly tabId: number }
+  | { readonly target: 'background'; readonly type: 'FIND_PLAYER_FRAME'; readonly tabId: number }
   | { readonly target: 'background'; readonly type: 'TOGGLE_CUE_BOOKMARK'; readonly cueId: string }
   | { readonly target: 'background'; readonly type: 'CLEAR_TRANSCRIPT' }
   | { readonly target: 'background'; readonly type: 'DELETE_PAST_SESSION'; readonly sessionId: string }

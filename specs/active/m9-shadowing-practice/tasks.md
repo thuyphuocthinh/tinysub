@@ -4,7 +4,7 @@
 
 Đợt 1:
 
-- [ ] Thử dừng, phát và đổi tốc độ video trên trang thường và trong khung nhúng của trang khác; ghi kết quả vào `plan.md`
+- [x] Thử dừng, phát và đổi tốc độ video trên trang thường và trong khung nhúng của trang khác; ghi kết quả vào `plan.md`
 
 Đợt 2, sau khi người dùng thử xong đợt 1:
 
@@ -14,10 +14,10 @@
 
 Đợt 1:
 
-- [ ] `src/domain/practice.ts`: khoảng phát, khoảng im, chuyển câu, chuyển đoạn
-- [ ] `src/domain/cue-builder.ts`: chia câu dài thành đoạn lúc chốt câu, lưu kèm câu
-- [ ] `src/extension/player-bridge.ts` và tệp vòng lặp riêng: phát, dừng, lặp, trả video về như cũ, nhận ra người xem tự điều khiển
-- [ ] Trang chạy nền và khung phụ đề: ngưng nhận diện, ẩn phụ đề lúc luyện, chạy lại khi thoát
+- [x] `src/domain/practice.ts`: khoảng phát, khoảng im, chuyển câu, chuyển đoạn
+- [x] `src/domain/cue-builder.ts`: chia câu dài thành đoạn lúc chốt câu, lưu kèm câu
+- [x] `src/extension/player-bridge.ts` và tệp vòng lặp riêng: phát, dừng, lặp, trả video về như cũ, nhận ra người xem tự điều khiển
+- [x] Trang chạy nền và khung phụ đề: ngưng nhận diện, ẩn phụ đề lúc luyện, chạy lại khi thoát
 
 Đợt 2:
 
@@ -28,9 +28,9 @@
 
 Đợt 1:
 
-- [ ] Kết nối từ Side Panel tới khung có video
-- [ ] Nút luyện trên từng câu và khung luyện, chữ tiếng Việt và tiếng Anh
-- [ ] Cập nhật `README.md` và `docs/HOW-IT-WORKS.md`
+- [x] Kết nối từ Side Panel tới khung có video
+- [x] Nút luyện trên từng câu và khung luyện, chữ tiếng Việt và tiếng Anh
+- [x] Cập nhật `README.md` và `docs/HOW-IT-WORKS.md`
 
 Đợt 2:
 
@@ -41,8 +41,8 @@
 
 Đợt 1:
 
-- [ ] Test cho khoảng phát, chia câu, chuyển câu, thoát và người xem tự điều khiển
-- [ ] Chạy toàn bộ bước kiểm tra một lần, thử một lượt trên Chrome thật
+- [x] Test cho khoảng phát, chia câu, chuyển câu, thoát và người xem tự điều khiển
+- [x] Chạy toàn bộ bước kiểm tra một lần, thử một lượt trên Chrome thật
 - [ ] Người dùng thử trên YouTube và web phim
 
 Đợt 2:

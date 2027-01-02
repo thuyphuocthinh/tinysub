@@ -2,13 +2,13 @@
 
 ## Đợt 1: lặp câu
 
-1. **Thử trước phần rủi ro nhất.** Cho video dừng, phát và đổi tốc độ từ Side Panel, trên trang thường và trong khung nhúng của trang khác. Nếu trình phát không cho thì dừng lại báo người dùng trước khi làm tiếp.
+1. **Thử trước phần rủi ro nhất.** Cho video dừng, phát và đổi tốc độ từ Side Panel, trên trang thường và trong khung nhúng của trang khác. Kết quả ngày 2027-01-02 trên Chrome thật, giữ nguyên quy định chặn tự phát: cả hai trường hợp đều dừng, phát và chạy 0,75x được, dừng lệch chưa tới 0,005 giây. Chưa thử trên web phim thật.
 2. **Vòng lặp chạy ngay cạnh video.** Đặt trong `player-bridge.js`, vì nó đã với tới được mọi khung có video. Phần tính toán (phát từ đâu tới đâu, im bao lâu) là hàm thuần trong `src/domain/practice.ts`.
 3. **Side Panel giữ một kết nối tới khung đó** bằng `chrome.tabs.connect`. Đóng Side Panel thì kết nối đứt, video tự được trả lại tốc độ cũ và chỗ cũ. Không cần quyền mới.
-4. **Khoảng phát.** Bắt đầu sớm 0,4 giây, kết thúc trễ 0,3 giây. Câu sau đứng sát thì cuối đoạn có thể nghe lẫn một chút; chấp nhận, vì cắt mất chữ khó chịu hơn.
+4. **Khoảng phát.** Video đang chạy thì dừng 0,35 giây rồi mới nhảy tới câu, để câu đang nghe dở không bị ghi sai mốc. Bắt đầu sớm 0,4 giây, kết thúc trễ 0,3 giây. Câu sau đứng sát thì cuối đoạn có thể nghe lẫn một chút; chấp nhận, vì cắt mất chữ khó chịu hơn.
 5. **Khoảng im để nói theo.** Bằng 1,2 lần thời gian phát câu ở tốc độ đang chọn, cộng 0,5 giây.
-6. **Câu dài hơn 6 giây.** Lúc câu được chốt thì còn mốc từng từ, nên chia luôn ở dấu phẩy hoặc chỗ ngừng và lưu kèm câu. Tiếng Nhật không có mốc từng từ nên chia theo dấu câu và độ dài, kém chính xác hơn. Câu lưu từ bản cũ thì luyện cả câu.
-7. **Tạm ngưng nhận diện.** Trong lúc luyện, trang chạy nền bỏ qua âm thanh, chốt nốt câu đang dở trước khi ngưng, và phụ đề trên video ẩn đi. Side Panel giữ bản sao của câu nên lịch sử đổi cũng không ảnh hưởng.
+6. **Câu dài hơn 6 giây.** Lúc câu được chốt thì còn mốc từng từ, nên chia luôn và lưu kèm câu, ưu tiên dấu phẩy rồi tới chỗ ngừng. Trên các đoạn đã ghi, 33 trên 34 câu dài chia được, mỗi đoạn trung bình khoảng 4 giây. Tiếng Nhật không có mốc từng từ nên chia theo dấu câu và độ dài, kém chính xác hơn. Câu lưu từ bản cũ thì luyện cả câu.
+7. **Tạm ngưng nhận diện.** Trong lúc luyện, trang chạy nền bỏ qua âm thanh, gửi 3 giây im lặng để chốt câu đang dở rồi mới ngưng hẳn. Bộ nhận diện hay kéo chữ cuối sang đoạn im lặng nên mốc cuối của câu đó bị chặn ở lúc bắt đầu luyện, và phụ đề trên video ẩn đi. Side Panel giữ bản sao của câu nên lịch sử đổi cũng không ảnh hưởng.
 8. **Giao diện.** Mỗi câu ở tab Trực tiếp có nút luyện. Bấm vào thì hiện khung luyện ở đầu Side Panel: câu gốc chữ lớn, câu dịch ẩn hiện được, trạng thái "Nghe" hoặc "Đến lượt bạn", tốc độ, câu trước, câu sau, thoát.
 
 ## Đợt 2: thu âm và nghe lại

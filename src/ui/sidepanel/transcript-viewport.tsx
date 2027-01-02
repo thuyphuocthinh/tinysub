@@ -91,6 +91,7 @@ interface TranscriptViewportProps {
   readonly query: string;
   readonly historyCount: number;
   readonly onOpenHistory: () => void;
+  readonly onPractice: (cue: TranscriptCue) => void;
 }
 
 /** Nằm ngoài danh sách tự cuộn để không bị trôi khỏi tầm nhìn. */
@@ -155,7 +156,7 @@ export function TranscriptViewport(props: TranscriptViewportProps): ReactElement
           />
         )}
         {cues.map((cue) => (
-          <CueCard key={cue.id} cue={cue} locale={locale} onSeek={(item) => void session.seekToCue(item)} onToggleBookmark={(id) => void session.toggleBookmark(id)} />
+          <CueCard key={cue.id} cue={cue} locale={locale} onSeek={(item) => void session.seekToCue(item)} onPractice={props.onPractice} onToggleBookmark={(id) => void session.toggleBookmark(id)} />
         ))}
         {showLive && <LivePreviewBubble liveLine={liveLine} translatedLine={liveTranslatedLine} />}
       </div>

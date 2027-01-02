@@ -98,8 +98,8 @@ export async function recordCommittedChunks(
   const fallbackTitle = current.title ? undefined : (await describeTab(tabId)).title;
   const recorded = new Map<string, TranscriptCue>();
   for (const [index, timing] of timings.entries()) {
-    const text = chunks[index]?.text ?? '';
-    const { cue } = await appendSessionCue({ tabId, lang, text, timing, now, fallbackTitle });
+    const { text = '', parts } = chunks[index] ?? {};
+    const { cue } = await appendSessionCue({ tabId, lang, text, parts, timing, now, fallbackTitle });
     if (cue) recorded.set(cue.id, cue);
   }
   return [...recorded.values()];

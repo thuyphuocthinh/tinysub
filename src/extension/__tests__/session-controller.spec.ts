@@ -154,4 +154,16 @@ describe('extension/session-controller', () => {
     expect(toasts().at(-1)).toContain('Chưa có gói dịch cho');
     expect(openPopup).not.toHaveBeenCalled();
   });
+
+  it('hides the captions while a line is practised and shows them again afterwards', async () => {
+    await controller.startTabSubtitles({ tabId: 1 });
+    toOverlay.length = 0;
+    await controller.handlePracticeChange(true);
+    await controller.handlePracticeChange(false);
+    expect(toOverlay.map(({ message }) => message.type)).toEqual(['OVERLAY_HIDE', 'OVERLAY_STATUS']);
+    await controller.stopTabSubtitles();
+    toOverlay.length = 0;
+    await controller.handlePracticeChange(false);
+    expect(toOverlay).toEqual([]);
+  });
 });

@@ -19,6 +19,7 @@ describe('extension/background overlay status', () => {
     vi.stubGlobal('chrome', {
       runtime: {
         onMessage: { addListener: (listener: Listener) => listeners.push(listener) },
+        onConnect: event,
         getContexts: async () => [{}],
         getURL: (path: string) => path,
         sendMessage: async () => ({ ok: true }),

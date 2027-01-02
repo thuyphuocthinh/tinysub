@@ -5,6 +5,8 @@ import type {
   TranscriptCue,
 } from './tinyasr.types';
 import { isSentenceEnd, joinTokens, toCaptionTokens } from './caption-tokens';
+import type { LinePart } from './line-part';
+import { splitLongLine } from './line-splitter';
 import { joinWords } from './transcript.store';
 
 const MAX_MERGED_CUE_CHARS = 110;
@@ -21,6 +23,7 @@ export interface IncomingCueInput {
   readonly endSec: number;
   readonly seekable: boolean;
   readonly createdAt: number;
+  readonly parts?: readonly LinePart[];
 }
 
 export interface BookmarkLatestResult {
@@ -74,10 +77,6 @@ export function extractCommittedChunks(
   const totalSec = estimateDurationSec(words, joinWords(words));
   const batchEnd = words.at(-1)?.end;
   const batchEndAt = words.at(-1)?.spokenEndAt ?? now;
-  const toChunk = (text: string, durationSec: number, trailSec: number): CommittedSpeechChunk => {
-    const endAt = batchEndAt - trailSec * 1_000;
-    return { text, startAt: endAt - durationSec * 1_000, endAt };
-  };
   const sentences = splitSentences(words, lang).map((tokens) => {
     const text = joinTokens(tokens);
     return { tokens, text, end: tokens.at(-1)?.end };
@@ -88,13 +87,19 @@ export function extractCommittedChunks(
   return sentences.flatMap(({ tokens, text, end }) => {
     if (!text) return [];
     charsAfter -= text.length;
-    if (sentences.length === 1) return [toChunk(text, totalSec, 0)];
+    const toChunk = (durationSec: number, trailSec: number): CommittedSpeechChunk => {
+      const endAt = batchEndAt - trailSec * 1_000;
+      const parts = splitLongLine(tokens, durationSec);
+      const chunk = { text, startAt: endAt - durationSec * 1_000, endAt };
+      return parts.length > 0 ? { ...chunk, parts } : chunk;
+    };
+    if (sentences.length === 1) return [toChunk(totalSec, 0)];
     if (end !== undefined && batchEnd !== undefined) {
       const trailSec = Math.max(0, batchEnd - end);
-      return [toChunk(text, estimateDurationSec(tokens, text), trailSec)];
+      return [toChunk(estimateDurationSec(tokens, text), trailSec)];
     }
     const secPerChar = totalSec / totalChars;
-    return [toChunk(text, text.length * secPerChar, charsAfter * secPerChar)];
+    return [toChunk(text.length * secPerChar, charsAfter * secPerChar)];
   });
 }
 
@@ -146,6 +151,8 @@ export function mergeCommittedCue(
       ...last,
       text: `${last.text} ${cleanText}`,
       endSec: Math.max(last.endSec, normalizedEnd),
+      // Câu vừa dài thêm: các đoạn chia theo câu cũ không còn đúng chỗ.
+      parts: undefined,
     };
     return [...cues.slice(0, -1), withOptionalTranslation(updatedBase, mergedTranslation)];
   }
@@ -158,6 +165,7 @@ export function mergeCommittedCue(
     seekable: incoming.seekable,
     bookmarked: false,
     createdAt: incoming.createdAt,
+    ...(incoming.parts ? { parts: incoming.parts } : {}),
   };
   return [...cues, withOptionalTranslation(baseCue, incoming.translatedText)];
 }

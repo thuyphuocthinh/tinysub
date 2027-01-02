@@ -19,6 +19,7 @@ import { LID_CANDIDATES_CSV } from '../domain/translation-policy';
 import { LiveSubtitleTranslator } from './live-translator';
 import { openTabAudioCapture, type ActiveTabAudioCapture } from './offscreen-audio';
 import { OffscreenWorkerClient } from './offscreen-worker';
+import { PracticeMute } from './practice-mute';
 
 /** Chrome cho background ngủ sau 30 giây không có tin nhắn, ví dụ khi video đang im lặng. */
 const KEEP_ALIVE_MS = 20_000;
@@ -54,6 +55,7 @@ export class OffscreenSubtitleRunner {
   private phase: RunPhase = 'loading';
   private download: DownloadProgress | null = null;
   private readonly captions = new CaptionPipeline();
+  private readonly practiceMute = new PracticeMute();
   private activeTabId: number | null = null;
   private inputLang: TinyAsrInputLanguage = DEFAULT_SETTINGS.lang;
   private concreteLang: TinyAsrLanguageCode | null = null;
@@ -77,7 +79,9 @@ export class OffscreenSubtitleRunner {
     try {
       // streamId hết hạn sau vài giây nên phải mở âm thanh trước khi tải gói ngôn ngữ.
       const capture = await openTabAudioCapture(options.tabId, options.streamId, (samples) => {
-        this.workerClient.post({ type: 'audio', samples, capturedAt: Date.now() }, [samples.buffer]);
+        const capturedAt = Date.now();
+        const heard = this.practiceMute.pass(samples, capturedAt);
+        if (heard) this.workerClient.post({ type: 'audio', samples: heard, capturedAt }, [heard.buffer]);
       });
       if (session.signal.aborted) {
         capture.close();
@@ -113,6 +117,10 @@ export class OffscreenSubtitleRunner {
     if (this.phase === 'listening' && this.concreteLang) {
       this.configureTranslator(this.concreteLang, signal);
     }
+  }
+
+  setPractising(practising: boolean): void {
+    this.practiceMute.set(practising, Date.now());
   }
 
   async translateText(text: string): Promise<string> {
@@ -257,7 +265,9 @@ export class OffscreenSubtitleRunner {
         translatedLine: this.translator.getLatestTranslation(),
         translatedFrom: this.translator.getLatestSource(),
       },
-      committedChunks: extractCommittedChunks(events, this.concreteLang ?? 'en', Date.now()),
+      committedChunks: this.practiceMute.trim(
+        extractCommittedChunks(events, this.concreteLang ?? 'en', Date.now()),
+      ),
     });
   }
 

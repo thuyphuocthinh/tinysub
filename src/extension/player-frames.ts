@@ -58,6 +58,11 @@ export async function seekFrameVideo(tabId: number, seconds: number): Promise<bo
   return frame?.result === true;
 }
 
+/** Khung đang giữ video, để Side Panel nối thẳng tới đó; `null` là không với tới video nào. */
+export async function findPlayerFrame(tabId: number): Promise<number | null> {
+  return pickPlayer(await readReports(tabId, []))?.frameId ?? null;
+}
+
 /** Trang đang giữ trình phát mà người dùng chưa cho phép; `null` là không cần hỏi. */
 export async function findBlockedPlayer(tabId: number): Promise<string | null> {
   for (const origin of listBlockedOrigins(await readReports(tabId, []))) {

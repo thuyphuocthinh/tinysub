@@ -7,6 +7,7 @@ import {
   getSnapshot,
   handleOffscreenStatus,
   handleOffscreenSubtitle,
+  handlePracticeChange,
   handleTabRemoved,
   handleTabUpdated,
   retryTranslation,
@@ -15,7 +16,8 @@ import {
   stopTabSubtitles,
   toggleTabSubtitles,
 } from './session-controller';
-import { findBlockedPlayer } from './player-frames';
+import { findBlockedPlayer, findPlayerFrame } from './player-frames';
+import { watchPractice } from './practice-session';
 import { pinScreenLine } from './screen-line-pin';
 import {
   clearAllTranscripts,
@@ -59,6 +61,8 @@ async function handleBackgroundMessage(
       return seekTabVideo(message.tabId, message.seconds);
     case 'FIND_BLOCKED_PLAYER':
       return { origin: await findBlockedPlayer(message.tabId) };
+    case 'FIND_PLAYER_FRAME':
+      return { frameId: await findPlayerFrame(message.tabId) };
     case 'CLEAR_TRANSCRIPT':
       return clearSessionTranscript();
     case 'UPDATE_SETTINGS':
@@ -107,6 +111,8 @@ chrome.commands.onCommand.addListener((command, tab) => {
   if (command === BOOKMARK_COMMAND) void handleBookmarkCommand();
   if (command === TOGGLE_COMMAND && tab) void toggleTabSubtitles(tab);
 });
+
+watchPractice((practising) => void handlePracticeChange(practising));
 
 chrome.tabs.onRemoved.addListener((tabId) => void handleTabRemoved(tabId));
 chrome.tabs.onUpdated.addListener((tabId, changeInfo) => void handleTabUpdated(tabId, changeInfo));

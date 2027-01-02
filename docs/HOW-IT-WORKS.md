@@ -142,9 +142,23 @@ Code: `src/domain/live-clause-tracker.ts`, `src/domain/translation-pacer.ts`, `s
 
 Mỗi câu đã chốt thành một mục, kèm giây của video lúc câu đó **được nói**, nên bấm vào là nhảy đúng chỗ. Tab ẩn danh thì không lưu xuống máy.
 
-Trên web phim, video thường nằm trong khung nhúng. Khung cùng trang thì tua được luôn. Khung của trang khác thì Side Panel hỏi xin phép một lần; quyền này chỉ dùng để đọc vị trí và tua video. Câu ghi trước khi cho phép thì không tua được.
+Trên web phim, video thường nằm trong khung nhúng. Khung cùng trang thì tua được luôn. Khung của trang khác thì Side Panel hỏi xin phép một lần; quyền này chỉ dùng để đọc vị trí và điều khiển video (tua, và phát hay dừng khi luyện nói). Câu ghi trước khi cho phép thì không tua được.
 
 Code: `src/domain/cue-builder.ts`, `src/domain/audio-clock.ts`, `src/extension/transcript-recorder.ts`, `src/domain/embedded-player.ts`, `src/extension/player-frames.ts`
+
+### 9. Luyện nói theo
+
+Bấm nút luyện ở một câu trong tab Trực tiếp thì video tự lặp câu đó:
+
+- **Phát câu**, sớm hơn 0,4 giây để không mất âm đầu và muộn hơn 0,3 giây.
+- **Dừng cho người học nói**, lâu bằng 1,2 lần thời gian vừa phát cộng 0,5 giây.
+- **Câu dài hơn 6 giây** được chia đoạn lúc chốt câu, ưu tiên dấu phẩy rồi tới chỗ nghỉ hơi. Câu lưu từ bản cũ không có đoạn nên luyện cả câu.
+- **TinySub ngưng nghe** và ẩn phụ đề trên video, nên câu lặp không bị ghi thêm vào lịch sử. 3 giây đầu gửi im lặng để câu đang nghe dở được chốt.
+- **Thoát hoặc đóng Side Panel** thì video về chỗ cũ, tốc độ cũ. Người xem tự bấm phát, dừng hay tua thì việc luyện dừng và video ở nguyên chỗ họ chọn.
+
+Vòng lặp chạy ngay trong khung có video nên dừng đúng lúc, kể cả khi khung đó thuộc trang khác. Không thu micro và không lưu âm thanh.
+
+Code: `src/domain/practice.ts`, `src/domain/line-splitter.ts`, `src/extension/practice-loop.ts`, `src/extension/practice-mute.ts`, `src/ui/sidepanel/use-practice.ts`
 
 ## Thuật ngữ
 

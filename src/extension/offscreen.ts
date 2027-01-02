@@ -1,8 +1,10 @@
 import type { PackRequest, RuntimeMessage, TranslationState } from '../domain/tinyasr.types';
 import { prefetchCommonPack, prepareTranslationPack } from '../engine/translator.service';
 import { OffscreenSubtitleRunner } from './offscreen-runner';
+import { watchPractice } from './practice-session';
 
 const runner = new OffscreenSubtitleRunner();
+watchPractice((practising) => runner.setPractising(practising));
 
 /** Tải ở đây vì Popup đóng là Chrome bỏ dở; tin nhắn mang theo cú bấm của người dùng nên được phép tải. */
 async function preparePack(request: PackRequest): Promise<TranslationState> {
