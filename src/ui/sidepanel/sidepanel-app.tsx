@@ -103,21 +103,25 @@ function LiveWorkspaceBody(props: {
   const bookmarkCount = useMemo(() => cues.filter((cue) => cue.bookmarked).length, [cues]);
   const visibleCues = useMemo(() => filterCues(cues, tab, query), [cues, tab, query]);
   const practice = usePractice(session.record.tabId, visibleCues);
+  const practising = practice.target !== null;
 
   return (
     <>
-      <SidePanelFilters
-        locale={session.locale}
-        query={query}
-        tab={tab}
-        hasCues={hasCues}
-        bookmarkCount={bookmarkCount}
-        displayMode={session.displayMode}
-        bilingual={session.translateTo !== 'off'}
-        onQueryChange={setQuery}
-        onTabChange={setSelectedTab}
-        onDisplayModeChange={(mode) => void session.setDisplayMode(mode)}
-      />
+      {/* Đang luyện thì nhường chỗ cho khung luyện và danh sách câu. */}
+      {!practising && (
+        <SidePanelFilters
+          locale={session.locale}
+          query={query}
+          tab={tab}
+          hasCues={hasCues}
+          bookmarkCount={bookmarkCount}
+          displayMode={session.displayMode}
+          bilingual={session.translateTo !== 'off'}
+          onQueryChange={setQuery}
+          onTabChange={setSelectedTab}
+          onDisplayModeChange={(mode) => void session.setDisplayMode(mode)}
+        />
+      )}
       <PlayerAccessNotice locale={session.locale} access={access} />
       <PracticeCard locale={session.locale} practice={practice} />
       <TranscriptViewport
@@ -127,9 +131,10 @@ function LiveWorkspaceBody(props: {
         query={hasCues ? query : ''}
         historyCount={props.historyCount}
         onOpenHistory={props.onOpenHistory}
+        practising={practising}
         onPractice={practice.start}
       />
-      {hasCues && (
+      {hasCues && !practising && (
         <ExportBar cues={cues} title={session.record.title} locale={session.locale} bookmarksOnly={tab === 'bookmarks'} onDelete={props.onDelete} />
       )}
     </>

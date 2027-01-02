@@ -14,6 +14,7 @@ import { EmptyState } from '../components/empty-state';
 import { HiddenSubtitlesNotice } from '../components/hidden-subtitles-notice';
 import { InlineAlert } from '../components/inline-alert';
 import { WaitingSpeechNotice } from '../components/waiting-speech-notice';
+import { cn } from '../lib/cn';
 import { CueCard, LivePreviewBubble } from './cue-card';
 import type { SidePanelTranscriptState } from './use-sidepanel-transcript';
 
@@ -91,6 +92,7 @@ interface TranscriptViewportProps {
   readonly query: string;
   readonly historyCount: number;
   readonly onOpenHistory: () => void;
+  readonly practising: boolean;
   readonly onPractice: (cue: TranscriptCue) => void;
 }
 
@@ -140,8 +142,8 @@ export function TranscriptViewport(props: TranscriptViewportProps): ReactElement
   const showLive = Boolean(liveLine && props.tab === 'all' && !props.query.trim());
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col">
-      <SessionNotices session={session} />
+    <div className={cn('relative flex flex-1 flex-col', props.practising ? 'min-h-12 border-t border-border-subtle' : 'min-h-0')}>
+      {!props.practising && <SessionNotices session={session} />}
       <div ref={listRef} onScroll={handleScroll} className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-3.5 py-3">
         {cues.length === 0 && !isWaiting && (
           <EmptyState
@@ -160,7 +162,7 @@ export function TranscriptViewport(props: TranscriptViewportProps): ReactElement
         ))}
         {showLive && <LivePreviewBubble liveLine={liveLine} translatedLine={liveTranslatedLine} />}
       </div>
-      {!autoScroll && cues.length > 0 && (
+      {!autoScroll && !props.practising && cues.length > 0 && (
         <Button variant="primary" size="sm" onClick={() => setAutoScroll(true)} className="absolute right-4 bottom-3 shadow-md">
           <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
           <span>{messages.sidepanel.latestButton}</span>

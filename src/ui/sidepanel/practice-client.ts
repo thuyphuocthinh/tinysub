@@ -1,7 +1,7 @@
-import { PRACTICE_PORT, type PracticeEvent, type PracticePlan } from '../../domain/practice';
+import { PRACTICE_PORT, type PracticeCommand, type PracticeEvent } from '../../domain/practice';
 import type { RuntimeMessage } from '../../domain/tinyasr.types';
 
-/** Chờ video về chỗ cũ rồi mới nghe lại, kẻo câu vừa lặp lọt vào lịch sử. */
+/** Chờ video về chỗ cũ rồi mới nghe lại, kẻo câu vừa luyện lọt vào lịch sử. */
 const RESUME_LISTENING_MS = 150;
 
 async function findFrame(tabId: number): Promise<number | null> {
@@ -11,13 +11,14 @@ async function findFrame(tabId: number): Promise<number | null> {
 }
 
 /**
- * Giữ hai kết nối: một tới trang chạy nền để tạm ngưng phụ đề, một tới khung có video để lặp câu.
+ * Giữ hai kết nối: một tới trang chạy nền để tạm ngưng phụ đề, một tới khung có video để phát câu.
  * Side Panel bị đóng thì Chrome tự cắt cả hai, nên video và phụ đề luôn trở lại như cũ.
  */
 export class PracticeClient {
   private readonly quiet = chrome.runtime.connect({ name: PRACTICE_PORT });
   private player: chrome.runtime.Port | null = null;
-  private latest: PracticePlan | null = null;
+  /** Bấm trước khi nối xong thì gửi bù sau. */
+  private waiting: PracticeCommand | null = null;
   private closed = false;
 
   constructor(private readonly onEvent: (event: PracticeEvent) => void) {}
@@ -41,12 +42,13 @@ export class PracticeClient {
     player.onDisconnect.addListener(() => {
       if (!this.closed) this.onEvent({ type: 'ended', reason: 'viewer' });
     });
-    if (this.latest) player.postMessage(this.latest);
+    if (this.waiting) player.postMessage(this.waiting);
   }
 
-  play(plan: PracticePlan): void {
-    this.latest = plan;
-    this.player?.postMessage(plan);
+  send(command: PracticeCommand): void {
+    if (this.closed) return;
+    if (this.player) this.player.postMessage(command);
+    else if (command.type !== 'rate') this.waiting = command;
   }
 
   close(): void {

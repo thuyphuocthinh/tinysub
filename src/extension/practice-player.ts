@@ -1,5 +1,5 @@
-/** Vòng lặp luyện nói, chạy ngay cạnh video để dừng đúng lúc hết câu. */
-import type { PracticeEvent, PracticePhase, PracticePlan } from '../domain/practice';
+/** Phát một câu khi người học bấm nghe, chạy ngay cạnh video để dừng đúng lúc hết câu. */
+import type { PracticeEvent, PracticePhase, PracticePlan, PracticeRate } from '../domain/practice';
 
 const CHECK_MS = 100;
 /** Dừng một nhịp trước khi nhảy, để câu đang nghe dở không bị ghi nhầm sang mốc của câu luyện. */
@@ -10,36 +10,44 @@ const CLOSE_ENOUGH_MS = 10;
 const SEEK_SLACK_SEC = 1;
 const WATCHED_EVENTS = ['play', 'pause', 'seeking', 'emptied'] as const;
 
-export class PracticeLoop {
+export class PracticePlayer {
   private readonly before: { readonly time: number; readonly rate: number; readonly paused: boolean };
+  private readonly readyAt: number;
   private plan: PracticePlan | null = null;
-  private phase: PracticePhase = 'speak';
+  private playing = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private active = true;
-  private settled: boolean;
 
   constructor(
     private readonly media: HTMLMediaElement,
     private readonly report: (event: PracticeEvent) => void,
   ) {
     this.before = { time: media.currentTime, rate: media.playbackRate, paused: media.paused };
-    this.settled = media.paused;
+    this.readyAt = media.paused ? 0 : Date.now() + SETTLE_MS;
     for (const type of WATCHED_EVENTS) media.addEventListener(type, this.handleMediaEvent);
+    media.pause();
   }
 
   play(plan: PracticePlan): void {
     if (!this.active) return;
-    this.plan = plan;
-    if (this.settled) {
-      this.listen(plan);
-      return;
-    }
     this.clearTimer();
+    this.plan = plan;
+    this.reportPhase('line');
+    this.timer = setTimeout(() => this.playLine(), Math.max(0, this.readyAt - Date.now()));
+  }
+
+  stop(): void {
+    if (!this.active) return;
+    this.clearTimer();
+    this.playing = false;
     this.media.pause();
-    this.timer = setTimeout(() => {
-      this.settled = true;
-      this.listen(plan);
-    }, SETTLE_MS);
+    this.reportPhase('idle');
+  }
+
+  setRate(rate: PracticeRate): void {
+    if (!this.active || !this.plan) return;
+    this.plan = { ...this.plan, rate };
+    if (this.playing) this.media.playbackRate = rate;
   }
 
   /** Trả video về đúng chỗ người xem đang xem trước khi luyện. */
@@ -55,12 +63,15 @@ export class PracticeLoop {
     else this.media.play().catch((error: unknown) => console.warn('TinySub resume skipped:', error));
   }
 
-  private listen(plan: PracticePlan): void {
-    this.clearTimer();
-    this.phase = 'listen';
-    this.media.playbackRate = plan.rate;
-    this.media.currentTime = plan.fromSec;
-    this.report({ type: 'phase', phase: 'listen' });
+  private reportPhase(phase: PracticePhase): void {
+    this.report({ type: 'phase', phase });
+  }
+
+  private playLine(): void {
+    if (!this.plan) return;
+    this.playing = true;
+    this.media.playbackRate = this.plan.rate;
+    this.media.currentTime = this.plan.fromSec;
     this.media.play().catch((error: unknown) => {
       // Lệnh phát bị lệnh sau thay thế cũng báo lỗi, nhưng đó không phải là bị chặn.
       const replaced = error instanceof DOMException && error.name === 'AbortError';
@@ -68,38 +79,31 @@ export class PracticeLoop {
       this.end('blocked');
       this.restorePlace();
     });
-    this.watch(plan);
+    this.watch();
   }
 
-  private watch(plan: PracticePlan): void {
+  private watch(): void {
+    if (!this.plan) return;
     if (!this.media.isConnected) {
       this.end('viewer');
       return;
     }
-    const leftMs = ((plan.toSec - this.media.currentTime) / plan.rate) * 1_000;
-    if (this.media.ended || leftMs <= CLOSE_ENOUGH_MS) this.speak(plan);
-    else this.timer = setTimeout(() => this.watch(plan), Math.min(leftMs, CHECK_MS));
+    const leftMs = ((this.plan.toSec - this.media.currentTime) / this.plan.rate) * 1_000;
+    if (this.media.ended || leftMs <= CLOSE_ENOUGH_MS) this.stop();
+    else this.timer = setTimeout(() => this.watch(), Math.min(leftMs, CHECK_MS));
   }
 
-  private speak(plan: PracticePlan): void {
-    this.phase = 'speak';
-    this.media.pause();
-    this.report({ type: 'phase', phase: 'speak' });
-    this.timer = setTimeout(() => this.listen(plan), plan.speakMs);
-  }
-
-  /** Chỉ phản ứng khi trạng thái video khác với điều vòng lặp vừa làm. */
+  /** Chỉ phản ứng khi trạng thái video khác với điều TinySub vừa làm. */
   private readonly handleMediaEvent = (event: Event): void => {
-    const { media, phase, plan } = this;
-    if (!plan) return;
+    const { media, playing, before } = this;
+    const { fromSec, toSec } = this.plan ?? { fromSec: before.time, toSec: before.time };
     const moved =
-      media.currentTime < plan.fromSec - SEEK_SLACK_SEC ||
-      media.currentTime > plan.toSec + SEEK_SLACK_SEC;
+      media.currentTime < fromSec - SEEK_SLACK_SEC || media.currentTime > toSec + SEEK_SLACK_SEC;
     const byViewer =
       event.type === 'emptied' ||
       (event.type === 'seeking' && moved) ||
-      (event.type === 'play' && phase === 'speak' && !media.paused) ||
-      (event.type === 'pause' && phase === 'listen' && media.paused && !media.ended);
+      (event.type === 'play' && !playing && !media.paused) ||
+      (event.type === 'pause' && playing && media.paused && !media.ended);
     if (byViewer) this.end('viewer');
   };
 

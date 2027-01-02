@@ -8,12 +8,12 @@ Người học ngoại ngữ muốn nghe một câu rồi nói nhại theo nhi�
 
 ## What
 
-Thêm chế độ luyện trong Side Panel: video tự phát một câu, dừng một khoảng đủ để nói theo, rồi phát lại. Chỉnh được tốc độ, chuyển câu trước và câu sau, luyện riêng các câu đã ghim. Câu dài được chia thành đoạn ngắn. Khi thoát, video trở về chỗ đang xem.
+Thêm chế độ luyện trong Side Panel: chọn một câu, tự thu giọng mình, nghe câu gốc và nghe giọng mình khi nào muốn. Chỉnh được tốc độ, chuyển câu trước và câu sau, luyện riêng các câu đã ghim. Câu dài được chia thành đoạn ngắn. Khi thoát, video trở về chỗ đang xem.
 
 Làm hai đợt:
 
-- **Đợt 1:** vòng lặp như trên. Không cần micro.
-- **Đợt 2:** người học tự bật thu âm để nghe lại giọng mình ngay sau câu trong video. Đợt 2 chỉ bắt đầu khi đợt 1 đã chạy ổn trên web phim.
+- **Đợt 1:** nghe lại từng câu. Không cần micro. Bản đầu tự lặp; người dùng thử thấy khó chịu nên đã đổi sang bấm mới phát.
+- **Đợt 2:** người học thu âm rồi nghe lại giọng mình để tự so với câu trong video. Đợt 2 chỉ bắt đầu khi đợt 1 đã chạy ổn trên web phim.
 
 Tiếng của câu là tiếng của chính video đang mở. Giọng người học chỉ nằm tạm trong bộ nhớ. Không lưu âm thanh, không gửi gì ra ngoài.
 

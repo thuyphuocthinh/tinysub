@@ -8,7 +8,7 @@
 
 Đợt 2, sau khi người dùng thử xong đợt 1:
 
-- [ ] Thử xin quyền micro từ Side Panel và từ một tab của TinySub; ghi kết quả vào `plan.md`
+- [x] Thử xin quyền micro từ một tab của TinySub; ghi kết quả vào `plan.md`
 
 ## Phase 2: Logic
 
@@ -21,8 +21,8 @@
 
 Đợt 2:
 
-- [ ] Thu âm trong lượt của người học, nhận ra lượt im lặng, bỏ bản thu cũ
-- [ ] Thứ tự một lượt khi có thu âm: nghe, nói, nghe lại câu, nghe giọng mình
+- [x] Thu âm trong lượt của người học, nhận ra lượt im lặng, bỏ bản thu cũ
+- [x] Thứ tự một lượt khi có thu âm: nghe, nói, nghe lại câu, nghe giọng mình
 
 ## Phase 3: UI / API
 
@@ -34,8 +34,8 @@
 
 Đợt 2:
 
-- [ ] Nút bật thu âm, xin quyền micro, nút nghe lại giọng mình, chữ tiếng Việt và tiếng Anh
-- [ ] Ghi rõ trong `README.md` micro dùng lúc nào và bản thu đi đâu
+- [x] Nút bật thu âm, xin quyền micro, nút nghe lại giọng mình, chữ tiếng Việt và tiếng Anh
+- [x] Ghi rõ trong `README.md` micro dùng lúc nào và bản thu đi đâu
 
 ## Phase 4: Tests
 
@@ -47,6 +47,6 @@
 
 Đợt 2:
 
-- [ ] Test cho từ chối quyền, lượt im lặng, bỏ bản thu và tắt micro
-- [ ] Kiểm tra bản thu không vào bộ nhớ lưu trữ và không có yêu cầu mạng nào
-- [ ] Người dùng thử thu âm bằng micro thật
+- [x] Test cho từ chối quyền, lượt im lặng, bỏ bản thu và tắt micro
+- [x] Kiểm tra bản thu không vào bộ nhớ lưu trữ và không có yêu cầu mạng nào
+- [x] Người dùng thử thu âm bằng micro thật

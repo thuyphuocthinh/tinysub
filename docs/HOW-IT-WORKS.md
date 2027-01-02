@@ -146,19 +146,25 @@ Trên web phim, video thường nằm trong khung nhúng. Khung cùng trang thì
 
 Code: `src/domain/cue-builder.ts`, `src/domain/audio-clock.ts`, `src/extension/transcript-recorder.ts`, `src/domain/embedded-player.ts`, `src/extension/player-frames.ts`
 
-### 9. Luyện nói theo
+### 9. Luyện nói
 
-Bấm nút luyện ở một câu trong tab Trực tiếp thì video tự lặp câu đó:
+Bấm **Luyện nói** ở một câu trong tab Trực tiếp thì video dừng và khung luyện mở ra. Từ đó không có gì tự chạy, người học bấm gì thì chạy nấy:
 
-- **Phát câu**, sớm hơn 0,4 giây để không mất âm đầu và muộn hơn 0,3 giây.
-- **Dừng cho người học nói**, lâu bằng 1,2 lần thời gian vừa phát cộng 0,5 giây.
+- **Thu âm** rồi **Dừng thu**. Quên bấm dừng thì tự dừng sau 30 giây. Cả lượt im lặng thì nhắc thu lại.
+- **Nghe câu gốc**: video phát câu đó một lần, sớm hơn 0,4 giây để không mất âm đầu và muộn hơn 0,3 giây, rồi dừng.
+- **Nghe giọng mình**: phát bản thu vừa rồi. So bằng tai, TinySub không chấm đúng sai.
+
+Cách chạy phía sau:
+
 - **Câu dài hơn 6 giây** được chia đoạn lúc chốt câu, ưu tiên dấu phẩy rồi tới chỗ nghỉ hơi. Câu lưu từ bản cũ không có đoạn nên luyện cả câu.
-- **TinySub ngưng nghe** và ẩn phụ đề trên video, nên câu lặp không bị ghi thêm vào lịch sử. 3 giây đầu gửi im lặng để câu đang nghe dở được chốt.
-- **Thoát hoặc đóng Side Panel** thì video về chỗ cũ, tốc độ cũ. Người xem tự bấm phát, dừng hay tua thì việc luyện dừng và video ở nguyên chỗ họ chọn.
+- **TinySub ngưng nghe** và ẩn phụ đề trên video, nên câu nghe lại không bị ghi thêm vào lịch sử. 3 giây đầu gửi im lặng để câu đang nghe dở được chốt.
+- **Thoát hoặc đóng Side Panel** thì video về chỗ cũ, tốc độ cũ. Người xem tự bấm phát, dừng hay tua thì việc luyện kết thúc và video ở nguyên chỗ họ chọn.
+- **Micro** chỉ bật từ lúc bấm Thu âm tới lúc bấm Dừng thu. Chưa có quyền thì mở một tab TinySub nói rõ micro dùng để làm gì rồi mới hỏi. Chọn “Cho phép lần này” thì Chrome quên quyền ngay khi tab đó đóng, nên TinySub nhắc chọn “Cho phép mỗi khi truy cập trang web”.
+- **Chỉ giữ bản thu gần nhất, trong bộ nhớ.** Thu lại, sang câu khác, thoát hoặc đóng Side Panel là mất. Không ghi ra ổ đĩa, không gửi đi đâu.
 
-Vòng lặp chạy ngay trong khung có video nên dừng đúng lúc, kể cả khi khung đó thuộc trang khác. Không thu micro và không lưu âm thanh.
+Phần điều khiển video chạy ngay trong khung có video nên dừng đúng lúc hết câu, kể cả khi khung đó thuộc trang khác.
 
-Code: `src/domain/practice.ts`, `src/domain/line-splitter.ts`, `src/extension/practice-loop.ts`, `src/extension/practice-mute.ts`, `src/ui/sidepanel/use-practice.ts`
+Code: `src/domain/practice.ts`, `src/domain/line-splitter.ts`, `src/domain/voice-clip.ts`, `src/engine/voice-recorder.ts`, `src/extension/practice-player.ts`, `src/extension/practice-mute.ts`, `src/ui/sidepanel/use-practice.ts`, `src/ui/sidepanel/voice-take.ts`
 
 ## Thuật ngữ
 

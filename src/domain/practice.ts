@@ -1,4 +1,4 @@
-/** Luyện nói theo: phát một câu, im lặng đủ lâu để người học nói, rồi phát lại. */
+/** Luyện nói một câu: video chỉ phát khi người học bấm nghe. */
 import type { TranscriptCue } from './tinyasr.types';
 
 /** Tên kết nối giữa Side Panel, trang chạy nền và khung có video. */
@@ -9,18 +9,20 @@ export type PracticeRate = (typeof PRACTICE_RATES)[number];
 /** Mốc đầu câu có thể lệch tới 0,32 giây; thà nghe thừa một chút còn hơn mất âm đầu. */
 const LEAD_IN_SEC = 0.4;
 const TAIL_SEC = 0.3;
-const SPEAK_RATIO = 1.2;
-const SPEAK_EXTRA_SEC = 0.5;
 
-export type PracticePhase = 'listen' | 'speak';
+/** `idle`: video đứng yên chờ người học. */
+export type PracticePhase = 'idle' | 'line';
 
 export interface PracticePlan {
   readonly fromSec: number;
   readonly toSec: number;
   readonly rate: PracticeRate;
-  /** Video dừng chừng này để người học nói theo. */
-  readonly speakMs: number;
 }
+
+export type PracticeCommand =
+  | { readonly type: 'play'; readonly plan: PracticePlan }
+  | { readonly type: 'stop' }
+  | { readonly type: 'rate'; readonly rate: PracticeRate };
 
 /** `viewer`: người xem tự điều khiển video; `blocked`: trang không cho phát. */
 export type PracticeEvent =
@@ -54,10 +56,7 @@ export function toPracticePlan(
   span: Pick<PracticeSpan, 'startSec' | 'endSec'>,
   rate: PracticeRate,
 ): PracticePlan {
-  const fromSec = Math.max(0, span.startSec - LEAD_IN_SEC);
-  const toSec = span.endSec + TAIL_SEC;
-  const playSec = (toSec - fromSec) / rate;
-  return { fromSec, toSec, rate, speakMs: Math.round((playSec * SPEAK_RATIO + SPEAK_EXTRA_SEC) * 1_000) };
+  return { fromSec: Math.max(0, span.startSec - LEAD_IN_SEC), toSec: span.endSec + TAIL_SEC, rate };
 }
 
 /** Câu đang luyện có thể đã bị lọc mất khỏi danh sách, khi đó tìm theo mốc giờ. */

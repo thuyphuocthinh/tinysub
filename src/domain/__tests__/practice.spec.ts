@@ -16,13 +16,10 @@ function words(text: string, startSec = 0): readonly TinyAsrWord[] {
 const LONG_LINE = 'we went to the old market, and then we came back home again.';
 
 describe('domain/practice', () => {
-  it('starts early, ends late, and leaves more silence than the line took to play', () => {
+  it('starts a little early and ends a little late', () => {
     const plan = toPracticePlan({ startSec: 10, endSec: 13 }, 1);
     expect(plan.fromSec).toBeCloseTo(9.6);
     expect(plan.toSec).toBeCloseTo(13.3);
-    expect(plan.speakMs).toBe(4_940);
-    const slow = toPracticePlan({ startSec: 10, endSec: 13 }, 0.75);
-    expect(slow.speakMs).toBe(6_420);
     expect(toPracticePlan({ startSec: 0.1, endSec: 2 }, 1).fromSec).toBe(0);
   });
 

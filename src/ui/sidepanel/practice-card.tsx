@@ -1,35 +1,42 @@
-import { ChevronLeft, ChevronRight, Ear, Languages, MessageCircle, X } from 'lucide-react';
+import { AudioLines, ChevronLeft, ChevronRight, Languages, Mic, Square, Volume2, X, type LucideIcon } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { getMessages, type AppMessages } from '../../domain/i18n';
-import { PRACTICE_RATES, type PracticePhase, type PracticeRate } from '../../domain/practice';
+import { PRACTICE_RATES, type PracticeRate } from '../../domain/practice';
 import type { AppLocale } from '../../domain/tinyasr.types';
 import { Button } from '../components/button';
 import { InlineAlert } from '../components/inline-alert';
 import { SegmentedGroup, type SegmentedOption } from '../components/segmented-group';
 import { cn } from '../lib/cn';
 import { WHOLE_LINE, type PracticeState } from './use-practice';
+import type { VoiceNotice } from './voice-take';
 
 function toRateOptions(locale: AppLocale): readonly SegmentedOption<PracticeRate>[] {
   return PRACTICE_RATES.map((rate) => ({ value: rate, label: `${rate.toLocaleString(locale)}x` }));
 }
 
-function PhasePill(props: {
+function StatusPill({ copy, practice }: {
   readonly copy: AppMessages['practice'];
-  readonly phase: PracticePhase;
+  readonly practice: PracticeState;
 }): ReactElement {
-  const speaking = props.phase === 'speak';
-  const Icon = speaking ? MessageCircle : Ear;
+  const { status } = practice.voice;
+  const voiceStatus = {
+    off: practice.linePlaying ? { icon: Volume2, label: copy.linePlaying } : { icon: Mic, label: copy.title },
+    opening: { icon: Mic, label: copy.opening },
+    recording: { icon: Mic, label: copy.recording },
+    playing: { icon: AudioLines, label: copy.voicePlaying },
+  };
+  const { icon: Icon, label } = voiceStatus[status];
   return (
     <span
       className={cn(
         'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold',
-        speaking
-          ? 'border-transparent bg-accent-solid text-accent-on-solid'
+        status === 'recording'
+          ? 'border-transparent bg-danger-solid text-danger-on-solid'
           : 'border-border-subtle bg-surface-subtle text-ink-secondary',
       )}
     >
       <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-      {speaking ? props.copy.speak : props.copy.listen}
+      {label}
     </span>
   );
 }
@@ -87,6 +94,53 @@ function PracticeControls(props: {
   );
 }
 
+function ListenButton(props: {
+  readonly label: string;
+  readonly icon: LucideIcon;
+  readonly playing: boolean;
+  readonly disabled: boolean;
+  readonly onClick: () => void;
+}): ReactElement {
+  const Icon = props.playing ? Square : props.icon;
+  return (
+    <Button variant={props.playing ? 'soft' : 'secondary'} size="sm" className="px-2" aria-pressed={props.playing} disabled={props.disabled} onClick={props.onClick}>
+      <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      {props.label}
+    </Button>
+  );
+}
+
+/** Không có gì tự chạy: thu, nghe câu gốc hay nghe giọng mình đều do người học bấm. */
+function PracticeActions({ copy, practice }: {
+  readonly copy: AppMessages['practice'];
+  readonly practice: PracticeState;
+}): ReactElement {
+  const { voice } = practice;
+  const recording = voice.status === 'opening' || voice.status === 'recording';
+  const recordLabel = voice.hasClip ? copy.recordAgain : copy.record;
+  const notices: Readonly<Record<VoiceNotice, string>> = {
+    ready: copy.micReady,
+    silent: copy.silent,
+    denied: copy.micDenied,
+    not_kept: copy.micNotKept,
+    no_device: copy.micMissing,
+    failed: copy.micFailed,
+  };
+  return (
+    <>
+      <Button fullWidth variant={recording ? 'danger' : 'primary'} onClick={voice.toggleRecording}>
+        {recording ? <Square className="h-4 w-4 fill-current" aria-hidden="true" /> : <Mic className="h-4 w-4" aria-hidden="true" />}
+        {recording ? copy.stopRecording : recordLabel}
+      </Button>
+      <div className="grid grid-cols-2 gap-2">
+        <ListenButton label={copy.playLine} icon={Volume2} playing={practice.linePlaying} disabled={recording} onClick={practice.toggleLine} />
+        <ListenButton label={copy.playVoice} icon={AudioLines} playing={voice.status === 'playing'} disabled={recording || !voice.hasClip} onClick={voice.togglePlayback} />
+      </div>
+      {voice.notice && <InlineAlert tone={voice.notice === 'ready' ? 'info' : 'warning'}>{notices[voice.notice]}</InlineAlert>}
+    </>
+  );
+}
+
 export function PracticeCard(props: {
   readonly locale: AppLocale;
   readonly practice: PracticeState;
@@ -110,10 +164,10 @@ export function PracticeCard(props: {
   return (
     <section
       aria-label={copy.title}
-      className="mx-3.5 mt-3 flex shrink-0 flex-col gap-3 rounded-xl border border-accent-border bg-surface-card p-3"
+      className="mx-3.5 my-3 flex min-h-0 flex-col gap-3 overflow-y-auto rounded-xl border border-accent-border bg-surface-card p-3"
     >
       <div className="flex items-center gap-1.5">
-        <PhasePill copy={copy} phase={practice.phase} />
+        <StatusPill copy={copy} practice={practice} />
         <span className="flex-1" />
         {translatedText && (
           <Button variant="ghost" size="icon" aria-pressed={showTranslation} aria-label={translationLabel} title={translationLabel} onClick={() => setShowTranslation(!showTranslation)}>
@@ -129,6 +183,7 @@ export function PracticeCard(props: {
       {showTranslation && translatedText && (
         <p className="m-0 text-[13px] leading-relaxed font-medium break-words text-accent-ink">{translatedText}</p>
       )}
+      <PracticeActions copy={copy} practice={practice} />
       <PracticeControls locale={props.locale} copy={copy} practice={practice} />
     </section>
   );

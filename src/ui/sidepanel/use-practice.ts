@@ -4,13 +4,14 @@ import {
   listPracticeSpans,
   toPracticePlan,
   type CueNeighbours,
+  type PracticeCommand,
   type PracticeEvent,
-  type PracticePhase,
   type PracticeRate,
   type PracticeSpan,
 } from '../../domain/practice';
 import type { TranscriptCue } from '../../domain/tinyasr.types';
 import { PracticeClient } from './practice-client';
+import { useVoice, type VoiceState } from './use-voice';
 
 /** Chọn luyện cả câu thay vì một đoạn. */
 export const WHOLE_LINE = -1;
@@ -25,10 +26,12 @@ interface PracticeTarget {
 export interface PracticeState {
   readonly target: PracticeTarget | null;
   readonly neighbours: CueNeighbours;
-  readonly phase: PracticePhase;
+  readonly linePlaying: boolean;
   readonly rate: PracticeRate;
   readonly unavailable: boolean;
+  readonly voice: VoiceState;
   readonly start: (cue: TranscriptCue) => void;
+  readonly toggleLine: () => void;
   readonly selectPart: (part: number) => void;
   readonly setRate: (rate: PracticeRate) => void;
   readonly leave: () => void;
@@ -43,63 +46,98 @@ function toTarget(cue: TranscriptCue): PracticeTarget {
   return { cue, spans, part: spans.length > 1 ? 0 : WHOLE_LINE };
 }
 
-export function usePractice(tabId: number | null, cues: readonly TranscriptCue[]): PracticeState {
-  const [target, setTarget] = useState<PracticeTarget | null>(null);
-  const [phase, setPhase] = useState<PracticePhase>('listen');
-  const [rate, setRate] = useState<PracticeRate>(1);
+interface PracticeLink {
+  readonly linePlaying: boolean;
+  readonly unavailable: boolean;
+  readonly send: (command: PracticeCommand) => void;
+  readonly connect: (tabId: number) => void;
+  readonly disconnect: () => void;
+  readonly dismiss: () => void;
+}
+
+/** Kết nối tới video. `onEnded`: người xem tự điều khiển video, hoặc trang không cho phát. */
+function usePracticeLink(onEnded: () => void): PracticeLink {
+  const [linePlaying, setLinePlaying] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
   const client = useRef<PracticeClient | null>(null);
+  const send = useCallback((command: PracticeCommand): void => client.current?.send(command), []);
+  const dismiss = useCallback((): void => setUnavailable(false), []);
 
-  const leave = useCallback((): void => {
+  const disconnect = useCallback((): void => {
     client.current?.close();
     client.current = null;
-    setTarget(null);
+    setLinePlaying(false);
   }, []);
 
-  const handleEvent = useCallback(
-    (event: PracticeEvent): void => {
-      if (event.type === 'phase') {
-        setPhase(event.phase);
-        return;
-      }
+  const handleEvent = useCallback((event: PracticeEvent): void => {
+    if (event.type === 'phase') {
+      setLinePlaying(event.phase === 'line');
+    } else {
       setUnavailable(event.reason === 'blocked');
-      leave();
-    },
-    [leave],
-  );
+      onEnded();
+    }
+  }, [onEnded]);
 
-  const start = useCallback(
-    (cue: TranscriptCue): void => {
-      if (tabId === null || !cue.seekable) return;
-      setUnavailable(false);
-      setPhase('listen');
-      setTarget(toTarget(cue));
-      if (client.current) return;
-      client.current = new PracticeClient(handleEvent);
-      void client.current.open(tabId);
-    },
-    [tabId, handleEvent],
-  );
+  const connect = useCallback((tabId: number): void => {
+    setUnavailable(false);
+    if (client.current) return;
+    client.current = new PracticeClient(handleEvent);
+    void client.current.open(tabId);
+  }, [handleEvent]);
 
-  useEffect(() => {
-    if (!target) return;
-    const span = target.spans[target.part] ?? target.cue;
-    client.current?.play(toPracticePlan(span, rate));
-  }, [target, rate]);
+  return { linePlaying, unavailable, send, connect, disconnect, dismiss };
+}
+
+export function usePractice(tabId: number | null, cues: readonly TranscriptCue[]): PracticeState {
+  const [target, setTarget] = useState<PracticeTarget | null>(null);
+  const [rate, setRate] = useState<PracticeRate>(1);
+  const endTarget = useCallback((): void => setTarget(null), []);
+  const { linePlaying, unavailable, send, connect, disconnect, dismiss } = usePracticeLink(endTarget);
+  const silenceLine = useCallback((): void => send({ type: 'stop' }), [send]);
+  const { state: voice, hush, reset } = useVoice(tabId, silenceLine);
 
   // Chuyển sang video khác hoặc rời tab Trực tiếp thì thôi luyện.
-  useEffect(() => leave, [tabId, leave]);
+  useEffect(() => endTarget, [tabId, endTarget]);
+  const practising = target !== null;
+  useEffect(() => {
+    if (!practising) return undefined;
+    return () => {
+      disconnect();
+      reset();
+    };
+  }, [practising, disconnect, reset]);
+
+  const moveTo = (next: PracticeTarget): void => {
+    silenceLine();
+    reset();
+    setTarget(next);
+  };
 
   return {
     target,
     neighbours: target ? findNeighbours(cues, target.cue) : NO_NEIGHBOURS,
-    phase,
+    linePlaying,
     rate,
     unavailable,
-    start,
-    selectPart: (part) => setTarget((current) => current && { ...current, part }),
-    setRate,
-    leave,
-    dismiss: () => setUnavailable(false),
+    voice,
+    start: (cue) => {
+      if (tabId === null || !cue.seekable) return;
+      connect(tabId);
+      moveTo(toTarget(cue));
+    },
+    toggleLine: () => {
+      if (!target) return;
+      hush();
+      const span = target.spans[target.part] ?? target.cue;
+      if (linePlaying) silenceLine();
+      else send({ type: 'play', plan: toPracticePlan(span, rate) });
+    },
+    selectPart: (part) => target && moveTo({ ...target, part }),
+    setRate: (next) => {
+      setRate(next);
+      send({ type: 'rate', rate: next });
+    },
+    leave: endTarget,
+    dismiss,
   };
 }

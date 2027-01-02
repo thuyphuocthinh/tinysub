@@ -5,7 +5,7 @@
 
 ## Overview
 
-Người học chọn một câu trong lịch sử rồi luyện nói theo: video tự phát câu đó, dừng đủ lâu để nói, rồi lặp lại. Ai muốn thì bật thu âm để nghe lại giọng mình ngay sau câu đó. Mọi thứ dùng chính video đang mở và chạy trên máy.
+Người học chọn một câu trong lịch sử rồi luyện nói câu đó: tự thu giọng mình, nghe câu gốc và nghe giọng mình khi nào muốn. Không có gì tự phát. Mọi thứ dùng chính video đang mở và chạy trên máy.
 
 ## Feature Type
 
@@ -17,17 +17,17 @@ Người học chọn một câu trong lịch sử rồi luyện nói theo: vide
 
 ## User Stories
 
-- As a language learner, I want a line to repeat with a pause after it so that I can speak along without touching the video.
+- As a language learner, I want to open one line and practise saying it at my own pace so that nothing plays over me.
 - As a beginner, I want to slow the line down and split long ones so that I can keep up.
-- As a learner, I want to hear my own voice right after the original line so that I can notice the difference myself.
+- As a learner, I want to hear the original line and my own voice when I choose so that I can notice the difference myself.
 - As a viewer, I want the video to return to where I was so that practising does not make me lose my place.
 
 ## Acceptance Criteria
 
-### AC-1: Repeat with room to speak
+### AC-1: Nothing plays by itself
 Given tab Trực tiếp có một câu tua được
-When người dùng bấm nút luyện của câu đó
-Then video phát câu đó, dừng lại một khoảng ít nhất bằng thời gian phát câu, rồi lặp lại cho tới khi người dùng chuyển câu hoặc thoát. Side Panel cho biết đang là lúc nghe hay lúc nói.
+When người dùng bấm nút Luyện nói của câu đó
+Then video dừng, khung luyện mở ra và chờ. Video chỉ phát câu khi người dùng bấm Nghe câu gốc, phát đúng một lần rồi dừng. Side Panel cho biết đang thu, đang phát câu gốc hay đang phát giọng mình.
 
 ### AC-2: The first sound is not cut
 Given mốc đầu câu lệch tối đa 0,4 giây so với lúc nói
@@ -37,7 +37,7 @@ Then nghe được trọn từ đầu tiên.
 ### AC-3: Speed
 Given đang luyện một câu
 When người dùng chọn 0,75x hoặc 1x
-Then câu phát theo tốc độ đó từ lượt kế tiếp, khoảng dừng dài ra tương ứng. Khi thoát, video trở về tốc độ trước lúc luyện.
+Then câu gốc phát theo tốc độ đó, kể cả khi đang phát dở. Khi thoát, video trở về tốc độ trước lúc luyện.
 
 ### AC-4: Previous, next and pinned lines
 Given đang luyện
@@ -52,7 +52,7 @@ Then câu được chia thành các đoạn ngắn ở dấu phẩy hoặc chỗ
 ### AC-6: History stays the same
 Given phụ đề đang chạy
 When người dùng luyện một câu
-Then TinySub ngưng nhận diện và ẩn phụ đề trên video; lịch sử không thêm, mất hay đổi câu nào vì việc lặp. Thoát ra thì phụ đề tự chạy lại.
+Then TinySub ngưng nhận diện và ẩn phụ đề trên video; lịch sử không thêm, mất hay đổi câu nào vì việc luyện. Thoát ra thì phụ đề tự chạy lại.
 
 ### AC-7: Leave cleanly
 Given đang luyện
@@ -72,22 +72,22 @@ Then Side Panel hiện lời nhắc xin phép sẵn có, hoặc báo không luy�
 ### AC-10: Private and light
 Given người dùng luyện bất kỳ câu nào
 When việc luyện diễn ra
-Then không lưu âm thanh, không gửi gì ra mạng và manifest không có quyền mới. Người dùng chưa bật thu âm thì không hỏi quyền micro và không mở micro.
+Then không lưu âm thanh, không gửi gì ra mạng và manifest không có quyền mới. Người dùng chưa bấm Thu âm thì không hỏi quyền micro và không mở micro.
 
 ### AC-11: Hear yourself
-Given người dùng đã bật thu âm và cho phép micro
-When tới lượt nói
-Then TinySub chỉ thu trong lượt đó, rồi phát lại câu trong video và tiếp theo là giọng người dùng, trước khi sang lượt mới. Lượt im lặng thì bỏ qua phần phát giọng. Có nút nghe lại giọng mình thêm lần nữa.
+Given người dùng đã cho phép micro
+When người dùng bấm Thu âm rồi bấm Dừng thu
+Then TinySub giữ bản thu và không tự phát gì. Người dùng tự chọn nghe câu gốc hoặc nghe giọng mình, bao nhiêu lần cũng được. Không nghe thấy giọng thì nhắc thu lại. Quên bấm dừng thì tự dừng sau 30 giây.
 
 ### AC-12: Ask for the microphone only when needed
 Given người dùng chưa từng cho phép micro
-When người dùng bật thu âm lần đầu
-Then TinySub nói rõ micro dùng để làm gì rồi mới hỏi quyền. Từ chối, hoặc máy không có micro, thì hiện lời nhắn dễ hiểu, thu âm trở về tắt và vòng lặp vẫn chạy bình thường.
+When người dùng bấm Thu âm lần đầu
+Then TinySub nói rõ micro dùng để làm gì rồi mới hỏi quyền. Cho phép xong thì báo đã sẵn sàng, không tự thu. Từ chối, hoặc máy không có micro, thì hiện lời nhắn dễ hiểu và vẫn nghe lại câu gốc được. Chrome không giữ quyền thì nói rõ cần chọn gì để lần sau không bị hỏi lại.
 
 ### AC-13: Recordings disappear
-Given có bản thu của một lượt
-When người dùng thu lượt mới, sang câu khác, tắt thu âm, thoát hoặc đóng Side Panel
-Then bản thu cũ bị bỏ. Bản thu chỉ nằm trong bộ nhớ, không vào lịch sử, không vào tệp xuất, và micro tắt ngay khi hết lượt nói.
+Given có bản thu
+When người dùng thu lại, sang câu khác, thoát hoặc đóng Side Panel
+Then bản thu cũ bị bỏ. Bản thu chỉ nằm trong bộ nhớ, không vào lịch sử, không vào tệp xuất, và micro tắt ngay khi dừng thu.
 
 ## Technical Constraints
 

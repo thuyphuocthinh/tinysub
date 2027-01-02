@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toPracticePlan, type PracticeEvent } from '../../domain/practice';
-import { PracticeLoop } from '../practice-loop';
+import { PracticePlayer } from '../practice-player';
 import { PracticeMute } from '../practice-mute';
 
 /** Video giả: thời gian chạy theo đồng hồ giả, sự kiện phát ra sau một nhịp như trình duyệt thật. */
@@ -47,14 +47,13 @@ class FakeVideo extends EventTarget {
   }
 }
 
-describe('extension/practice-loop', () => {
+describe('extension/practice-player', () => {
   let video: FakeVideo;
   let events: PracticeEvent[];
   const phases = () => events.map((event) => (event.type === 'phase' ? event.phase : event.reason));
-  const open = () => new PracticeLoop(video as unknown as HTMLMediaElement, (event) => events.push(event));
+  const open = () => new PracticePlayer(video as unknown as HTMLMediaElement, (event) => events.push(event));
   const plan = toPracticePlan({ startSec: 10, endSec: 12 }, 1);
-  /** Video đang chạy thì dừng một nhịp rồi mới nhảy tới câu. */
-  const settle = () => vi.advanceTimersByTimeAsync(350);
+  const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 
   beforeEach(async () => {
     vi.useFakeTimers();
@@ -62,80 +61,96 @@ describe('extension/practice-loop', () => {
     events = [];
     video.currentTime = 50;
     await video.play();
-    await vi.advanceTimersByTimeAsync(10);
+    await pass(10);
   });
   afterEach(() => vi.useRealTimers());
 
-  it('plays the line, waits for the learner, then plays it again', async () => {
-    const loop = open();
-    loop.play(plan);
-    await vi.advanceTimersByTimeAsync(340);
-    expect([video.paused, Math.round(video.currentTime)]).toEqual([true, 50]);
-    await vi.advanceTimersByTimeAsync(10);
-    await vi.advanceTimersByTimeAsync(2_650);
+  it('pauses the video and then stays quiet until asked', async () => {
+    const player = open();
+    await pass(60_000);
+    expect([video.paused, Math.round(video.currentTime), phases()]).toEqual([true, 50, []]);
+    player.leave();
+    expect([video.paused, Math.round(video.currentTime)]).toEqual([false, 50]);
+  });
+
+  it('plays the line once, stops at its end, and never repeats by itself', async () => {
+    const player = open();
+    player.play(plan);
+    await pass(340);
+    expect(Math.round(video.currentTime)).toBe(50);
+    await pass(10 + 2_600);
     expect(video.paused).toBe(false);
-    await vi.advanceTimersByTimeAsync(100);
-    expect(video.paused).toBe(true);
+    await pass(150);
+    expect([video.paused, phases()]).toEqual([true, ['line', 'idle']]);
     expect(video.currentTime).toBeLessThan(plan.toSec + 0.02);
-    await vi.advanceTimersByTimeAsync(plan.speakMs - 200);
-    expect(phases()).toEqual(['listen', 'speak']);
-    await vi.advanceTimersByTimeAsync(200);
-    expect(phases()).toEqual(['listen', 'speak', 'listen']);
+    await pass(60_000);
+    expect(phases()).toEqual(['line', 'idle']);
+    player.play(plan);
+    await pass(100);
     expect(video.currentTime).toBeLessThan(10);
-    loop.leave();
+    player.leave();
   });
 
-  it('puts the video back where it was, at its own speed', async () => {
-    const loop = open();
-    loop.play(toPracticePlan({ startSec: 10, endSec: 12 }, 0.75));
-    await settle();
-    await vi.advanceTimersByTimeAsync(5_000);
-    expect(video.playbackRate).toBe(0.75);
-    loop.leave();
-    expect([video.playbackRate, video.paused]).toEqual([1, false]);
-    expect(video.currentTime).toBeCloseTo(50, 0);
-    await vi.advanceTimersByTimeAsync(20_000);
-    expect(phases()).toEqual(['listen', 'speak']);
+  it('stops when asked and changes speed while the line is playing', async () => {
+    const player = open();
+    player.play(plan);
+    await pass(1_000);
+    player.setRate(0.75);
+    expect([video.playbackRate, video.paused]).toEqual([0.75, false]);
+    player.stop();
+    await pass(5_000);
+    expect([video.paused, phases()]).toEqual([true, ['line', 'idle']]);
+    player.leave();
+    expect([video.playbackRate, video.paused, Math.round(video.currentTime)]).toEqual([1, false, 50]);
   });
 
-  it('moves to another line at any moment without mistaking itself for the viewer', async () => {
-    const loop = open();
-    for (const wait of [0, 1, 1_000, 2_700, 4_000]) {
-      loop.play(plan);
-      await vi.advanceTimersByTimeAsync(wait);
-      loop.play(toPracticePlan({ startSec: 30, endSec: 32 }, 1));
-      await vi.advanceTimersByTimeAsync(5);
+  it('follows quick presses without mistaking itself for the viewer', async () => {
+    const player = open();
+    for (const wait of [0, 1, 400, 1_000, 2_700, 4_000]) {
+      player.play(plan);
+      await pass(wait);
+      player.stop();
+      await pass(1);
+      player.play(toPracticePlan({ startSec: 30, endSec: 32 }, 1));
+      await pass(wait);
     }
     expect(phases()).not.toContain('viewer');
-    expect(video.currentTime).toBeCloseTo(29.6, 1);
-    loop.leave();
+    player.leave();
   });
 
   it.each([
-    ['pauses while listening', 1_000, () => video.pause()],
-    ['presses play while speaking', 3_500, () => void video.play()],
+    ['pauses the line', 1_000, () => video.pause()],
+    ['presses play while it waits', 8_000, () => void video.play()],
     ['seeks elsewhere', 1_000, () => void (video.currentTime = 90)],
     ['opens another video', 1_000, () => void video.dispatchEvent(new Event('emptied'))],
-  ])('stops and keeps the place when the viewer %s', async (_name, at, act) => {
-    const loop = open();
-    loop.play(toPracticePlan({ startSec: 10, endSec: 12 }, 0.75));
-    await settle();
-    await vi.advanceTimersByTimeAsync(at === 1_000 ? at : 4_500);
+  ])('ends and keeps the place when the viewer %s', async (_name, at, act) => {
+    const player = open();
+    player.play(toPracticePlan({ startSec: 10, endSec: 12 }, 0.75));
+    await pass(at);
     act();
-    await vi.advanceTimersByTimeAsync(5);
+    await pass(5);
     expect(phases().at(-1)).toBe('viewer');
     expect(video.playbackRate).toBe(1);
     const place = video.currentTime;
-    loop.leave();
+    player.leave();
     expect(video.currentTime).toBeCloseTo(place);
+  });
+
+  it('notices the viewer seeking or playing before any line was heard', async () => {
+    open();
+    await pass(1_000);
+    video.currentTime = 80;
+    await pass(5);
+    expect(phases()).toEqual(['viewer']);
+    expect(video.currentTime).toBe(80);
   });
 
   it('reports a page that refuses to play and leaves the video as it was', async () => {
     video.pause();
     video.refuses = 'NotAllowedError';
     open().play(plan);
-    await vi.advanceTimersByTimeAsync(5);
-    expect(phases()).toEqual(['listen', 'blocked']);
+    await pass(5);
+    expect(phases()).toEqual(['line', 'blocked']);
     expect([video.paused, video.playbackRate]).toEqual([true, 1]);
     expect(video.currentTime).toBeCloseTo(50, 0);
   });

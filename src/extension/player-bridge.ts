@@ -1,9 +1,9 @@
 /** Chạy trong mọi khung mà TinySub với tới: chỉ đọc vị trí video và tua, không đọc nội dung trang. */
 import { toWebOrigin, type PlayerReport } from '../domain/embedded-player';
-import { PRACTICE_PORT, type PracticeEvent, type PracticePlan } from '../domain/practice';
+import { PRACTICE_PORT, type PracticeCommand, type PracticeEvent } from '../domain/practice';
 import { findActiveAnchorElement, findActiveMedia } from './overlay-media';
 import { OverlayVideoClock } from './overlay-video-clock';
-import { PracticeLoop } from './practice-loop';
+import { PracticePlayer } from './practice-player';
 
 export interface PlayerBridge {
   readonly inspect: (moments: readonly number[]) => Omit<PlayerReport, 'frameId'>;
@@ -52,22 +52,27 @@ function createPlayerBridge(): PlayerBridge {
   };
 }
 
-let practice: PracticeLoop | null = null;
+let practice: PracticePlayer | null = null;
 
-/** Mỗi tin nhắn là một câu cần luyện; đứt kết nối nghĩa là người dùng đã thoát. */
+/** Đứt kết nối nghĩa là người dùng đã thoát. */
 function handlePracticePort(port: chrome.runtime.Port): void {
   if (port.name !== PRACTICE_PORT) return;
   const report = (event: PracticeEvent): void => port.postMessage(event);
   // Chỉ một cửa sổ được luyện trên cùng một video.
   practice?.leave();
   const media = findActiveMedia();
-  const loop = media ? new PracticeLoop(media, report) : null;
-  practice = loop;
-  port.onMessage.addListener((plan: PracticePlan) => {
-    if (loop) loop.play(plan);
-    else report({ type: 'ended', reason: 'blocked' });
+  if (!media) {
+    report({ type: 'ended', reason: 'blocked' });
+    return;
+  }
+  const player = new PracticePlayer(media, report);
+  practice = player;
+  port.onMessage.addListener((command: PracticeCommand) => {
+    if (command.type === 'play') player.play(command.plan);
+    else if (command.type === 'rate') player.setRate(command.rate);
+    else player.stop();
   });
-  port.onDisconnect.addListener(() => loop?.leave());
+  port.onDisconnect.addListener(() => player.leave());
 }
 
 const scope = globalThis as PlayerBridgeScope;

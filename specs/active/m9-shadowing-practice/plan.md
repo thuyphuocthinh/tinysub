@@ -13,10 +13,18 @@
 
 ## Đợt 2: thu âm và nghe lại
 
-9. **Thử quyền micro trước.** Side Panel có thể không hiện được bảng hỏi quyền của Chrome. Khi đó mở một tab của TinySub để hỏi một lần; cho phép rồi thì Side Panel dùng được luôn. Kiểm tra điều này trước khi làm giao diện.
-10. **Chỉ thu trong lượt của người học.** Lúc đó video đang dừng nên tiếng phim không lẫn vào. Micro được tắt hẳn ngay khi hết lượt, để biểu tượng micro của Chrome không sáng suốt buổi luyện.
+9. **Thử quyền micro trước.** Side Panel có thể không hiện được bảng hỏi quyền của Chrome. Khi đó mở một tab của TinySub để hỏi một lần; cho phép rồi thì Side Panel dùng được luôn. Kết quả ngày 2027-01-02: không dựa vào bảng hỏi trong Side Panel nữa mà luôn hỏi từ tab TinySub, vì ở đó giải thích được trước khi hỏi. Trên Chrome thật với micro giả, từ chối thì trang hiện cách mở lại quyền, cho phép thì tab tự đóng và Side Panel tự bật thu âm. Người dùng thử thật thì gặp lựa chọn “Cho phép lần này”: Chrome thu hồi quyền khi tab đóng nên lần nào cũng phải xin lại. Giờ trang hướng dẫn chọn “Cho phép mỗi khi truy cập trang web”, và chờ tab đóng xong mới kiểm tra quyền.
+10. **Chỉ thu trong lượt của người học.** Lúc đó video đang dừng nên tiếng phim không lẫn vào. Micro mở trước lượt nói 0,7 giây vì cần một lúc mới chạy, và tắt hẳn ngay khi hết lượt, để biểu tượng micro của Chrome không sáng suốt buổi luyện.
 11. **Nghe lại.** Mỗi lượt: nghe câu, nói theo, nghe lại câu trong video, rồi nghe giọng mình. Lượt im lặng thì bỏ qua phần nghe lại. Có nút nghe lại giọng mình thêm lần nữa.
 12. **Chỉ giữ bản thu gần nhất, trong bộ nhớ của Side Panel.** Thu lượt mới, sang câu khác hoặc thoát là bỏ.
+
+## Thay đổi sau khi người dùng thử
+
+Người dùng thử thấy việc tự lặp và tự phát lại rất khó chịu, và khó tìm ra chỗ thu âm. Vì vậy **bỏ hẳn vòng lặp tự động**; các ý 2, 5, 8, 10 và 11 ở trên được thay bằng:
+
+- Mỗi câu có nút **Luyện nói** có chữ. Bấm vào thì video dừng và chờ.
+- Ba nút trong khung luyện: **Thu âm / Dừng thu**, **Nghe câu gốc**, **Nghe giọng mình**. Bấm gì chạy nấy, mỗi lần phát đúng một lượt.
+- Micro mở khi bấm Thu âm, và chỉ báo "bạn nói đi" khi đã thật sự thu được.
 
 ## Alternatives
 
