@@ -17,7 +17,7 @@
 
 Đợt 2, sau khi người dùng thử xong đợt 1:
 
-- [ ] Kho từ đã lưu, giới hạn số từ, xóa và hoàn tác
+- [x] Kho từ đã lưu, giới hạn số từ, xóa và hoàn tác
 
 ## Phase 3: UI / API
 
@@ -28,7 +28,7 @@
 
 Đợt 2:
 
-- [ ] Nút lưu từ, phần "Từ đã lưu", tải HTML và CSV
+- [x] Nút lưu từ, phần "Từ đã lưu", tải HTML và CSV
 
 ## Phase 4: Tests
 
@@ -37,9 +37,9 @@
 - [x] Test tách từ, từ gốc, lọc kết quả, xếp nghĩa, tra nhanh nhiều từ liên tiếp
 - [x] Chấm lại 100 từ mới lấy từ lời nói thật: 83 đúng
 - [x] Chạy toàn bộ bước kiểm tra một lần và thử trên Chrome thật
-- [ ] Người dùng thử trên phim
+- [x] Người dùng thử và xác nhận ổn
 
 Đợt 2:
 
-- [ ] Test kho từ, cửa sổ ẩn danh, tệp tải về
+- [x] Test kho từ, cửa sổ ẩn danh, tệp tải về
 - [ ] Người dùng thử

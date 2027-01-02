@@ -1,11 +1,12 @@
 import { Download, X } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { getMessages, type AppMessages } from '../../domain/i18n';
-import type { AppLocale } from '../../domain/tinyasr.types';
+import type { AppLocale, TranscriptCue } from '../../domain/tinyasr.types';
 import type { WordSense } from '../../domain/word-lookup';
 import { Button } from '../components/button';
 import { useWordPopup } from './use-word-popup';
 import { listSenses, type MeaningState, type OpenWord } from './word-lookup';
+import { WordSaveBar, type WordSaving } from './word-save';
 
 const FIRST_SENSES = 3;
 const DICTIONARY_PAGE = 'https://vi.wiktionary.org/';
@@ -67,6 +68,8 @@ function SenseList({ senses, copy }: { readonly senses: readonly WordSense[]; re
 /** Khung nghĩa nổi cạnh từ, không đẩy các câu khác xuống. */
 export function WordMeaning(props: {
   readonly word: OpenWord;
+  readonly cue: TranscriptCue;
+  readonly saving: WordSaving;
   readonly locale: AppLocale;
   readonly onDownload: () => void;
   readonly onClose: () => void;
@@ -112,6 +115,7 @@ export function WordMeaning(props: {
           </>
         )}
       </div>
+      <WordSaveBar word={word} cue={props.cue} saving={props.saving} locale={locale} />
     </div>
   );
 }

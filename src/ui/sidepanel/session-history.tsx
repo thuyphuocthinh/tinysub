@@ -1,17 +1,16 @@
 import { ArrowLeft, Bookmark, ExternalLink, History, Search, Trash2, Undo2 } from 'lucide-react';
 import { useMemo, useState, type ReactElement } from 'react';
 import { getMessages } from '../../domain/i18n';
-import type { AppLocale, SessionTranscriptRecord, TinyAsrInputLanguage } from '../../domain/tinyasr.types';
+import type { AppLocale, SessionTranscriptRecord } from '../../domain/tinyasr.types';
 import { toVideoUrl } from '../../domain/transcript-history';
 import { searchSessions, type SessionMatch } from '../../domain/transcript-search';
 import { Button } from '../components/button';
 import { EmptyState } from '../components/empty-state';
 import { InlineAlert } from '../components/inline-alert';
 import { SearchInput } from '../components/search-input';
-import { CueCard, WordHint } from './cue-card';
+import { CueCard, WordHint, type WordTools } from './cue-card';
 import { ExportBar } from './export-bar';
 import type { TranscriptHistoryState } from './use-transcript-history';
-import type { WordLookupState } from './use-word-lookup';
 
 function formatStartedAt(startedAt: number, locale: AppLocale): string {
   const format = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
@@ -183,9 +182,9 @@ function SessionDetail(props: {
   readonly onBack: () => void;
   readonly onDelete: () => void;
   readonly onToggleBookmark: (cueId: string) => void;
-  readonly lookup: WordLookupState | undefined;
+  readonly tools: WordTools | undefined;
 }): ReactElement {
-  const { session, locale, matches, lookup } = props;
+  const { session, locale, matches, tools } = props;
   const copy = getMessages(locale).history;
   const [showAll, setShowAll] = useState(false);
   const [onlyPinned, setOnlyPinned] = useState(false);
@@ -210,9 +209,9 @@ function SessionDetail(props: {
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-3.5 py-3">
         {cues.length === 0 && <NoPinnedLines locale={locale} />}
-        {cues.length > 0 && <WordHint locale={locale} lookup={lookup} />}
+        {cues.length > 0 && <WordHint locale={locale} tools={tools} />}
         {cues.map((cue) => (
-          <CueCard key={cue.id} cue={cue} locale={locale} onToggleBookmark={props.onToggleBookmark} lookup={lookup} />
+          <CueCard key={cue.id} cue={cue} locale={locale} onToggleBookmark={props.onToggleBookmark} tools={tools} />
         ))}
       </div>
       <ExportBar cues={session.cues} title={session.title} locale={locale} bookmarksOnly={onlyPinned} showShortcutHint={false} onDelete={props.onDelete} />
@@ -224,6 +223,7 @@ function SessionDetail(props: {
 function SessionList(props: {
   readonly locale: AppLocale;
   readonly history: TranscriptHistoryState;
+  readonly switcher: ReactElement | null;
   readonly query: string;
   readonly matches: readonly SessionMatch[];
   readonly onQueryChange: (query: string) => void;
@@ -235,7 +235,8 @@ function SessionList(props: {
   const searching = query.trim() !== '';
   return (
     <>
-      <div className="border-b border-border-subtle px-3.5 py-2.5">
+      <div className="flex flex-col gap-2 border-b border-border-subtle px-3.5 py-2.5">
+        {props.switcher}
         <SearchInput name="history-search" value={query} onChange={props.onQueryChange} placeholder={copy.searchPlaceholder} clearLabel={sidepanel.clearSearchLabel} />
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-3.5 py-2.5">
@@ -267,8 +268,9 @@ export function SessionHistoryView(props: {
   readonly locale: AppLocale;
   readonly history: TranscriptHistoryState;
   readonly onToggleBookmark: (cueId: string) => void;
+  readonly switcher: ReactElement | null;
   /** Mỗi phiên một thứ tiếng, nên phải hỏi riêng cho từng phiên. */
-  readonly lookupFor: (lang: TinyAsrInputLanguage) => WordLookupState | undefined;
+  readonly toolsFor: (session: SessionTranscriptRecord) => WordTools | undefined;
 }): ReactElement {
   const { locale, history } = props;
   const [openedId, setOpenedId] = useState<string | null>(null);
@@ -287,7 +289,7 @@ export function SessionHistoryView(props: {
           void history.deleteSession(opened.session.id);
         }}
         onToggleBookmark={props.onToggleBookmark}
-        lookup={props.lookupFor(opened.session.lang)}
+        tools={props.toolsFor(opened.session)}
       />
     );
   }
@@ -295,11 +297,12 @@ export function SessionHistoryView(props: {
     const copy = getMessages(locale).history;
     return (
       <div className="flex min-h-0 flex-1 flex-col px-3.5 py-2.5">
+        {props.switcher}
         <EmptyState icon={<History className="h-6 w-6" />} title={copy.emptyTitle} description={copy.emptyDesc} />
       </div>
     );
   }
   return (
-    <SessionList locale={locale} history={history} query={query} matches={matches} onQueryChange={setQuery} onOpen={setOpenedId} />
+    <SessionList locale={locale} history={history} switcher={props.switcher} query={query} matches={matches} onQueryChange={setQuery} onOpen={setOpenedId} />
   );
 }

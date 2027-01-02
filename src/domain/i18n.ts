@@ -13,6 +13,7 @@ import {
   VI_SESSION_MESSAGES,
   type SessionMessages,
 } from './i18n-session';
+import { EN_SAVED_WORD_MESSAGES, VI_SAVED_WORD_MESSAGES, type SavedWordMessages } from './i18n-saved-words';
 import {
   EN_STUDIO_MESSAGES,
   VI_STUDIO_MESSAGES,
@@ -99,6 +100,7 @@ export interface AppMessages {
   readonly history: HistoryMessages;
   readonly practice: PracticeMessages;
   readonly words: WordMessages;
+  readonly savedWords: SavedWordMessages;
   readonly session: SessionMessages;
   readonly overlay: {
     readonly regionAriaLabel: string;
@@ -196,6 +198,7 @@ const VI_MESSAGES: AppMessages = {
   history: VI_HISTORY_MESSAGES,
   practice: VI_PRACTICE_MESSAGES,
   words: VI_WORD_MESSAGES,
+  savedWords: VI_SAVED_WORD_MESSAGES,
   session: VI_SESSION_MESSAGES,
   overlay: {
     regionAriaLabel: 'Phụ đề trực tiếp, dùng phím mũi tên để di chuyển',
@@ -299,6 +302,7 @@ const EN_MESSAGES: AppMessages = {
   history: EN_HISTORY_MESSAGES,
   practice: EN_PRACTICE_MESSAGES,
   words: EN_WORD_MESSAGES,
+  savedWords: EN_SAVED_WORD_MESSAGES,
   session: EN_SESSION_MESSAGES,
   overlay: {
     regionAriaLabel: 'Live subtitles, use arrow keys to move',

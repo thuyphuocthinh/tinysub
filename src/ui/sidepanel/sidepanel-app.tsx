@@ -4,6 +4,7 @@ import { getMessages } from '../../domain/i18n';
 import {
   getLanguagePack,
   type AppLocale,
+  type SessionTranscriptRecord,
   type SubtitleDisplayMode,
   type TinyAsrInputLanguage,
   type TinyAsrLanguageCode,
@@ -19,15 +20,18 @@ import { SearchInput } from '../components/search-input';
 import { ExportBar } from './export-bar';
 import { PlayerAccessNotice } from './player-access-notice';
 import { PracticeCard } from './practice-card';
-import { HistoryNotices, SessionHistoryView } from './session-history';
+import type { WordTools } from './cue-card';
+import { ReviewWorkspace } from './review-workspace';
+import { HistoryNotices } from './session-history';
 import { SidePanelHeader, useSyncedWorkspace } from './sidepanel-header';
 import { StudioPanel } from './studio/studio-panel';
 import { TranscriptViewport, type FilterTab } from './transcript-viewport';
 import { usePlayerAccess } from './use-player-access';
 import { usePractice } from './use-practice';
+import { usePrivateWindow, useSavedWords } from './use-saved-words';
 import { useSidePanelTranscript, type SidePanelTranscriptState } from './use-sidepanel-transcript';
 import { useTranscriptHistory } from './use-transcript-history';
-import { useWordLookup, type WordLookupState } from './use-word-lookup';
+import { useWordLookup } from './use-word-lookup';
 
 function filterCues(
   cues: readonly TranscriptCue[],
@@ -102,7 +106,7 @@ function LiveWorkspaceBody(props: {
   readonly historyCount: number;
   readonly onOpenHistory: () => void;
   readonly onDelete: () => void;
-  readonly lookup: WordLookupState | undefined;
+  readonly tools: WordTools | undefined;
 }): ReactElement {
   const { session } = props;
   const [query, setQuery] = useState('');
@@ -145,7 +149,7 @@ function LiveWorkspaceBody(props: {
         onOpenHistory={props.onOpenHistory}
         practising={practising}
         onPractice={practice.start}
-        lookup={props.lookup}
+        tools={props.tools}
       />
       {hasCues && !practising && (
         <ExportBar cues={cues} title={session.record.title} locale={session.locale} bookmarksOnly={tab === 'bookmarks'} onDelete={props.onDelete} />
@@ -159,8 +163,12 @@ export function SidePanelApp(): ReactElement {
   const history = useTranscriptHistory(session.record.id);
   const [workspace, setWorkspace] = useSyncedWorkspace();
   const lookup = useWordLookup();
-  const lookupFor = (lang: TinyAsrInputLanguage): WordLookupState | undefined =>
-    canLookUpWords(lang, session.translateTo, session.locale) ? lookup : undefined;
+  const saved = useSavedWords();
+  const inPrivateWindow = usePrivateWindow();
+  const toolsFor = ({ lang, title, isPrivate }: SessionTranscriptRecord): WordTools | undefined => {
+    if (!canLookUpWords(lang, session.translateTo, session.locale)) return undefined;
+    return { lookup, saving: { store: saved, title, isPrivate: isPrivate || inPrivateWindow } };
+  };
   const languageChip = formatLanguageChip(session.detectedLang, session.translateTo, session.translationEngine);
 
   return (
@@ -176,7 +184,14 @@ export function SidePanelApp(): ReactElement {
       <StudioPanel locale={session.locale} active={workspace === 'studio'} />
       {workspace !== 'studio' && <HistoryNotices locale={session.locale} history={history} />}
       {workspace === 'history' && (
-        <SessionHistoryView locale={session.locale} history={history} onToggleBookmark={(id) => void session.toggleBookmark(id)} lookupFor={lookupFor} />
+        <ReviewWorkspace
+          locale={session.locale}
+          history={history}
+          saved={saved}
+          canSaveWords={canLookUpWords('en', session.translateTo, session.locale)}
+          onToggleBookmark={(id) => void session.toggleBookmark(id)}
+          toolsFor={toolsFor}
+        />
       )}
       {workspace === 'live' && (
         <LiveWorkspaceBody
@@ -184,7 +199,7 @@ export function SidePanelApp(): ReactElement {
           historyCount={history.sessions.length}
           onOpenHistory={() => setWorkspace('history')}
           onDelete={() => void history.clearCurrent()}
-          lookup={lookupFor(session.record.lang)}
+          tools={toolsFor(session.record)}
         />
       )}
     </div>

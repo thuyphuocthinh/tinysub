@@ -6,6 +6,7 @@ import { exportToMarkdown, exportToSrt, exportToVtt } from '../../domain/subtitl
 import type { AppLocale, TranscriptCue } from '../../domain/tinyasr.types';
 import { Button } from '../components/button';
 import { cn } from '../lib/cn';
+import { buildFilename, downloadTextFile } from '../lib/download-file';
 
 export interface ExportBarProps {
   readonly cues: readonly TranscriptCue[];
@@ -14,26 +15,6 @@ export interface ExportBarProps {
   readonly bookmarksOnly: boolean;
   readonly showShortcutHint?: boolean;
   readonly onDelete?: () => void;
-}
-
-function buildFilename(title: string, ext: 'srt' | 'vtt' | 'md' | 'html'): string {
-  const slug = title
-    .toLowerCase()
-    .replace(/[^a-z0-9\u00c0-\u1ef9]+/gi, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 40);
-  const base = slug || 'tinysub-transcript';
-  return `${base}.${ext}`;
-}
-
-function downloadTextFile(content: string, filename: string, mimeType: string): void {
-  const blob = new Blob([content], { type: `${mimeType};charset=utf-8` });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
 }
 
 function ShortcutHint(props: { readonly locale: AppLocale; readonly count: number }): ReactElement {

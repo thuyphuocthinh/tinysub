@@ -66,7 +66,7 @@ Then không có từ hay câu nào rời khỏi máy, manifest không có quyề
 ### AC-9: Save a word (Đợt 2)
 Given khung nghĩa đang mở
 When người dùng bấm Lưu từ
-Then từ được lưu kèm nghĩa trong câu, câu gốc, câu dịch, tên video và mốc giờ; bấm lại thì bỏ lưu. Lưu lại cùng một từ gốc ở câu khác thì gộp vào một mục, giữ tối đa 3 câu gần nhất.
+Then từ được lưu kèm nghĩa trong câu, câu gốc, câu dịch, tên video và mốc giờ; bấm lại thì gỡ câu này, hết câu thì gỡ luôn từ. Lưu lại cùng một từ gốc ở câu khác thì gộp vào một mục, giữ tối đa 3 câu gần nhất.
 
 ### AC-10: Saved words last (Đợt 2)
 Given có từ đã lưu

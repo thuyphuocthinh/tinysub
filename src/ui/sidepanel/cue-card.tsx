@@ -9,6 +9,13 @@ import { WordLine } from '../components/word-line';
 import { cn } from '../lib/cn';
 import type { WordLookupState } from './use-word-lookup';
 import { WordMeaning } from './word-meaning';
+import type { WordSaving } from './word-save';
+
+/** Mọi thứ một câu tra từ được cần tới. */
+export interface WordTools {
+  readonly lookup: WordLookupState;
+  readonly saving: WordSaving;
+}
 
 export interface CueCardProps {
   readonly cue: TranscriptCue;
@@ -18,7 +25,7 @@ export interface CueCardProps {
   readonly onPractice?: (cue: TranscriptCue) => void;
   readonly onToggleBookmark: (cueId: string) => void;
   /** Bỏ trống khi câu không tra từ được: lúc đó bấm đâu trên thẻ cũng là nghe lại. */
-  readonly lookup?: WordLookupState;
+  readonly tools?: WordTools;
 }
 
 function CueActions({ cue, locale, onPractice, onToggleBookmark }: CueCardProps): ReactElement {
@@ -49,8 +56,9 @@ function Translation({ text }: { readonly text: string }): ReactElement {
 }
 
 /** Từng từ bấm được để xem nghĩa, nên nghe lại chuyển về nút mốc giờ. */
-function WordCueCard(props: CueCardProps & { readonly lookup: WordLookupState }): ReactElement {
-  const { cue, locale, onSeek, lookup } = props;
+function WordCueCard(props: CueCardProps & { readonly tools: WordTools }): ReactElement {
+  const { cue, locale, onSeek, tools } = props;
+  const { lookup, saving } = tools;
   const { sidepanel, words } = getMessages(locale);
   const timestamp = formatDisplayTimestamp(cue.startSec);
   const word = lookup.word?.cueId === cue.id ? lookup.word : null;
@@ -71,15 +79,15 @@ function WordCueCard(props: CueCardProps & { readonly lookup: WordLookupState })
         <WordLine line={cue.text} label={words.lineLabel} openStart={word?.piece.start ?? null} onPress={handlePress} />
         {cue.translatedText && <Translation text={cue.translatedText} />}
       </div>
-      {word && <WordMeaning key={word.piece.start} word={word} locale={locale} onDownload={lookup.download} onClose={lookup.close} />}
+      {word && <WordMeaning key={word.piece.start} word={word} cue={cue} saving={saving} locale={locale} onDownload={lookup.download} onClose={lookup.close} />}
       <CueActions {...props} />
     </article>
   );
 }
 
 export function CueCard(props: CueCardProps): ReactElement {
-  const { lookup } = props;
-  return lookup ? <WordCueCard {...props} lookup={lookup} /> : <PlainCueCard {...props} />;
+  const { tools } = props;
+  return tools ? <WordCueCard {...props} tools={tools} /> : <PlainCueCard {...props} />;
 }
 
 /** Nút nằm trên hàng mốc giờ, để câu chữ dùng hết bề ngang. */
@@ -128,8 +136,8 @@ function PlainCueCard(props: CueCardProps): ReactElement {
 }
 
 /** Chỉ hiện khi người dùng chưa từng bấm từ nào. */
-export function WordHint(props: { readonly locale: AppLocale; readonly lookup: WordLookupState | undefined }): ReactElement | null {
-  if (!props.lookup?.showHint) return null;
+export function WordHint(props: { readonly locale: AppLocale; readonly tools: WordTools | undefined }): ReactElement | null {
+  if (!props.tools?.lookup.showHint) return null;
   return <p className="m-0 shrink-0 text-center text-[11px] text-ink-secondary">{getMessages(props.locale).words.hint}</p>;
 }
 

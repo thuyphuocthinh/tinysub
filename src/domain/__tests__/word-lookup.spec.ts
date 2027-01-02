@@ -5,6 +5,12 @@ const words = (line: string): readonly string[] =>
   splitLine(line).filter((piece) => piece.isWord).map((piece) => piece.text);
 
 describe('domain/word-lookup', () => {
+  it('puts a nearly matching meaning before unrelated ones, ignoring filler words', () => {
+    const senses = ['Sự cho phép.', 'Để lại, bỏ lại.', 'Bỏ đi, rời đi, lên đường đi.'].map((gloss) => ({ pos: 'verb', gloss }));
+    expect(orderSenses(senses, 'rời khỏi').map(({ gloss }) => gloss)[0]).toBe('Bỏ đi, rời đi, lên đường đi.');
+    expect(orderSenses(senses, 'sự cho')).toEqual(senses);
+  });
+
   it('is offered only for English lines read by someone using Vietnamese', () => {
     expect(canLookUpWords('en', 'vi', 'en')).toBe(true);
     expect(canLookUpWords('en', 'off', 'vi')).toBe(true);

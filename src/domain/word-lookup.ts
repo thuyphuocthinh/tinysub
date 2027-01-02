@@ -141,9 +141,24 @@ function sharesMeaning(gloss: string, meaning: string): boolean {
     .some((part) => part === wanted || contains(part, wanted) || (countSyllables(part) > 1 && contains(wanted, part)));
 }
 
-/** Nghĩa khớp với câu đang xem đứng đầu; còn lại giữ thứ tự của từ điển. */
+/** Tiếng quá thường gặp: có chung cũng không nói lên là cùng nghĩa. */
+const COMMON_SYLLABLES = new Set(
+  'sự cuộc việc tính cái con những các một đã đang được bị người của và cho có là không với trong này đó làm ở để từ'.split(' '),
+);
+
+/** "rời khỏi" và "bỏ đi, rời đi" không trùng nhau nhưng có chung tiếng "rời". */
+function sharesSyllable(gloss: string, meaning: string): boolean {
+  const wanted = simplify(meaning).split(' ').filter((syllable) => !COMMON_SYLLABLES.has(syllable));
+  const text = simplify(gloss.replace(/\([^)]*\)/g, ' '));
+  return wanted.some((syllable) => contains(text, syllable));
+}
+
+/** Nghĩa khớp với câu đang xem đứng đầu, rồi tới nghĩa gần; còn lại giữ thứ tự của từ điển. */
 export function orderSenses(senses: readonly WordSense[], meaning: string | null): readonly WordSense[] {
   if (!meaning) return senses;
-  const matching = senses.filter(({ gloss }) => sharesMeaning(gloss, meaning));
-  return [...matching, ...senses.filter((sense) => !matching.includes(sense))];
+  const closeness = ({ gloss }: WordSense): number => {
+    if (sharesMeaning(gloss, meaning)) return 2;
+    return sharesSyllable(gloss, meaning) ? 1 : 0;
+  };
+  return [...senses].sort((a, b) => closeness(b) - closeness(a));
 }

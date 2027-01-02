@@ -200,9 +200,17 @@ Mới có cho câu tiếng Anh, nghĩa tiếng Việt. Bấm vào từ thì mộ
 
 **Chưa làm được:** cụm nhiều từ như “give up” chỉ tra được từng từ. Vài từ thông dụng như “table” chưa có nghĩa trong Wiktionary tiếng Việt, khi đó chỉ có nghĩa trong câu.
 
+**Lưu từ.** Nút Lưu từ cất từ gốc, nghĩa trong câu, 3 nghĩa từ điển, câu gốc, câu dịch, tên video và mốc giờ.
+
+- Gặp lại từ đó ở câu khác thì gộp vào cùng một mục, giữ 3 câu gần nhất.
+- Kho từ tách riêng khỏi lịch sử phiên, nên xóa phiên không mất từ. Gỡ TinySub thì mất, vì mọi thứ nằm trên máy.
+- Tối đa 1.000 từ. Đầy thì báo, không tự xóa từ cũ. Cửa sổ ẩn danh thì không lưu.
+- Xem lại ở tab Phiên trước, mục Từ đã lưu. Bấm Che nghĩa để tự nhớ rồi mở từng từ. Xóa nhầm thì có 10 giây để hoàn tác.
+- Tải về được trang HTML để in, hoặc CSV: mỗi từ một dòng, dòng đầu là tên cột.
+
 Bộ dịch để tra từ tách riêng với bộ dịch phụ đề. Không có từ nào được gửi ra ngoài.
 
-Code: `src/domain/word-lookup.ts`, `src/engine/dictionary.ts`, `src/engine/word-translator.ts`, `src/ui/sidepanel/word-lookup.ts`, `src/ui/sidepanel/use-word-popup.ts`, `scripts/build-dictionary.mjs`
+Code: `src/domain/word-lookup.ts`, `src/engine/dictionary.ts`, `src/engine/word-translator.ts`, `src/ui/sidepanel/word-lookup.ts`, `src/ui/sidepanel/use-word-popup.ts`, `src/domain/saved-words.ts`, `src/domain/saved-words-export.ts`, `src/ui/sidepanel/use-saved-words.ts`, `scripts/build-dictionary.mjs`
 
 ## Thuật ngữ
 
@@ -243,7 +251,8 @@ Lệnh `pnpm bench`. Từng mục đo gì, đọc kết quả ra sao và dữ li
 | Lọc ồn micro | `MIC_OPTIONS` trong `src/engine/voice-recorder.ts` |
 | Nói nhỏ tới đâu thì coi là im lặng, cắt hai đầu bao nhiêu | Các hằng số đầu file `src/domain/voice-clip.ts` |
 | Nghĩa trong câu dài tối đa bao nhiêu | `MAX_MEANING_SYLLABLES` trong `src/domain/word-lookup.ts` |
-| Mỗi từ lưu mấy nghĩa | `MAX_SENSES` trong `scripts/build-dictionary.mjs`, rồi chạy lại script |
+| Lưu được mấy từ, mỗi từ mấy câu | `MAX_SAVED_WORDS`, `MAX_EXAMPLES` trong `src/domain/saved-words.ts` |
+| Mỗi từ trong từ điển có mấy nghĩa | `MAX_SENSES` trong `scripts/build-dictionary.mjs`, rồi chạy lại script |
 | Đoán ngôn ngữ nhanh hay chắc | `src/engine/lid-audio-buffer.ts` |
 
 Đổi con số nào cũng nên chạy `pnpm bench` trước và sau.
