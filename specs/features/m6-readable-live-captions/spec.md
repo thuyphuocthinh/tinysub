@@ -71,7 +71,7 @@ Then dòng dịch chỉ nối dài thêm, giấu 2 từ cuối chưa chắc (4 c
 ### AC-10: Time to read the translation
 Given một câu dịch đang hiện và câu sau đã dịch xong
 When tới lượt câu sau
-Then câu đang hiện ở lại từ 0,8 tới 1,5 giây tùy số chữ mới (tối đa 1 giây khi còn câu khác chờ), phần cuối đang giấu được hiện trước khi chuyển câu, và dòng dịch không bao giờ chậm quá 4 trang.
+Then câu đang hiện ở lại từ 0,5 tới 0,8 giây tùy số chữ mới (tối đa 0,6 giây khi còn câu khác chờ); trang sau của cùng một câu thì chờ từ 0,8 tới 1,5 giây (tối đa 1 giây khi còn trang khác chờ). Phần cuối đang giấu được hiện trước khi chuyển câu, và dòng dịch không bao giờ chậm quá 4 trang.
 
 ### AC-11: Whole-sentence translation
 Given một câu nói dài tới 240 ký tự Latin, 90 ký tự Hàn hoặc 48 ký tự Nhật, Trung
@@ -81,7 +81,7 @@ Then cả câu được dịch một lần để không mất chủ ngữ; bản
 ### AC-12: Both lines in step
 Given phụ đề hiện cả dòng gốc lẫn dòng dịch
 When lời gốc sang câu mới mà dòng dịch còn ở câu cũ
-Then dòng gốc cũ được giữ tới khi dòng dịch sang câu mới, tối đa 0,8 giây; quá mức đó thì dòng gốc đi tiếp và dòng dịch cũ mờ đi cho tới khi có bản dịch mới. Dòng dịch không chậm thêm. Chế độ chỉ hiện dòng gốc không bị giữ.
+Then dòng gốc hiện câu mới ngay, không bao giờ chờ dòng dịch; dòng dịch còn ở câu cũ quá 0,8 giây thì mờ đi cho tới khi có bản dịch mới.
 
 ### AC-13: Text that fits the screen
 Given cỡ chữ người dùng đã chọn
@@ -125,3 +125,5 @@ Then khung nằm ở cùng vị trí tương đối trên video; vị trí đã 
 - 2027-01-01 · keep-every-spoken-sentence · Trên video thật, phụ đề tiếng Nhật mất khoảng 18% lời. Bộ nhận diện giải mã lại toàn bộ phần chưa chốt mỗi lần nghe t... · review: code, test · forced: baseline · chi tiết: .history/2027-01-01-keep-every-spoken-sentence
 - 2027-01-01 · readable-live-translation · Khi đo bằng video thật, bản dịch hoàn chỉnh của nhiều câu chỉ hiện khoảng 0,1 giây rồi bị câu sau đè lên, và chữ đang... · review: code, test · forced: baseline · chi tiết: .history/2027-01-01-readable-live-translation
 - 2027-01-01 · comfortable-bilingual-viewing · Rà ngày 2027-01-01, bằng 24 đoạn lời nói đã ghi lại và ảnh chụp bản build 0.3.4 trên cảnh giả lập: · review: code, test · chi tiết: .history/2027-01-01-comfortable-bilingual-viewing
+- 2027-01-02 · original-line-never-waits · Người dùng xem bản 0.3.5 và thấy phụ đề chậm hơn 0.3.3. So mã hai bản thì đường đi của dòng gốc chỉ khác một chỗ: từ ... · review: review.md · chi tiết: .history/2027-01-02-original-line-never-waits
+- 2027-01-02 · translation-keeps-up · Người dùng báo dòng dịch không đổi cùng lúc với dòng gốc. Dữ liệu 20 đoạn video thật đã ghi cho thấy bản dịch của câu... · review: review.md · forced: baseline · chi tiết: .history/2027-01-02-translation-keeps-up

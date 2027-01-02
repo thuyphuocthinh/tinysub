@@ -6,3 +6,4 @@
 - Đổi lại, hai dòng lệch câu nhiều hơn 0.3.5, trở về mức trước đó: Anh 24%, Nhật 22%, Hàn 41%, Trung 27% thời gian. Dòng dịch cũ vẫn mờ đi sau 0,8 giây.
 - 215 test, kiến trúc, kiểu dữ liệu, lint, hygiene và build đều qua.
 - Người dùng xem lại ngày 2027-01-01: phụ đề đã nhanh lại, nhưng dòng dịch không đổi cùng lúc với dòng gốc.
+- **AC-12: Pass.** Dòng gốc hiện câu mới ngay; dòng dịch cũ mờ đi sau 0,8 giây.

@@ -16,4 +16,4 @@
 
 - [x] Test cho hai mức giữ
 - [x] Chạy toàn bộ bước kiểm tra và đo lại bằng code thật
-- [ ] Người dùng xem thử trên phim
+- [x] Người dùng xem thử và báo ổn

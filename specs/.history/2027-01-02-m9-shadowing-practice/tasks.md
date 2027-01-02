@@ -43,7 +43,7 @@
 
 - [x] Test cho khoảng phát, chia câu, chuyển câu, thoát và người xem tự điều khiển
 - [x] Chạy toàn bộ bước kiểm tra một lần, thử một lượt trên Chrome thật
-- [ ] Người dùng thử trên YouTube và web phim
+- [x] Người dùng thử và báo ổn
 
 Đợt 2:
 

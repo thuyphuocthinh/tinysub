@@ -12,4 +12,5 @@ Mô phỏng ngày 2027-01-02 bằng đúng code của app trên 20 đoạn video
 - Dòng gốc giống hệt trước ở cả 20 đoạn.
 - Số lần sửa chữ gần như không đổi: Anh 46 → 47, các tiếng khác giữ nguyên.
 - Đã thử thêm dịch sớm hơn một từ: tiếng Anh gần như không nhanh hơn, tiếng Nhật 0,92 → 0,25 giây, tiếng Hàn 1,72 → 1,32 giây, tiếng Trung không đổi. Chưa đưa vào app.
-- Chưa xem trên phim thật.
+- **AC-10: Pass.** Câu đang hiện ở lại 0,5 tới 0,8 giây, trang sau của cùng một câu chờ 0,8 tới 1,5 giây.
+- Người dùng đã dùng thử và báo "ổn hết rồi" ngày 2027-01-02; không ghi lại đã thử trên trang nào.
