@@ -4,6 +4,7 @@ import {
   hasExample,
   normalizeSavedWords,
   removeExample,
+  removeWord,
   restoreWord,
   SAVED_WORDS_STORAGE_KEY,
   saveWord,
@@ -44,10 +45,10 @@ async function editStored(edit: Edit): Promise<SaveProblem | null> {
 }
 
 function toggleWord(word: WordToSave): Promise<SaveProblem | null> {
-  const { headword, example } = word;
+  const { line } = word.example;
   return editStored((words) =>
-    hasExample(findSavedWord(words, headword), example.line)
-      ? removeExample(words, headword, example.line)
+    hasExample(findSavedWord(words, word), line)
+      ? removeExample(words, word, line)
       : saveWord(words, word, Date.now()),
   );
 }
@@ -83,7 +84,7 @@ export function useSavedWords(): SavedWordsState {
   }, [removed]);
 
   const remove = useCallback(async (word: SavedWord): Promise<SaveProblem | null> => {
-    const problem = await editStored((stored) => stored.filter(({ headword }) => headword !== word.headword));
+    const problem = await editStored((stored) => removeWord(stored, word));
     if (!problem) setRemoved(word);
     return problem;
   }, []);

@@ -1,11 +1,11 @@
-import { Download, X } from 'lucide-react';
+import { Download, VolumeX, X } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { getMessages, type AppMessages } from '../../domain/i18n';
 import type { AppLocale, TranscriptCue } from '../../domain/tinyasr.types';
 import type { LookupLanguage, WordEntry, WordSense } from '../../domain/word-lookup';
 import { Button } from '../components/button';
 import { cn } from '../lib/cn';
-import { SpeakButton, useCanSpeak } from './speak-button';
+import { SpeakButton, useVoiceState } from './speak-button';
 import { useWordPopup } from './use-word-popup';
 import { listSenses, type MeaningState, type OpenWord } from './word-lookup';
 import { WordSaveBar, type WordSaving } from './word-save';
@@ -104,6 +104,42 @@ function WordTitle({ word, entry }: { readonly word: OpenWord; readonly entry: W
   );
 }
 
+/** Từ tiếng Nhật đọc theo từ gốc và kana; từ tiếng Anh đọc đúng dạng trong câu. */
+function chooseSpoken({ lang, piece, entry }: OpenWord): string {
+  if (lang === 'en' || !entry) return piece.text;
+  return entry.reading ?? entry.headword;
+}
+
+/** Từ và nút phát âm; máy thiếu giọng tiếng Nhật thì nút loa chỉ cách cài thay vì im lặng. */
+function WordHeader({ word, locale }: { readonly word: OpenWord; readonly locale: AppLocale }): ReactElement {
+  const copy = getMessages(locale).words;
+  const voice = useVoiceState(word.lang);
+  const [showHelp, setShowHelp] = useState(false);
+  const lacksVoice = word.lang === 'ja' && voice === 'missing';
+  return (
+    <div className="shrink-0 pt-1 pr-10 pl-3">
+      <div className="flex min-h-8 items-center gap-1">
+        <WordTitle word={word} entry={word.entry} />
+        {voice === 'ready' && <SpeakButton word={word.piece.text} spoken={chooseSpoken(word)} lang={word.lang} locale={locale} />}
+        {lacksVoice && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="text-ink-muted"
+            aria-label={copy.speakUnavailable}
+            title={copy.speakUnavailable}
+            aria-expanded={showHelp}
+            onClick={() => setShowHelp(!showHelp)}
+          >
+            <VolumeX className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        )}
+      </div>
+      {lacksVoice && showHelp && <p role="status" className="m-0 pb-2 text-xs leading-snug text-ink-secondary">{copy.installVoice}</p>}
+    </div>
+  );
+}
+
 /** Khung nghĩa nổi cạnh từ, không đẩy các câu khác xuống. */
 export function WordMeaning(props: {
   readonly word: OpenWord;
@@ -117,9 +153,6 @@ export function WordMeaning(props: {
   const copy = getMessages(locale).words;
   const popup = useWordPopup(word.anchor, props.onClose);
   const { entry, meaning } = word;
-  // Lưu và phát âm tiếng Nhật làm ở đợt sau.
-  const isEnglish = word.lang === 'en';
-  const canSpeak = useCanSpeak() && isEnglish;
   const senses = listSenses(word);
   const settled = entry !== undefined && meaning.state !== 'searching';
   const hasMeaning = meaning.state === 'ready' && meaning.text !== null;
@@ -133,10 +166,7 @@ export function WordMeaning(props: {
       aria-label={word.piece.text}
       className="fixed inset-auto m-0 flex flex-col overflow-hidden rounded-xl border border-border-strong bg-surface-elevated p-0 text-ink-primary shadow-lg"
     >
-      <div className="flex min-h-9 shrink-0 items-center gap-1 pt-1 pr-10 pl-3">
-        <WordTitle word={word} entry={entry} />
-        {canSpeak && <SpeakButton word={word.piece.text} locale={locale} />}
-      </div>
+      <WordHeader word={word} locale={locale} />
       <Button variant="ghost" size="icon" className="absolute top-1 right-1" aria-label={copy.close} title={copy.close} onClick={props.onClose}>
         <X className="h-3.5 w-3.5" aria-hidden="true" />
       </Button>
@@ -154,7 +184,7 @@ export function WordMeaning(props: {
           </>
         )}
       </div>
-      {isEnglish && <WordSaveBar word={word} cue={props.cue} saving={props.saving} locale={locale} />}
+      <WordSaveBar word={word} cue={props.cue} saving={props.saving} locale={locale} />
     </div>
   );
 }

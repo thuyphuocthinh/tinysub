@@ -15,6 +15,8 @@ export interface WordMessages {
   readonly source: (name: string) => string;
   readonly replay: (time: string) => string;
   readonly speak: (word: string) => string;
+  readonly speakUnavailable: string;
+  readonly installVoice: string;
   /** Loại từ ít gặp thì không ghi nhãn. */
   readonly kinds: Readonly<Record<string, string>>;
 }
@@ -36,6 +38,9 @@ export const VI_WORD_MESSAGES: WordMessages = {
   source: (name) => `Nguồn: ${name}`,
   replay: (time) => `Nghe lại từ ${time}`,
   speak: (word) => `Nghe phát âm ${word}`,
+  speakUnavailable: 'Cách bật phát âm tiếng Nhật',
+  installVoice:
+    'Máy chưa có giọng đọc tiếng Nhật. Trên Windows: mở Cài đặt, Thời gian và ngôn ngữ, Giọng nói, thêm tiếng Nhật, rồi tắt hẳn Chrome và mở lại.',
   kinds: {
     noun: 'danh từ',
     verb: 'động từ',
@@ -73,6 +78,9 @@ export const EN_WORD_MESSAGES: WordMessages = {
   source: (name) => `Source: ${name}`,
   replay: (time) => `Replay from ${time}`,
   speak: (word) => `Hear ${word}`,
+  speakUnavailable: 'How to turn on Japanese pronunciation',
+  installVoice:
+    'This computer has no Japanese voice. On Windows, open Settings, Time & language, Speech, add Japanese, then quit Chrome and open it again.',
   kinds: {
     noun: 'noun',
     verb: 'verb',

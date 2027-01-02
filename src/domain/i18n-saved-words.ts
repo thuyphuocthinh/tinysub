@@ -26,12 +26,13 @@ export interface SavedWordMessages {
   readonly csvHint: string;
   readonly ankiHint: string;
   readonly columnWord: string;
+  readonly columnReading: string;
   readonly columnMeaning: string;
   readonly columnDictionary: string;
   readonly columnLine: string;
   readonly columnTranslation: string;
   readonly columnVideo: string;
-  readonly source: string;
+  readonly source: (dictionaries: string) => string;
 }
 
 export const VI_SAVED_WORD_MESSAGES: SavedWordMessages = {
@@ -53,7 +54,7 @@ export const VI_SAVED_WORD_MESSAGES: SavedWordMessages = {
   revealMeaning: (word) => `Xem nghĩa của ${word}`,
   reveal: 'Xem nghĩa',
   emptyTitle: 'Chưa lưu từ nào',
-  emptyDesc: 'Bấm vào một từ trong câu tiếng Anh, rồi bấm Lưu từ.',
+  emptyDesc: 'Bấm vào một từ trong câu tiếng Anh hoặc tiếng Nhật, rồi bấm Lưu từ.',
   deleteWord: (word) => `Xóa từ ${word}`,
   deleted: (word) => `Đã xóa “${word}”`,
   undo: 'Hoàn tác',
@@ -62,12 +63,13 @@ export const VI_SAVED_WORD_MESSAGES: SavedWordMessages = {
   csvHint: 'Mở bằng Excel',
   ankiHint: 'Tệp thẻ học cho Anki: có câu ví dụ và phát âm. Trong Anki chọn File, rồi Import',
   columnWord: 'Từ',
+  columnReading: 'Cách đọc',
   columnMeaning: 'Nghĩa',
-  columnDictionary: 'Từ điển (Wiktionary, CC BY-SA 4.0)',
+  columnDictionary: 'Từ điển',
   columnLine: 'Câu gốc',
   columnTranslation: 'Bản dịch',
   columnVideo: 'Video',
-  source: 'Nghĩa từ điển: Wiktionary tiếng Việt, CC BY-SA 4.0. Nghĩa trong câu do máy dịch, có lúc chưa đúng.',
+  source: (dictionaries) => `Nghĩa từ điển: ${dictionaries}. Nghĩa trong câu do máy dịch, có lúc chưa đúng.`,
 };
 
 export const EN_SAVED_WORD_MESSAGES: SavedWordMessages = {
@@ -89,7 +91,7 @@ export const EN_SAVED_WORD_MESSAGES: SavedWordMessages = {
   revealMeaning: (word) => `Show the meaning of ${word}`,
   reveal: 'Show meaning',
   emptyTitle: 'No saved words yet',
-  emptyDesc: 'Press a word in an English line, then press Save word.',
+  emptyDesc: 'Press a word in an English or Japanese line, then press Save word.',
   deleteWord: (word) => `Delete ${word}`,
   deleted: (word) => `Deleted “${word}”`,
   undo: 'Undo',
@@ -98,10 +100,11 @@ export const EN_SAVED_WORD_MESSAGES: SavedWordMessages = {
   csvHint: 'Open in Excel',
   ankiHint: 'Flashcards for Anki, with example lines and pronunciation. In Anki choose File, then Import',
   columnWord: 'Word',
+  columnReading: 'Reading',
   columnMeaning: 'Meaning',
-  columnDictionary: 'Dictionary (Wiktionary, CC BY-SA 4.0)',
+  columnDictionary: 'Dictionary',
   columnLine: 'Original',
   columnTranslation: 'Translation',
   columnVideo: 'Video',
-  source: 'Dictionary meanings: Vietnamese Wiktionary, CC BY-SA 4.0. Meanings in the line are machine translated and can be wrong.',
+  source: (dictionaries) => `Dictionary meanings: ${dictionaries}. Meanings in the line are machine translated and can be wrong.`,
 };

@@ -1,17 +1,28 @@
+import type { LookupLanguage } from '../domain/word-lookup';
+
 /** Đọc từ bằng giọng có sẵn của máy. Giọng chạy trên mạng bị bỏ qua, vì nó gửi chữ ra ngoài. */
 type Voice = Pick<SpeechSynthesisVoice, 'lang' | 'localService' | 'voiceURI'>;
 
+/** Danh sách giọng còn trống thì chưa kết luận được là máy thiếu giọng. */
+export type VoiceState = 'unknown' | 'missing' | 'ready';
+
 /** Chậm hơn nói thường một chút để nghe rõ từng âm. */
 const SPEAKING_RATE = 0.9;
+const PREFERRED: Readonly<Record<LookupLanguage, string>> = { en: 'en-us', ja: 'ja-jp' };
 
-export function pickLocalEnglishVoice<T extends Voice>(voices: readonly T[]): T | null {
-  const local = voices.filter(({ lang, localService }) => localService && /^en(?:[-_]|$)/i.test(lang));
-  return local.find(({ lang }) => /^en[-_]US$/i.test(lang)) ?? local[0] ?? null;
+function readTag({ lang }: Pick<Voice, 'lang'>): string {
+  return lang.toLowerCase().replace('_', '-');
 }
 
-/** Trả về mã của giọng đọc được, hoặc null khi máy không có giọng tiếng Anh nào. */
-export function findVoiceId(): string | null {
-  return pickLocalEnglishVoice(window.speechSynthesis.getVoices())?.voiceURI ?? null;
+export function pickLocalVoice<T extends Voice>(voices: readonly T[], lang: LookupLanguage): T | null {
+  const local = voices.filter((voice) => voice.localService && readTag(voice).split('-')[0] === lang);
+  return local.find((voice) => readTag(voice) === PREFERRED[lang]) ?? local[0] ?? null;
+}
+
+export function getVoiceState(lang: LookupLanguage): VoiceState {
+  const voices = window.speechSynthesis.getVoices();
+  if (voices.length === 0) return 'unknown';
+  return pickLocalVoice(voices, lang) ? 'ready' : 'missing';
 }
 
 /** Chrome nạp danh sách giọng trễ hơn lúc mở trang. */
@@ -21,10 +32,10 @@ export function watchVoices(onChange: () => void): () => void {
 }
 
 /** Bấm liên tiếp thì bỏ từ đang đọc dở, không xếp hàng. */
-export function speakWord(word: string): void {
-  const voice = pickLocalEnglishVoice(window.speechSynthesis.getVoices());
+export function speakWord(text: string, lang: LookupLanguage): void {
+  const voice = pickLocalVoice(window.speechSynthesis.getVoices(), lang);
   if (!voice) return;
-  const utterance = new SpeechSynthesisUtterance(word);
+  const utterance = new SpeechSynthesisUtterance(text);
   utterance.voice = voice;
   utterance.lang = voice.lang;
   utterance.rate = SPEAKING_RATE;

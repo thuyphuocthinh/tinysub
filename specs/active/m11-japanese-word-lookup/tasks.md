@@ -18,7 +18,7 @@
 
 Đợt 2, sau khi người dùng thử xong đợt 1:
 
-- [ ] Kho từ có tiếng và cách đọc, từ cũ vẫn đọc được
+- [x] Kho từ có tiếng và cách đọc, từ cũ vẫn đọc được
 
 ## Phase 3: UI / API
 
@@ -29,7 +29,7 @@
 
 Đợt 2:
 
-- [ ] Nút lưu từ, nút phát âm, tải HTML, CSV và Anki cho tiếng Nhật
+- [x] Nút lưu từ, nút phát âm, tải HTML, CSV và Anki cho tiếng Nhật
 
 ## Phase 4: Tests
 
@@ -38,9 +38,9 @@
 - [x] Test dạng chia, chỗ bấm giữa từ, từ trùng chữ, tra nhanh nhiều từ liên tiếp
 - [x] Đo lại tỉ lệ đúng từ gốc và cách đọc, chấm 100 từ mới lấy từ lời nói thật
 - [x] Chạy toàn bộ bước kiểm tra một lần và thử trên Chrome thật
-- [ ] Người dùng thử
+- [x] Người dùng thử
 
 Đợt 2:
 
-- [ ] Test kho từ cũ và mới, tệp tải về, nhập thử bằng thư viện Anki thật
+- [x] Test kho từ cũ và mới, tệp tải về, nhập thử bằng thư viện Anki thật
 - [ ] Người dùng thử

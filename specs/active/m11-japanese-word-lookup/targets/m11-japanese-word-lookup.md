@@ -71,7 +71,7 @@ Then từ gốc, cách đọc, các nghĩa và câu được lưu chung danh sá
 ### AC-10: Hear a Japanese word (Đợt 2)
 Given máy có giọng đọc tiếng Nhật cài sẵn
 When người dùng bấm nút loa
-Then từ gốc được đọc bằng giọng tiếng Nhật trên máy. Máy không có giọng tiếng Nhật thì không hiện nút loa ở từ tiếng Nhật, không đọc bằng giọng tiếng khác.
+Then từ gốc được đọc bằng giọng tiếng Nhật trên máy. Máy không có giọng tiếng Nhật thì nút loa trong khung nghĩa chỉ cách cài giọng, không đọc bằng giọng tiếng khác hay giọng trên mạng.
 
 ### AC-11: Take the words away (Đợt 2)
 Given danh sách có cả từ tiếng Anh và tiếng Nhật

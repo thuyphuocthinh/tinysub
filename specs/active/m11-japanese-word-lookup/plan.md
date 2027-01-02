@@ -15,7 +15,7 @@
 ## Đợt 2: lưu từ, phát âm, tải về
 
 10. **Kho từ** thêm hai trường: tiếng và cách đọc. Từ đã lưu trước đây không có trường tiếng thì coi là tiếng Anh. Hai từ chỉ gộp khi cùng tiếng, cùng từ gốc và cùng cách đọc.
-11. **Phát âm** chọn giọng tiếng Nhật chạy trên máy.
+11. **Phát âm** chọn giọng tiếng Nhật chạy trên máy và đưa kana cho giọng đọc, để nó không đoán sai chữ Hán có nhiều cách đọc. Máy chưa có giọng thì nút loa chỉ cách cài.
 12. **Tải về.** CSV và trang in có thêm cột cách đọc. Thẻ Anki: mặt trước là từ kèm giọng đọc tiếng Nhật, mặt sau có cách đọc ở dòng đầu.
 
 ## Alternatives

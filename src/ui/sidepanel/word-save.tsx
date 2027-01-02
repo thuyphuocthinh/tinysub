@@ -17,10 +17,18 @@ export interface WordSaving {
   readonly isPrivate: boolean;
 }
 
+/** Chữ hoa trong từ tiếng Nhật như "TV" là cách viết của từ, nên giữ nguyên. */
+function chooseHeadword({ entry, lang, piece }: OpenWord): string {
+  if (lang === 'ja') return entry?.headword ?? piece.text;
+  return (entry?.headword ?? guessHeadwords(piece.text).exact.at(-1) ?? piece.text).toLowerCase();
+}
+
 function toWordToSave(word: OpenWord, cue: TranscriptCue, title: string): WordToSave {
-  const { entry, meaning, piece, line } = word;
+  const { entry, lang, meaning, piece, line } = word;
   return {
-    headword: (entry?.headword ?? guessHeadwords(piece.text).exact.at(-1) ?? piece.text).toLowerCase(),
+    lang,
+    headword: chooseHeadword(word),
+    reading: entry?.reading ?? '',
     senses: listSenses(word).slice(0, SAVED_SENSES).map(({ gloss }) => gloss),
     example: {
       line,
@@ -46,7 +54,7 @@ export function WordSaveBar(props: {
   const [problem, setProblem] = useState<SaveProblem | null>(null);
   const [justSaved, setJustSaved] = useState(false);
   const target = toWordToSave(word, cue, saving.title);
-  const known = findSavedWord(saving.store.words, target.headword);
+  const known = findSavedWord(saving.store.words, target);
   const saved = hasExample(known, word.line);
   const waiting = word.entry === undefined || word.meaning.state === 'searching';
 

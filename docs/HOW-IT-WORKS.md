@@ -240,7 +240,13 @@ Dùng chung khung nghĩa với tiếng Anh, nhưng cách tìm từ khác hẳn v
 
 **Chất lượng**, đo ngày 2027-01-02 trên 4.067 từ, so với bộ phân tích tiếng Nhật Sudachi: 98% có trong từ điển, 96% đúng từ gốc, 98% danh từ đúng cách đọc. Nghĩa trong câu chấm bằng tay trên 100 từ mới lấy từ phụ đề video YouTube: nghĩa tiếng Việt đúng 86 từ, nghĩa tiếng Anh đúng 96 từ. Một người chấm nên chỉ là ước lượng.
 
-**Chưa làm được:** tên riêng, từ bị nghe nhầm thì tra ra cũng sai, lưu từ và phát âm tiếng Nhật.
+**Lưu từ** dùng chung danh sách với tiếng Anh, kèm cách đọc. Cùng chữ mà khác cách đọc là hai từ: 辛い đọc からい là cay, đọc つらい là khổ. Từ lưu trước khi có tiếng Nhật được coi là tiếng Anh.
+
+**Phát âm** bằng giọng tiếng Nhật cài trên máy. TinySub đưa kana cho giọng đọc để nó không đoán sai chữ Hán; đổi lại, trọng âm của vài từ đồng âm có thể lệch. Máy chưa có giọng thì nút loa chỉ cách cài.
+
+**Tải về.** Trang in và CSV có thêm cách đọc. Thẻ Anki có chữ và giọng đọc ở mặt trước, cách đọc ở đầu mặt sau.
+
+**Chưa làm được:** tên riêng, và từ bị nghe nhầm thì tra ra cũng sai.
 
 Code: `src/domain/japanese-forms.ts`, `src/domain/japanese-words.ts`, `src/domain/japanese-meaning.ts`, `src/engine/japanese-dictionary.ts`, `src/engine/japanese-word-translator.ts`, `scripts/build-japanese-dictionary.mjs`
 

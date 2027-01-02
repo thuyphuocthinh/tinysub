@@ -1,4 +1,5 @@
 import { foldForSearch } from './transcript-search';
+import type { LookupLanguage } from './word-lookup';
 
 export const SAVED_WORDS_STORAGE_KEY = 'tinysub_saved_words';
 export const MAX_SAVED_WORDS = 1_000;
@@ -17,16 +18,22 @@ export interface WordExample {
   readonly startSec: number;
 }
 
-export interface SavedWord {
+/** Cùng chữ mà khác tiếng hoặc khác cách đọc là hai từ: 辛い đọc からい là cay, đọc つらい là khổ. */
+export interface WordIdentity {
+  readonly lang: LookupLanguage;
   readonly headword: string;
+  /** Cách đọc bằng kana; rỗng khi từ không có chữ Hán. */
+  readonly reading: string;
+}
+
+export interface SavedWord extends WordIdentity {
   readonly senses: readonly string[];
   /** Câu mới nhất đứng đầu. */
   readonly examples: readonly WordExample[];
   readonly savedAt: number;
 }
 
-export interface WordToSave {
-  readonly headword: string;
+export interface WordToSave extends WordIdentity {
   readonly senses: readonly string[];
   readonly example: WordExample;
 }
@@ -68,12 +75,29 @@ export function normalizeSavedWords(value: unknown): readonly SavedWord[] {
     const examples = readList(raw.examples).flatMap((example) => normalizeExample(example) ?? []);
     if (!headword || examples.length === 0) return [];
     const senses = readList(raw.senses).map(readText).filter(Boolean);
-    return [{ headword, senses, examples, savedAt: readNumber(raw.savedAt) }];
+    // Từ lưu trước khi có tiếng Nhật không ghi tiếng nào, và đều là tiếng Anh.
+    const lang = raw.lang === 'ja' ? 'ja' : 'en';
+    return [{ lang, headword, reading: readText(raw.reading), senses, examples, savedAt: readNumber(raw.savedAt) }];
   });
 }
 
-export function findSavedWord(words: readonly SavedWord[], headword: string): SavedWord | undefined {
-  return words.find((word) => word.headword === headword);
+export function getWordId({ lang, headword, reading }: WordIdentity): string {
+  return `${lang}:${headword}:${reading}`;
+}
+
+/** Đọc theo kana để giọng của máy không đoán sai chữ Hán có nhiều cách đọc. */
+export function getSpokenText({ headword, reading }: Pick<WordIdentity, 'headword' | 'reading'>): string {
+  return reading || headword;
+}
+
+export function findSavedWord(words: readonly SavedWord[], target: WordIdentity): SavedWord | undefined {
+  const id = getWordId(target);
+  return words.find((word) => getWordId(word) === id);
+}
+
+export function removeWord(words: readonly SavedWord[], target: WordIdentity): readonly SavedWord[] {
+  const id = getWordId(target);
+  return words.filter((word) => getWordId(word) !== id);
 }
 
 export function hasExample(word: SavedWord | undefined, line: string): boolean {
@@ -83,21 +107,22 @@ export function hasExample(word: SavedWord | undefined, line: string): boolean {
 /** Trả về null khi kho đã đầy; từ đã có sẵn thì vẫn thêm câu được. */
 export function saveWord(
   words: readonly SavedWord[],
-  { headword, senses, example }: WordToSave,
+  { lang, headword, reading, senses, example }: WordToSave,
   now: number,
 ): readonly SavedWord[] | null {
-  const known = findSavedWord(words, headword);
+  const known = findSavedWord(words, { lang, headword, reading });
   if (!known && words.length >= MAX_SAVED_WORDS) return null;
   const older = (known?.examples ?? []).filter(({ line }) => line !== example.line);
   const examples = [example, ...older].slice(0, MAX_EXAMPLES);
-  const saved = { headword, senses: senses.length > 0 ? senses : (known?.senses ?? []), examples, savedAt: now };
-  return [saved, ...words.filter((word) => word !== known)];
+  const kept = senses.length > 0 ? senses : (known?.senses ?? []);
+  return [{ lang, headword, reading, senses: kept, examples, savedAt: now }, ...words.filter((word) => word !== known)];
 }
 
 /** Bỏ lưu từ khung nghĩa chỉ gỡ câu đang xem; hết câu thì gỡ luôn từ. */
-export function removeExample(words: readonly SavedWord[], headword: string, line: string): readonly SavedWord[] {
+export function removeExample(words: readonly SavedWord[], target: WordIdentity, line: string): readonly SavedWord[] {
+  const id = getWordId(target);
   return words.flatMap((word) => {
-    if (word.headword !== headword) return [word];
+    if (getWordId(word) !== id) return [word];
     const examples = word.examples.filter((example) => example.line !== line);
     return examples.length > 0 ? [{ ...word, examples }] : [];
   });
@@ -105,7 +130,7 @@ export function removeExample(words: readonly SavedWord[], headword: string, lin
 
 /** Đưa từ vừa xóa về đúng chỗ cũ; trong lúc đó đã lưu lại từ này thì giữ bản mới. */
 export function restoreWord(words: readonly SavedWord[], removed: SavedWord): readonly SavedWord[] {
-  if (findSavedWord(words, removed.headword)) return words;
+  if (findSavedWord(words, removed)) return words;
   return [...words, removed].sort((a, b) => b.savedAt - a.savedAt);
 }
 
@@ -117,8 +142,8 @@ export function listMeanings({ examples }: SavedWord): readonly string[] {
 export function searchSavedWords(words: readonly SavedWord[], query: string): readonly SavedWord[] {
   const needle = foldForSearch(query);
   if (!needle) return words;
-  return words.filter(({ headword, senses, examples }) =>
-    [headword, ...senses, ...examples.flatMap(({ line, translation, meaning }) => [line, translation, meaning])].some(
+  return words.filter(({ headword, reading, senses, examples }) =>
+    [headword, reading, ...senses, ...examples.flatMap(({ line, translation, meaning }) => [line, translation, meaning])].some(
       (text) => foldForSearch(text).includes(needle),
     ),
   );

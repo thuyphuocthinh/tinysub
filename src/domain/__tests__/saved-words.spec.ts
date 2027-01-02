@@ -6,28 +6,39 @@ import {
   MAX_SAVED_WORDS,
   normalizeSavedWords,
   removeExample,
+  removeWord,
   restoreWord,
   saveWord,
   searchSavedWords,
   splitAtWord,
   type SavedWord,
+  type WordIdentity,
   type WordToSave,
 } from '../saved-words';
 import { exportWordsToAnki, exportWordsToCsv, exportWordsToSheet, type SavedWordLabels } from '../saved-words-export';
 
 const toSave = (headword: string, line: string, meaning = 'nghĩa'): WordToSave => ({
+  lang: 'en',
   headword,
+  reading: '',
   senses: ['Đập (ngăn nước).'],
   example: { line, word: headword, start: line.indexOf(headword), translation: `dịch ${line}`, meaning, title: 'Phim', startSec: 65 },
 });
+const toSaveJapanese = (headword: string, reading: string, line: string, meaning: string): WordToSave => ({
+  ...toSave(headword, line, meaning),
+  lang: 'ja',
+  reading,
+  senses: ['spicy; hot'],
+});
+const DAM: WordIdentity = { lang: 'en', headword: 'dam', reading: '' };
 const save = (words: readonly SavedWord[], word: WordToSave, now: number): readonly SavedWord[] => {
   const next = saveWord(words, word, now);
   if (!next) throw new Error('full');
   return next;
 };
 const LABELS: SavedWordLabels = {
-  title: 'Từ đã lưu', count: '1 từ', word: 'Từ', meaning: 'Nghĩa', dictionary: 'Từ điển',
-  line: 'Câu gốc', translation: 'Bản dịch', video: 'Video', source: 'Wiktionary, CC BY-SA 4.0', credit: 'Wiktionary, CC BY-SA 4.0',
+  title: 'Từ đã lưu', count: '1 từ', word: 'Từ', reading: 'Cách đọc', meaning: 'Nghĩa', dictionary: 'Từ điển',
+  line: 'Câu gốc', translation: 'Bản dịch', video: 'Video', source: (dictionaries) => `Nguồn: ${dictionaries}`,
 };
 
 describe('domain/saved-words', () => {
@@ -43,9 +54,9 @@ describe('domain/saved-words', () => {
 
   it('removes only the line being looked at, then the word with its last line', () => {
     const two = save(save([], toSave('dam', 'a dam'), 1), toSave('dam', 'b dam'), 2);
-    const one = removeExample(two, 'dam', 'b dam');
-    expect(hasExample(findSavedWord(one, 'dam'), 'a dam')).toBe(true);
-    expect(removeExample(one, 'dam', 'a dam')).toEqual([]);
+    const one = removeExample(two, DAM, 'b dam');
+    expect(hasExample(findSavedWord(one, DAM), 'a dam')).toBe(true);
+    expect(removeExample(one, DAM, 'a dam')).toEqual([]);
   });
 
   it('refuses a new word when full, but never drops an old one', () => {
@@ -66,6 +77,23 @@ describe('domain/saved-words', () => {
     const good = save([], toSave('dam', 'a dam'), 1);
     expect(normalizeSavedWords([null, 3, { headword: 'x' }, { headword: 'y', examples: [{}] }, ...good])).toEqual(good);
     expect(normalizeSavedWords('broken')).toEqual([]);
+  });
+
+  it('reads words saved before Japanese existed as English', () => {
+    const { lang, reading, ...old } = save([], toSave('dam', 'a dam'), 1)[0] ?? { lang: '', reading: '' };
+    expect([lang, reading]).toEqual(['en', '']);
+    expect(normalizeSavedWords([old])).toEqual([{ ...old, lang: 'en', reading: '' }]);
+  });
+
+  it('keeps the same writing apart when the reading or the language differs', () => {
+    const spicy = toSaveJapanese('辛い', 'からい', 'このカレーは辛い', 'cay');
+    const painful = toSaveJapanese('辛い', 'つらい', '毎日が辛い', 'khổ');
+    let words = save(save([], spicy, 1), painful, 2);
+    words = save(save(words, toSave('TV', 'TV'), 3), toSaveJapanese('TV', '', 'TV', 'tivi'), 4);
+    expect(words).toHaveLength(4);
+    expect(findSavedWord(words, spicy)?.examples[0]?.meaning).toBe('cay');
+    expect(removeWord(words, painful).map(({ reading }) => reading)).toEqual(['', '', 'からい']);
+    expect(searchSavedWords(words, 'つらい')).toHaveLength(1);
   });
 
   it('finds words by meaning without accents and by line', () => {
@@ -105,7 +133,7 @@ describe('domain/saved-words-export', () => {
   });
 
   it('writes an Anki file that needs no setup: deck, pronunciation and example lines', () => {
-    const file = exportWordsToAnki(words, LABELS);
+    const file = exportWordsToAnki(words);
     const [separator, html, deck, row] = file.split('\n');
     expect([separator, html, deck]).toEqual(['#separator:Tab', '#html:true', '#deck column:3']);
     expect(row?.split('\t')).toHaveLength(3);
@@ -115,7 +143,29 @@ describe('domain/saved-words-export', () => {
     expect(file).not.toContain('#columns');
   });
 
+  it('adds the reading and the right source for Japanese words', () => {
+    const japanese = save([], toSaveJapanese('辛い', 'からい', 'このカレーは辛い', 'cay'), 1);
+    const mixed = [...japanese, ...words];
+    expect(exportWordsToCsv(words, LABELS)).not.toContain('Cách đọc');
+    expect(exportWordsToCsv(mixed, LABELS)).toContain('"辛い","からい","cay"');
+    expect(exportWordsToCsv(mixed, LABELS)).toContain('"dam","","con đập; đập"');
+    const page = exportWordsToSheet(japanese, 'vi', LABELS);
+    expect(page).toContain('<div lang="ja">辛い<div class="reading">からい</div></div>');
+    expect(page).toContain('JMdict');
+    expect(page).not.toContain('Wiktionary');
+  });
+
+  it('gives Anki one card per reading, spoken in Japanese', () => {
+    const readings = ['からい', 'つらい'].flatMap((reading) => save([], toSaveJapanese('辛い', reading, '辛い', 'x'), 1));
+    const fronts = exportWordsToAnki(readings).split('\n').slice(3, 5).map((row) => row.split('\t')[0]);
+    expect(fronts).toEqual([
+      '"辛い [anki:tts lang=ja_JP]からい[/anki:tts]"',
+      '"辛い [anki:tts lang=ja_JP]つらい[/anki:tts]"',
+    ]);
+    expect(exportWordsToAnki(readings)).toContain('"からい<br><br><b>x</b>');
+  });
+
   it('keeps meanings distinct', () => {
-    expect(listMeanings(save(words, toSave('dam', 'z dam', 'đập'), 3)[0] ?? words[0] ?? { headword: '', senses: [], examples: [], savedAt: 0 })).toEqual(['đập', 'con đập']);
+    expect(listMeanings(save(words, toSave('dam', 'z dam', 'đập'), 3)[0] ?? words[0] ?? { lang: 'en', headword: '', reading: '', senses: [], examples: [], savedAt: 0 })).toEqual(['đập', 'con đập']);
   });
 });
