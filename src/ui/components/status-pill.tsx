@@ -49,7 +49,7 @@ export function StatusPill({ status, locale = 'vi', className }: StatusPillProps
       )}
     >
       <span className={cn('h-1.5 w-1.5 rounded-full', visual.dotClass)} aria-hidden="true" />
-      <span>{label}</span>
+      <span className="whitespace-nowrap">{label}</span>
     </span>
   );
 }

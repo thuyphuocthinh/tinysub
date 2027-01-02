@@ -41,7 +41,7 @@ const PAIRS: readonly (readonly [string, string])[] = [
 
 describe('ui/colour contrast', () => {
   const tokens = readFileSync(new URL('../styles/tokens.css', import.meta.url), 'utf8');
-  const [light = '', dark = ''] = tokens.split('@media (prefers-color-scheme: dark)');
+  const [light = '', dark = ''] = tokens.split(":root[data-theme='dark']");
 
   it.each([
     ['light', light],

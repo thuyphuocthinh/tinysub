@@ -22,6 +22,8 @@ import type { AppLocale, SubtitleSessionStatus } from './tinyasr.types';
 
 export interface AppMessages {
   readonly localeToggleLabel: string;
+  readonly useDarkTheme: string;
+  readonly useLightTheme: string;
   readonly status: Readonly<Record<SubtitleSessionStatus, string>>;
   readonly popup: {
     readonly settingsAriaLabel: string;
@@ -110,6 +112,8 @@ export interface AppMessages {
 
 const VI_MESSAGES: AppMessages = {
   localeToggleLabel: 'Chuyển sang tiếng Anh',
+  useDarkTheme: 'Chuyển sang giao diện tối',
+  useLightTheme: 'Chuyển sang giao diện sáng',
   status: {
     idle: 'Sẵn sàng',
     loading: 'Đang tải…',
@@ -210,6 +214,8 @@ const VI_MESSAGES: AppMessages = {
 
 const EN_MESSAGES: AppMessages = {
   localeToggleLabel: 'Switch to Vietnamese',
+  useDarkTheme: 'Switch to dark theme',
+  useLightTheme: 'Switch to light theme',
   status: {
     idle: 'Ready',
     loading: 'Loading…',

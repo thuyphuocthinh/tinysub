@@ -10,6 +10,7 @@ import {
 import { LocaleToggle } from '../components/locale-toggle';
 import { InlineSegmentedSwitch, type SegmentedOption } from '../components/segmented-group';
 import { StatusPill } from '../components/status-pill';
+import { ThemeToggle } from '../components/theme-toggle';
 
 function isWorkspace(value: unknown): value is SidePanelWorkspace {
   return value === 'live' || value === 'history' || value === 'studio';
@@ -70,16 +71,18 @@ export function SidePanelHeader(props: {
           <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-accent-border bg-accent-soft text-accent-ink">
             <Captions className="h-4 w-4" aria-hidden="true" />
           </span>
-          <h1 translate="no" className="m-0 text-sm font-bold tracking-tight text-ink-primary">
+          {/* Hẹp thì nhường chỗ cho trạng thái; Chrome đã ghi tên TinySub ngay phía trên. */}
+          <h1 translate="no" className="m-0 max-[379px]:sr-only text-sm font-bold tracking-tight text-ink-primary">
             TinySub
           </h1>
           {showsLiveSession && props.languageChip && (
-            <span translate="no" className="rounded-md border border-border-subtle bg-surface-subtle px-1.5 py-0.5 text-[10px] font-bold text-ink-secondary">
+            <span translate="no" className="whitespace-nowrap rounded-md border border-border-subtle bg-surface-subtle px-1.5 py-0.5 text-[10px] font-bold text-ink-secondary">
               {props.languageChip}
             </span>
           )}
         </div>
         <div className="flex items-center gap-1">
+          <ThemeToggle locale={props.locale} />
           <LocaleToggle locale={props.locale} onToggle={props.onToggleLocale} />
           {showsLiveSession && <StatusPill status={props.status} locale={props.locale} />}
         </div>

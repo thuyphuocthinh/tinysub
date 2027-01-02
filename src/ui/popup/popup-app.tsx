@@ -20,6 +20,7 @@ import { LocaleToggle } from '../components/locale-toggle';
 import { InlineSegmentedSwitch, type SegmentedOption } from '../components/segmented-group';
 import { Select, type SelectOption } from '../components/select';
 import { StatusPill } from '../components/status-pill';
+import { ThemeToggle } from '../components/theme-toggle';
 import { PopupAppearanceAccordion } from './popup-appearance';
 import { PopupFooterActions } from './popup-footer';
 import { PopupNotices } from './popup-notices';
@@ -41,6 +42,7 @@ function PopupHeader(props: {
         </h1>
       </div>
       <div className="flex items-center gap-1">
+        <ThemeToggle locale={props.locale} />
         <LocaleToggle locale={props.locale} onToggle={props.onToggleLocale} />
         <StatusPill status={props.status} locale={props.locale} />
       </div>
