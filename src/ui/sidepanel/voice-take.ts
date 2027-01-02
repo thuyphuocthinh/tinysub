@@ -9,17 +9,27 @@ export type VoiceStatus = 'off' | 'opening' | 'recording' | 'playing';
 /** `ready`: vừa có quyền micro; `silent`: thu xong mà không nghe thấy giọng. */
 export type VoiceNotice = MicProblem | 'ready' | 'silent';
 
+/** Chữ máy nghe được từ bản thu. Chỉ để tham khảo: máy hay nghe nhầm giọng người học. */
+export interface HeardText {
+  readonly state: 'none' | 'listening' | 'done' | 'failed';
+  readonly text: string;
+}
+
+const NOT_HEARD: HeardText = { state: 'none', text: '' };
+
 export interface VoiceSnapshot {
   readonly status: VoiceStatus;
   readonly hasClip: boolean;
   readonly notice: VoiceNotice | null;
+  readonly heard: HeardText;
 }
 
-export const NO_VOICE: VoiceSnapshot = { status: 'off', hasClip: false, notice: null };
+export const NO_VOICE: VoiceSnapshot = { status: 'off', hasClip: false, notice: null, heard: NOT_HEARD };
 
 export class VoiceTake {
   private readonly recorder = new VoiceRecorder();
   private clip: VoiceClip | null = null;
+  private heard = NOT_HEARD;
   private status: VoiceStatus = 'off';
   private limit: number | null = null;
   /** Đổi mỗi khi người học bấm việc khác: việc còn dở từ trước phải tự bỏ. */
@@ -67,6 +77,20 @@ export class VoiceTake {
     });
   }
 
+  async readBack(recognize: (clip: VoiceClip) => Promise<string>): Promise<void> {
+    const { clip } = this;
+    if (!clip || this.heard.state === 'listening') return;
+    this.setHeard({ state: 'listening', text: '' });
+    try {
+      const text = await recognize(clip);
+      if (this.clip === clip) this.setHeard({ state: 'done', text });
+    } catch (error: unknown) {
+      if (this.clip !== clip) return;
+      console.warn('[TinySub sidepanel] Reading the take back failed:', error);
+      this.setHeard({ state: 'failed', text: '' });
+    }
+  }
+
   hush(): void {
     if (this.status !== 'playing') return;
     this.step += 1;
@@ -82,6 +106,7 @@ export class VoiceTake {
     this.recorder.closeMic();
     this.recorder.stopPlaying();
     this.clip = null;
+    this.heard = NOT_HEARD;
     this.show('off');
   }
 
@@ -90,8 +115,13 @@ export class VoiceTake {
     this.recorder.dispose();
   }
 
+  private setHeard(heard: HeardText): void {
+    this.heard = heard;
+    this.show(this.status);
+  }
+
   private show(status: VoiceStatus, notice: VoiceNotice | null = null): void {
     this.status = status;
-    this.onChange({ status, hasClip: this.clip !== null, notice });
+    this.onChange({ status, hasClip: this.clip !== null, notice, heard: this.heard });
   }
 }

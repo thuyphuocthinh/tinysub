@@ -1,4 +1,4 @@
-import { AudioLines, ChevronLeft, ChevronRight, Languages, Mic, Square, Volume2, X, type LucideIcon } from 'lucide-react';
+import { AudioLines, ChevronLeft, ChevronRight, Languages, Mic, ScanText, Square, Volume2, X, type LucideIcon } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { getMessages, type AppMessages } from '../../domain/i18n';
 import { PRACTICE_RATES, type PracticeRate } from '../../domain/practice';
@@ -8,6 +8,7 @@ import { InlineAlert } from '../components/inline-alert';
 import { SegmentedGroup, type SegmentedOption } from '../components/segmented-group';
 import { cn } from '../lib/cn';
 import { WHOLE_LINE, type PracticeState } from './use-practice';
+import type { VoiceState } from './use-voice';
 import type { VoiceNotice } from './voice-take';
 
 function toRateOptions(locale: AppLocale): readonly SegmentedOption<PracticeRate>[] {
@@ -47,7 +48,7 @@ function PracticeText({ practice }: { readonly practice: PracticeState }): React
   if (!target) return null;
   const whole = target.part === WHOLE_LINE;
   return (
-    <p className="m-0 max-h-40 overflow-y-auto text-lg leading-relaxed font-semibold break-words text-ink-primary">
+    <p className="m-0 text-lg leading-relaxed font-semibold break-words text-ink-primary">
       {whole && target.cue.text}
       {!whole &&
         target.spans.map((span, index) => (
@@ -141,6 +142,33 @@ function PracticeActions({ copy, practice }: {
   );
 }
 
+/** Không tô từ đúng sai: đo thử thì 10 từ máy không nghe ra có khoảng 6 từ người học đọc vẫn đúng. */
+function HeardLine({ copy, voice }: {
+  readonly copy: AppMessages['practice'];
+  readonly voice: VoiceState;
+}): ReactElement | null {
+  const { heard, readBack } = voice;
+  if (!voice.hasClip || !readBack) return null;
+  if (heard.state === 'done') {
+    return (
+      <div className="flex flex-col gap-1 rounded-lg border border-border-subtle bg-surface-subtle px-3 py-2">
+        <span className="text-xs font-semibold text-ink-secondary">{copy.heardTitle}</span>
+        <p className="m-0 text-[13px] leading-relaxed break-words text-ink-primary">{heard.text || copy.heardNothing}</p>
+        <span className="text-xs leading-relaxed text-ink-muted">{copy.heardNote}</span>
+      </div>
+    );
+  }
+  return (
+    <>
+      <Button variant="secondary" size="sm" disabled={heard.state === 'listening'} onClick={readBack}>
+        <ScanText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        {heard.state === 'listening' ? copy.hearing : copy.hear}
+      </Button>
+      {heard.state === 'failed' && <InlineAlert tone="warning">{copy.heardFailed}</InlineAlert>}
+    </>
+  );
+}
+
 export function PracticeCard(props: {
   readonly locale: AppLocale;
   readonly practice: PracticeState;
@@ -161,10 +189,11 @@ export function PracticeCard(props: {
   if (!practice.target) return null;
   const { translatedText } = practice.target.cue;
   const translationLabel = showTranslation ? copy.hideTranslation : copy.showTranslation;
+  // Side Panel thấp thì cả khung cuộn; để mặc định thì nút và chữ bị bóp nhỏ lại.
   return (
     <section
       aria-label={copy.title}
-      className="mx-3.5 my-3 flex min-h-0 flex-col gap-3 overflow-y-auto rounded-xl border border-accent-border bg-surface-card p-3"
+      className="mx-3.5 my-3 flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain *:shrink-0 rounded-xl border border-accent-border bg-surface-card p-3"
     >
       <div className="flex items-center gap-1.5">
         <StatusPill copy={copy} practice={practice} />
@@ -184,6 +213,7 @@ export function PracticeCard(props: {
         <p className="m-0 text-[13px] leading-relaxed font-medium break-words text-accent-ink">{translatedText}</p>
       )}
       <PracticeActions copy={copy} practice={practice} />
+      <HeardLine copy={copy} voice={practice.voice} />
       <PracticeControls locale={props.locale} copy={copy} practice={practice} />
     </section>
   );

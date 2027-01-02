@@ -9,15 +9,11 @@ import {
   type TranslationState,
   type TranslationTargetLanguage,
   type WorkerCommand,
-  type WorkerEvent,
 } from '../domain/tinyasr.types';
 import { LID_CANDIDATES_CSV } from '../domain/translation-policy';
-import {
-  loadLanguageModelBuffer,
-  loadLidModelBuffer,
-  loadRuntimeBuffers,
-} from './asset-cache';
+import { loadLidModelBuffer } from './asset-cache';
 import { decodeAudioFileToPcm16k } from './audio-file-decoder';
+import { createRecognizerWorker, loadRecognizerLanguage, startRecognizer, waitForWorkerEvent } from './recognizer-worker';
 import { OnDeviceTranslatorService } from './translator.service';
 
 const MAX_LID_SAMPLE_LENGTH = 640_000;
@@ -57,51 +53,6 @@ export interface FileTranscribeResult {
 
 function assertNotAborted(signal: AbortSignal): void {
   if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-}
-
-function waitForWorkerEvent<T extends WorkerEvent['type']>(
-  worker: Worker,
-  expectedType: T,
-  signal: AbortSignal,
-  onInterim?: (event: WorkerEvent) => void,
-): Promise<Extract<WorkerEvent, { type: T }>> {
-  return new Promise((resolve, reject) => {
-    const cleanup = (): void => {
-      worker.removeEventListener('message', handleMessage);
-      worker.removeEventListener('error', handleError);
-      signal.removeEventListener('abort', handleAbort);
-    };
-    const handleAbort = (): void => {
-      cleanup();
-      reject(new DOMException('Aborted', 'AbortError'));
-    };
-    const handleError = (event: ErrorEvent): void => {
-      cleanup();
-      reject(new Error(event.message || 'Worker error'));
-    };
-    const handleMessage = (event: MessageEvent<WorkerEvent>): void => {
-      const data = event.data;
-      if (data.type === 'error') {
-        cleanup();
-        reject(new Error(data.message));
-        return;
-      }
-      if (data.type === expectedType) {
-        cleanup();
-        resolve(data as Extract<WorkerEvent, { type: T }>);
-        return;
-      }
-      onInterim?.(data);
-    };
-
-    if (signal.aborted) {
-      handleAbort();
-      return;
-    }
-    worker.addEventListener('message', handleMessage);
-    worker.addEventListener('error', handleError);
-    signal.addEventListener('abort', handleAbort, { once: true });
-  });
 }
 
 async function detectLanguageWithWorker(
@@ -187,13 +138,7 @@ async function runWorkerFileJob(params: {
   readonly elapsedSec: number;
 }> {
   const { worker, pcm16k, lang, signal, onProgress, onDetectedLang, onCuesUpdate } = params;
-  const runtime = await loadRuntimeBuffers(signal);
-  const readyPromise = waitForWorkerEvent(worker, 'ready', signal);
-  worker.postMessage({ type: 'init', wasm: runtime.wasm, vad: runtime.vad } satisfies WorkerCommand, [
-    runtime.wasm,
-    runtime.vad,
-  ]);
-  await readyPromise;
+  await startRecognizer(worker, signal);
 
   let resolvedLang: TinyAsrLanguageCode;
   if (lang === 'auto') {
@@ -205,13 +150,8 @@ async function runWorkerFileJob(params: {
   onDetectedLang(resolvedLang);
 
   onProgress({ stage: 'loading', percent: 0 });
+  await loadRecognizerLanguage(worker, resolvedLang, signal);
   const pack = getLanguagePack(resolvedLang);
-  const modelBuffer = await loadLanguageModelBuffer(pack, signal);
-  const modelLoaded = waitForWorkerEvent(worker, 'loaded', signal);
-  worker.postMessage({ type: 'model', file: pack.file, buffer: modelBuffer } satisfies WorkerCommand, [
-    modelBuffer,
-  ]);
-  await modelLoaded;
 
   onProgress({ stage: 'transcribing', percent: 0 });
   const accumulatedWords: TinyAsrWord[] = [];
@@ -241,7 +181,7 @@ export async function transcribeLocalMediaFile(
   const { pcm16k } = await decodeAudioFileToPcm16k(file, signal);
 
   onProgress({ stage: 'loading', percent: 0 });
-  const worker = new Worker(chrome.runtime.getURL('tinyasr-worker.js'), { type: 'module' });
+  const worker = createRecognizerWorker();
   const handleAbort = (): void => worker.terminate();
   signal.addEventListener('abort', handleAbort, { once: true });
 

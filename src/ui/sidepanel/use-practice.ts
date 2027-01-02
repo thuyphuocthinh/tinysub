@@ -9,7 +9,7 @@ import {
   type PracticeRate,
   type PracticeSpan,
 } from '../../domain/practice';
-import type { TranscriptCue } from '../../domain/tinyasr.types';
+import type { TinyAsrLanguageCode, TranscriptCue } from '../../domain/tinyasr.types';
 import { PracticeClient } from './practice-client';
 import { useVoice, type VoiceState } from './use-voice';
 
@@ -88,13 +88,17 @@ function usePracticeLink(onEnded: () => void): PracticeLink {
   return { linePlaying, unavailable, send, connect, disconnect, dismiss };
 }
 
-export function usePractice(tabId: number | null, cues: readonly TranscriptCue[]): PracticeState {
+export function usePractice(
+  tabId: number | null,
+  lang: TinyAsrLanguageCode | null,
+  cues: readonly TranscriptCue[],
+): PracticeState {
   const [target, setTarget] = useState<PracticeTarget | null>(null);
   const [rate, setRate] = useState<PracticeRate>(1);
   const endTarget = useCallback((): void => setTarget(null), []);
   const { linePlaying, unavailable, send, connect, disconnect, dismiss } = usePracticeLink(endTarget);
   const silenceLine = useCallback((): void => send({ type: 'stop' }), [send]);
-  const { state: voice, hush, reset } = useVoice(tabId, silenceLine);
+  const { state: voice, hush, reset, close } = useVoice(tabId, lang, silenceLine);
 
   // Chuyển sang video khác hoặc rời tab Trực tiếp thì thôi luyện.
   useEffect(() => endTarget, [tabId, endTarget]);
@@ -103,9 +107,9 @@ export function usePractice(tabId: number | null, cues: readonly TranscriptCue[]
     if (!practising) return undefined;
     return () => {
       disconnect();
-      reset();
+      close();
     };
-  }, [practising, disconnect, reset]);
+  }, [practising, disconnect, close]);
 
   const moveTo = (next: PracticeTarget): void => {
     silenceLine();

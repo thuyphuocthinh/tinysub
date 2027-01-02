@@ -50,3 +50,4 @@
 - [x] Test cho từ chối quyền, lượt im lặng, bỏ bản thu và tắt micro
 - [x] Kiểm tra bản thu không vào bộ nhớ lưu trữ và không có yêu cầu mạng nào
 - [x] Người dùng thử thu âm bằng micro thật
+- [x] Xem máy nghe được gì: bộ nhận diện riêng, giao diện và test

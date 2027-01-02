@@ -153,6 +153,7 @@ Bấm **Luyện nói** ở một câu trong tab Trực tiếp thì video dừng 
 - **Thu âm** rồi **Dừng thu**. Quên bấm dừng thì tự dừng sau 30 giây. Cả lượt im lặng thì nhắc thu lại.
 - **Nghe câu gốc**: video phát câu đó một lần, sớm hơn 0,4 giây để không mất âm đầu và muộn hơn 0,3 giây, rồi dừng.
 - **Nghe giọng mình**: phát bản thu vừa rồi. So bằng tai, TinySub không chấm đúng sai.
+- **Xem máy nghe được gì**: TinyASR nghe bản thu rồi viết ra chữ để tham khảo.
 
 Cách chạy phía sau:
 
@@ -170,11 +171,14 @@ Cách chạy phía sau:
 4. **Im lặng hay không.** Tổng thời gian có giọng dưới 0,25 giây thì coi là chưa nói, và nhắc thu lại.
 5. **Cắt và tăng tiếng.** Bỏ khoảng lặng ở hai đầu, chừa 0,2 giây trước và 0,3 giây sau. Nói nhỏ thì lúc phát lại tăng tối đa 4 lần.
 
-Bước 3 tới 5 chỉ tính toán đơn giản, không dùng mô hình nào. Giọng từ micro hiện không đưa vào TinyASR và không được so tự động với câu gốc.
+Bước 3 tới 5 chỉ tính toán đơn giản, không dùng mô hình nào. 
+**Máy nghe được.** Chỉ khi người học bấm, một bộ TinyASR riêng (tìm kỹ, beam 4) nghe phần có giọng của bản thu. Nó đóng lại khi thoát luyện và không đụng tới phụ đề trực tiếp.
+
+TinySub chỉ hiện chữ, không tô từ đúng sai và không cho điểm. Lý do: đo ngày 2027-01-02 trên 700 câu tiếng Anh do người lớn Trung Quốc đọc (speechocean762, có chuyên gia chấm từng từ), máy không nghe ra 74% số từ đọc sai, nhưng cũng không nghe ra 11% số từ đọc đúng. Trong các từ máy không nghe ra, chỉ 41% là đọc sai thật, và 34% số câu đọc đúng hết vẫn có ít nhất một từ bị nghe nhầm.
 
 Phần điều khiển video chạy ngay trong khung có video nên dừng đúng lúc hết câu, kể cả khi khung đó thuộc trang khác.
 
-Code: `src/domain/practice.ts`, `src/domain/line-splitter.ts`, `src/domain/voice-clip.ts`, `src/engine/voice-recorder.ts`, `src/extension/practice-player.ts`, `src/extension/practice-mute.ts`, `src/ui/sidepanel/use-practice.ts`, `src/ui/sidepanel/voice-take.ts`
+Code: `src/domain/practice.ts`, `src/domain/line-splitter.ts`, `src/domain/voice-clip.ts`, `src/engine/voice-recorder.ts`, `src/engine/take-recognizer.ts`, `src/extension/practice-player.ts`, `src/extension/practice-mute.ts`, `src/ui/sidepanel/use-practice.ts`, `src/ui/sidepanel/voice-take.ts`
 
 ## Thuật ngữ
 

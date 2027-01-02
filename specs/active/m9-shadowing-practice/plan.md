@@ -24,12 +24,13 @@ Người dùng thử thấy việc tự lặp và tự phát lại rất khó ch
 
 - Mỗi câu có nút **Luyện nói** có chữ. Bấm vào thì video dừng và chờ.
 - Ba nút trong khung luyện: **Thu âm / Dừng thu**, **Nghe câu gốc**, **Nghe giọng mình**. Bấm gì chạy nấy, mỗi lần phát đúng một lượt.
+- **Xem máy nghe được gì**: bộ TinyASR riêng chạy trong Side Panel, mở khi bấm lần đầu và đóng khi thoát luyện, để không đụng tới phụ đề trực tiếp.
 - Micro mở khi bấm Thu âm, và chỉ báo "bạn nói đi" khi đã thật sự thu được.
 
 ## Alternatives
 
 - **Lưu bản thu để nghe lại sau:** phải giữ giọng người học trên máy; lợi ích ít hơn rủi ro lộ.
-- **So chữ bằng TinyASR:** tô những từ model không nghe ra. Để sau, phải đo xem model nghe nhầm giọng người học bao nhiêu trước.
+- **Tô từ đúng sai bằng TinyASR:** đã đo ngày 2027-01-02 trên speechocean762 (700 câu, người lớn). Trong các từ bị báo chỉ 41% là đọc sai thật, 34% câu đọc đúng hết vẫn bị báo. Loại; chỉ hiện chữ máy nghe được khi người dùng bấm.
 - **Chấm điểm phát âm:** model chỉ cho biết nghe ra chữ gì, không đánh giá được phát âm, nên điểm dễ sai.
 - **Lưu âm thanh từng câu để luyện khi không mở video:** nặng máy, và là âm thanh của phim có bản quyền.
 - **Vòng lặp chạy trong Side Panel:** mỗi lần dừng phải qua nhiều bước nhắn tin nên dễ lẹm sang câu sau.

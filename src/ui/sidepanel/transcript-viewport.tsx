@@ -143,7 +143,7 @@ export function TranscriptViewport(props: TranscriptViewportProps): ReactElement
 
   return (
     // Đang luyện thì chỉ làm vô hình chứ không gỡ ra, để thoát là về đúng chỗ đang cuộn.
-    <div className={cn('relative flex min-h-0 flex-1 flex-col', props.practising && 'invisible')}>
+    <div className={cn('relative flex min-h-0 flex-1 flex-col', props.practising && 'invisible overflow-hidden')}>
       {!props.practising && <SessionNotices session={session} />}
       <div ref={listRef} onScroll={handleScroll} className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-3.5 py-3">
         {cues.length === 0 && !isWaiting && (

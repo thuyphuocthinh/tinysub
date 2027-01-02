@@ -1,5 +1,7 @@
 /** Tìm phần có giọng nói trong một lượt thu, để biết người học có nói không và phát lại cho gọn. */
 
+import { Pcm16kResampler } from './pcm-resampler';
+
 const FRAME_SEC = 0.03;
 /** Micro tự tăng tiếng nên phòng im vẫn có tiếng nền: phải so với nền, không chỉ so với một mức cố định. */
 const QUIET_SHARE = 0.2;
@@ -48,4 +50,15 @@ export function findVoice(samples: Float32Array, sampleRate: number): VoiceClip 
   const peak = samples.reduce((max, sample) => Math.max(max, Math.abs(sample)), 0);
   const gain = Math.min(MAX_GAIN, Math.max(1, TARGET_PEAK / peak));
   return { samples, sampleRate, startSec, durationSec: endSec - startSec, gain };
+}
+
+/** Đổi phần có giọng về dạng bộ nhận diện cần. */
+export function toRecognizerSamples(clip: VoiceClip): Float32Array {
+  const { samples, sampleRate, startSec, durationSec, gain } = clip;
+  const from = Math.round(startSec * sampleRate);
+  const voice = samples.subarray(from, from + Math.round(durationSec * sampleRate));
+  // Cắt thành một khối duy nhất: bản thu chỉ dài vài giây.
+  const resampler = new Pcm16kResampler(sampleRate, Infinity);
+  resampler.push(voice);
+  return (resampler.flush() ?? new Float32Array(0)).map((sample) => sample * gain);
 }

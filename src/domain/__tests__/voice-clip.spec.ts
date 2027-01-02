@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findVoice } from '../voice-clip';
+import { findVoice, toRecognizerSamples } from '../voice-clip';
 
 const RATE = 16_000;
 
@@ -31,5 +31,12 @@ describe('domain/voice-clip', () => {
   it('still hears someone who speaks through the whole turn, and never boosts without limit', () => {
     expect(findVoice(makeTurn(0.3, 0.3), RATE)?.durationSec).toBeCloseTo(4, 1);
     expect(findVoice(makeTurn(0.0001, 0.02), RATE)?.gain).toBe(4);
+  });
+
+  it('hands the recogniser only the spoken part, at its own rate and loud enough', () => {
+    const samples = Float32Array.from({ length: 48_000 * 3 }, (_, at) => (at >= 48_000 && at < 96_000 ? 0.1 : 0));
+    const ready = toRecognizerSamples({ samples, sampleRate: 48_000, startSec: 1, durationSec: 1, gain: 4 });
+    expect(Math.abs(ready.length - RATE)).toBeLessThan(5);
+    expect(ready[RATE / 2]).toBeCloseTo(0.4);
   });
 });

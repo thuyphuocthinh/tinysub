@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { TinyAsrLanguageCode } from '../../domain/tinyasr.types';
+import { TakeRecognizer } from '../../engine/take-recognizer';
 import { checkMicAccess, type MicProblem } from '../../engine/voice-recorder';
 import { NO_VOICE, VoiceTake, type VoiceSnapshot } from './voice-take';
 
@@ -9,12 +11,17 @@ const AFTER_CLOSE_MS = 500;
 export interface VoiceState extends VoiceSnapshot {
   readonly toggleRecording: () => void;
   readonly togglePlayback: () => void;
+  /** Bỏ trống khi chưa biết câu này nói tiếng gì. */
+  readonly readBack: (() => void) | null;
 }
 
 interface VoiceLink {
   readonly state: VoiceState;
   readonly hush: () => void;
+  /** Sang câu khác. */
   readonly reset: () => void;
+  /** Thoát luyện. */
+  readonly close: () => void;
 }
 
 /** Trang hỏi quyền đóng lại thì Chrome quay về tab đã mở nó, tức là tab đang xem phim. */
@@ -56,9 +63,14 @@ function useMicAccess(
 }
 
 /** `onBusy`: sắp thu hoặc phát giọng, video phải im. */
-export function useVoice(tabId: number | null, onBusy: () => void): VoiceLink {
+export function useVoice(
+  tabId: number | null,
+  lang: TinyAsrLanguageCode | null,
+  onBusy: () => void,
+): VoiceLink {
   const [snapshot, setSnapshot] = useState(NO_VOICE);
   const take = useRef<VoiceTake | null>(null);
+  const recognizer = useRef<TakeRecognizer | null>(null);
   const { status } = snapshot;
 
   // Có quyền rồi cũng chỉ báo là sẵn sàng: người học bấm thì mới thu.
@@ -73,6 +85,11 @@ export function useVoice(tabId: number | null, onBusy: () => void): VoiceLink {
     take.current = null;
     setSnapshot(NO_VOICE);
   }, []);
+  const close = useCallback((): void => {
+    recognizer.current?.close();
+    recognizer.current = null;
+    reset();
+  }, [reset]);
   const hush = useCallback((): void => take.current?.hush(), []);
 
   const toggleRecording = useCallback((): void => {
@@ -96,9 +113,13 @@ export function useVoice(tabId: number | null, onBusy: () => void): VoiceLink {
     take.current?.play();
   }, [status, hush, onBusy]);
 
-  const state = useMemo(
-    () => ({ ...snapshot, toggleRecording, togglePlayback }),
-    [snapshot, toggleRecording, togglePlayback],
-  );
-  return { state, hush, reset };
+  const state = useMemo(() => {
+    const readBack = lang && ((): void => {
+      recognizer.current ??= new TakeRecognizer();
+      const { current } = recognizer;
+      void take.current?.readBack((clip) => current.recognize(clip, lang));
+    });
+    return { ...snapshot, toggleRecording, togglePlayback, readBack };
+  }, [snapshot, toggleRecording, togglePlayback, lang]);
+  return { state, hush, reset, close };
 }

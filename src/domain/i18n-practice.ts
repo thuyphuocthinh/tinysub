@@ -12,6 +12,12 @@ export interface PracticeMessages {
   readonly playVoice: string;
   readonly micReady: string;
   readonly silent: string;
+  readonly hear: string;
+  readonly hearing: string;
+  readonly heardTitle: string;
+  readonly heardNothing: string;
+  readonly heardNote: string;
+  readonly heardFailed: string;
   readonly leave: string;
   readonly previous: string;
   readonly next: string;
@@ -49,6 +55,12 @@ export const VI_PRACTICE_MESSAGES: PracticeMessages = {
   playVoice: 'Nghe giọng mình',
   micReady: 'Micro đã sẵn sàng. Bấm Thu âm rồi nói theo câu trên.',
   silent: 'Chưa nghe thấy giọng bạn. Hãy lại gần micro hơn rồi thu lại.',
+  hear: 'Xem máy nghe được gì',
+  hearing: 'Máy đang nghe…',
+  heardTitle: 'Máy nghe được',
+  heardNothing: 'Máy chưa nghe ra chữ nào.',
+  heardNote: 'Chỉ để tham khảo: bạn nói đúng thì máy vẫn có lúc nghe nhầm.',
+  heardFailed: 'Máy chưa nghe được bản thu này. Hãy thử lại.',
   leave: 'Thoát',
   previous: 'Câu trước',
   next: 'Câu sau',
@@ -91,6 +103,12 @@ export const EN_PRACTICE_MESSAGES: PracticeMessages = {
   playVoice: 'Hear my voice',
   micReady: 'The microphone is ready. Press Record, then say the line above.',
   silent: 'Your voice was not heard. Move closer to the microphone and record again.',
+  hear: 'See what the app heard',
+  hearing: 'Listening…',
+  heardTitle: 'The app heard',
+  heardNothing: 'No words were recognised.',
+  heardNote: 'For reference only: the app can mishear you even when you say it right.',
+  heardFailed: 'The app could not read this recording. Try again.',
   leave: 'Exit',
   previous: 'Previous line',
   next: 'Next line',

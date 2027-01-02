@@ -89,6 +89,11 @@ Given có bản thu
 When người dùng thu lại, sang câu khác, thoát hoặc đóng Side Panel
 Then bản thu cũ bị bỏ. Bản thu chỉ nằm trong bộ nhớ, không vào lịch sử, không vào tệp xuất, và micro tắt ngay khi dừng thu.
 
+### AC-14: See what the app heard
+Given có bản thu và biết câu đang luyện nói tiếng gì
+When người dùng bấm Xem máy nghe được gì
+Then TinySub hiện chữ mà TinyASR nghe ra từ bản thu, kèm lời nhắn rằng máy có thể nghe nhầm. Không tô từ đúng sai, không cho điểm. Thu lại hoặc sang câu khác thì chữ cũ biến mất.
+
 ## Technical Constraints
 
 - Phần tính toán ở `src/domain` không dùng Chrome API. `player-bridge.js` vẫn là tệp đóng gói riêng, không có React.
@@ -96,7 +101,7 @@ Then bản thu cũ bị bỏ. Bản thu chỉ nằm trong bộ nhớ, không và
 
 ## Out of Scope
 
-- Chấm điểm phát âm, so chữ giữa giọng người học và câu gốc, lưu hoặc tải bản thu.
+- Chấm điểm phát âm, tô từ đúng sai, lưu hoặc tải bản thu.
 - Luyện thẳng từ tab Phiên trước: phải mở lại video trước.
 - Luyện khi không mở video, và phím tắt riêng cho việc luyện.
 

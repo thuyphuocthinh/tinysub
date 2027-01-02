@@ -5,6 +5,7 @@ import {
   getLanguagePack,
   type AppLocale,
   type SubtitleDisplayMode,
+  type TinyAsrInputLanguage,
   type TinyAsrLanguageCode,
   type TranscriptCue,
   type TranslationEngine,
@@ -86,6 +87,14 @@ function SidePanelFilters(props: SidePanelFiltersProps): ReactElement {
   );
 }
 
+/** Đã tắt phụ đề thì lấy ngôn ngữ người dùng chọn, nếu họ không để tự đoán. */
+function resolveSpokenLang(
+  detected: TinyAsrLanguageCode | null,
+  chosen: TinyAsrInputLanguage,
+): TinyAsrLanguageCode | null {
+  return detected ?? (chosen === 'auto' ? null : chosen);
+}
+
 function LiveWorkspaceBody(props: {
   readonly session: SidePanelTranscriptState;
   readonly historyCount: number;
@@ -102,7 +111,7 @@ function LiveWorkspaceBody(props: {
   const tab = hasCues ? selectedTab : 'all';
   const bookmarkCount = useMemo(() => cues.filter((cue) => cue.bookmarked).length, [cues]);
   const visibleCues = useMemo(() => filterCues(cues, tab, query), [cues, tab, query]);
-  const practice = usePractice(session.record.tabId, visibleCues);
+  const practice = usePractice(session.record.tabId, resolveSpokenLang(session.detectedLang, session.record.lang), visibleCues);
   const practising = practice.target !== null;
 
   return (
