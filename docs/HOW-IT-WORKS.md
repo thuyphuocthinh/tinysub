@@ -180,6 +180,30 @@ Phần điều khiển video chạy ngay trong khung có video nên dừng đún
 
 Code: `src/domain/practice.ts`, `src/domain/line-splitter.ts`, `src/domain/voice-clip.ts`, `src/engine/voice-recorder.ts`, `src/engine/take-recognizer.ts`, `src/extension/practice-player.ts`, `src/extension/practice-mute.ts`, `src/ui/sidepanel/use-practice.ts`, `src/ui/sidepanel/voice-take.ts`
 
+### 10. Bấm vào từ xem nghĩa
+
+Mới có cho câu tiếng Anh, nghĩa tiếng Việt. Bấm vào từ thì một khung nghĩa nổi lên cạnh từ đó, không đẩy câu nào đi chỗ khác. Khung gồm hai phần lấy từ hai nguồn khác nhau.
+
+**Nghĩa trong câu**, do bộ dịch có sẵn của Chrome đoán:
+
+1. Đặt từ vào ngoặc kép rồi dịch cả câu: `Look after the "dam"` thành `Trông coi "con đập"`. Chữ trong ngoặc của bản dịch là nghĩa.
+2. Nếu mất ngoặc, chữ trong ngoặc dài hơn 4 tiếng hoặc ôm luôn từ bên cạnh, thì dùng bản dịch riêng của từ đó.
+3. Cả hai đều không cho biết gì thì không hiện, chỉ còn phần từ điển.
+
+**Trong từ điển**, lấy từ gói đi kèm app (khoảng 122 nghìn mục, 2,5 MB, từ Wiktionary tiếng Việt):
+
+1. Gói chia theo chữ cái đầu, tra chữ nào mới đọc tệp đó.
+2. Tìm đúng từ trước. Dạng chia thì về từ gốc (“went” về “go”), không có sẵn thì thử bỏ đuôi (“stopped” về “stop”).
+3. Nghĩa khớp với nghĩa trong câu đứng đầu. Từ là dạng chia của động từ thì nghĩa động từ đứng trước danh từ.
+
+**Chất lượng**, đo ngày 2027-01-02 trên 100 từ lấy từ lời nói trong video YouTube thật, chấm bằng tay: 83 từ có nghĩa trong câu đúng, 92 từ có trong từ điển. Nghĩa trong câu hiện sau khoảng 0,1 giây. Vì cứ 6 từ thì có khoảng 1 từ sai, khung luôn ghi “Máy đoán, có lúc chưa đúng”.
+
+**Chưa làm được:** cụm nhiều từ như “give up” chỉ tra được từng từ. Vài từ thông dụng như “table” chưa có nghĩa trong Wiktionary tiếng Việt, khi đó chỉ có nghĩa trong câu.
+
+Bộ dịch để tra từ tách riêng với bộ dịch phụ đề. Không có từ nào được gửi ra ngoài.
+
+Code: `src/domain/word-lookup.ts`, `src/engine/dictionary.ts`, `src/engine/word-translator.ts`, `src/ui/sidepanel/word-lookup.ts`, `src/ui/sidepanel/use-word-popup.ts`, `scripts/build-dictionary.mjs`
+
 ## Thuật ngữ
 
 | Từ | Nghĩa |
@@ -218,6 +242,8 @@ Lệnh `pnpm bench`. Từng mục đo gì, đọc kết quả ra sao và dữ li
 | Cắt câu tiếng Nhật | `SPEECH_WINDOW_RULES` trong `src/domain/speech-window.ts` |
 | Lọc ồn micro | `MIC_OPTIONS` trong `src/engine/voice-recorder.ts` |
 | Nói nhỏ tới đâu thì coi là im lặng, cắt hai đầu bao nhiêu | Các hằng số đầu file `src/domain/voice-clip.ts` |
+| Nghĩa trong câu dài tối đa bao nhiêu | `MAX_MEANING_SYLLABLES` trong `src/domain/word-lookup.ts` |
+| Mỗi từ lưu mấy nghĩa | `MAX_SENSES` trong `scripts/build-dictionary.mjs`, rồi chạy lại script |
 | Đoán ngôn ngữ nhanh hay chắc | `src/engine/lid-audio-buffer.ts` |
 
 Đổi con số nào cũng nên chạy `pnpm bench` trước và sau.

@@ -1,16 +1,17 @@
 import { ArrowLeft, Bookmark, ExternalLink, History, Search, Trash2, Undo2 } from 'lucide-react';
 import { useMemo, useState, type ReactElement } from 'react';
 import { getMessages } from '../../domain/i18n';
-import type { AppLocale, SessionTranscriptRecord } from '../../domain/tinyasr.types';
+import type { AppLocale, SessionTranscriptRecord, TinyAsrInputLanguage } from '../../domain/tinyasr.types';
 import { toVideoUrl } from '../../domain/transcript-history';
 import { searchSessions, type SessionMatch } from '../../domain/transcript-search';
 import { Button } from '../components/button';
 import { EmptyState } from '../components/empty-state';
 import { InlineAlert } from '../components/inline-alert';
 import { SearchInput } from '../components/search-input';
-import { CueCard } from './cue-card';
+import { CueCard, WordHint } from './cue-card';
 import { ExportBar } from './export-bar';
 import type { TranscriptHistoryState } from './use-transcript-history';
+import type { WordLookupState } from './use-word-lookup';
 
 function formatStartedAt(startedAt: number, locale: AppLocale): string {
   const format = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
@@ -182,8 +183,9 @@ function SessionDetail(props: {
   readonly onBack: () => void;
   readonly onDelete: () => void;
   readonly onToggleBookmark: (cueId: string) => void;
+  readonly lookup: WordLookupState | undefined;
 }): ReactElement {
-  const { session, locale, matches } = props;
+  const { session, locale, matches, lookup } = props;
   const copy = getMessages(locale).history;
   const [showAll, setShowAll] = useState(false);
   const [onlyPinned, setOnlyPinned] = useState(false);
@@ -208,8 +210,9 @@ function SessionDetail(props: {
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-3.5 py-3">
         {cues.length === 0 && <NoPinnedLines locale={locale} />}
+        {cues.length > 0 && <WordHint locale={locale} lookup={lookup} />}
         {cues.map((cue) => (
-          <CueCard key={cue.id} cue={cue} locale={locale} onToggleBookmark={props.onToggleBookmark} />
+          <CueCard key={cue.id} cue={cue} locale={locale} onToggleBookmark={props.onToggleBookmark} lookup={lookup} />
         ))}
       </div>
       <ExportBar cues={session.cues} title={session.title} locale={locale} bookmarksOnly={onlyPinned} showShortcutHint={false} onDelete={props.onDelete} />
@@ -264,6 +267,8 @@ export function SessionHistoryView(props: {
   readonly locale: AppLocale;
   readonly history: TranscriptHistoryState;
   readonly onToggleBookmark: (cueId: string) => void;
+  /** Mỗi phiên một thứ tiếng, nên phải hỏi riêng cho từng phiên. */
+  readonly lookupFor: (lang: TinyAsrInputLanguage) => WordLookupState | undefined;
 }): ReactElement {
   const { locale, history } = props;
   const [openedId, setOpenedId] = useState<string | null>(null);
@@ -282,6 +287,7 @@ export function SessionHistoryView(props: {
           void history.deleteSession(opened.session.id);
         }}
         onToggleBookmark={props.onToggleBookmark}
+        lookup={props.lookupFor(opened.session.lang)}
       />
     );
   }

@@ -12,6 +12,7 @@ import {
   type TranslationTargetLanguage,
 } from '../../domain/tinyasr.types';
 import { searchCues } from '../../domain/transcript-search';
+import { canLookUpWords } from '../../domain/word-lookup';
 import { Button } from '../components/button';
 import { DisplayModeControl } from '../components/display-mode-control';
 import { SearchInput } from '../components/search-input';
@@ -26,6 +27,7 @@ import { usePlayerAccess } from './use-player-access';
 import { usePractice } from './use-practice';
 import { useSidePanelTranscript, type SidePanelTranscriptState } from './use-sidepanel-transcript';
 import { useTranscriptHistory } from './use-transcript-history';
+import { useWordLookup, type WordLookupState } from './use-word-lookup';
 
 function filterCues(
   cues: readonly TranscriptCue[],
@@ -100,6 +102,7 @@ function LiveWorkspaceBody(props: {
   readonly historyCount: number;
   readonly onOpenHistory: () => void;
   readonly onDelete: () => void;
+  readonly lookup: WordLookupState | undefined;
 }): ReactElement {
   const { session } = props;
   const [query, setQuery] = useState('');
@@ -142,6 +145,7 @@ function LiveWorkspaceBody(props: {
         onOpenHistory={props.onOpenHistory}
         practising={practising}
         onPractice={practice.start}
+        lookup={props.lookup}
       />
       {hasCues && !practising && (
         <ExportBar cues={cues} title={session.record.title} locale={session.locale} bookmarksOnly={tab === 'bookmarks'} onDelete={props.onDelete} />
@@ -154,6 +158,9 @@ export function SidePanelApp(): ReactElement {
   const session = useSidePanelTranscript();
   const history = useTranscriptHistory(session.record.id);
   const [workspace, setWorkspace] = useSyncedWorkspace();
+  const lookup = useWordLookup();
+  const lookupFor = (lang: TinyAsrInputLanguage): WordLookupState | undefined =>
+    canLookUpWords(lang, session.translateTo, session.locale) ? lookup : undefined;
   const languageChip = formatLanguageChip(session.detectedLang, session.translateTo, session.translationEngine);
 
   return (
@@ -169,7 +176,7 @@ export function SidePanelApp(): ReactElement {
       <StudioPanel locale={session.locale} active={workspace === 'studio'} />
       {workspace !== 'studio' && <HistoryNotices locale={session.locale} history={history} />}
       {workspace === 'history' && (
-        <SessionHistoryView locale={session.locale} history={history} onToggleBookmark={(id) => void session.toggleBookmark(id)} />
+        <SessionHistoryView locale={session.locale} history={history} onToggleBookmark={(id) => void session.toggleBookmark(id)} lookupFor={lookupFor} />
       )}
       {workspace === 'live' && (
         <LiveWorkspaceBody
@@ -177,6 +184,7 @@ export function SidePanelApp(): ReactElement {
           historyCount={history.sessions.length}
           onOpenHistory={() => setWorkspace('history')}
           onDelete={() => void history.clearCurrent()}
+          lookup={lookupFor(session.record.lang)}
         />
       )}
     </div>

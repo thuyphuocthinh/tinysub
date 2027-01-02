@@ -18,6 +18,7 @@ import {
   VI_STUDIO_MESSAGES,
   type StudioMessages,
 } from './i18n-studio';
+import { EN_WORD_MESSAGES, VI_WORD_MESSAGES, type WordMessages } from './i18n-words';
 import type { AppLocale, SubtitleSessionStatus } from './tinyasr.types';
 
 export interface AppMessages {
@@ -97,6 +98,7 @@ export interface AppMessages {
   readonly studio: StudioMessages;
   readonly history: HistoryMessages;
   readonly practice: PracticeMessages;
+  readonly words: WordMessages;
   readonly session: SessionMessages;
   readonly overlay: {
     readonly regionAriaLabel: string;
@@ -193,6 +195,7 @@ const VI_MESSAGES: AppMessages = {
   studio: VI_STUDIO_MESSAGES,
   history: VI_HISTORY_MESSAGES,
   practice: VI_PRACTICE_MESSAGES,
+  words: VI_WORD_MESSAGES,
   session: VI_SESSION_MESSAGES,
   overlay: {
     regionAriaLabel: 'Phụ đề trực tiếp, dùng phím mũi tên để di chuyển',
@@ -295,6 +298,7 @@ const EN_MESSAGES: AppMessages = {
   studio: EN_STUDIO_MESSAGES,
   history: EN_HISTORY_MESSAGES,
   practice: EN_PRACTICE_MESSAGES,
+  words: EN_WORD_MESSAGES,
   session: EN_SESSION_MESSAGES,
   overlay: {
     regionAriaLabel: 'Live subtitles, use arrow keys to move',

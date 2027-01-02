@@ -15,8 +15,9 @@ import { HiddenSubtitlesNotice } from '../components/hidden-subtitles-notice';
 import { InlineAlert } from '../components/inline-alert';
 import { WaitingSpeechNotice } from '../components/waiting-speech-notice';
 import { cn } from '../lib/cn';
-import { CueCard, LivePreviewBubble } from './cue-card';
+import { CueCard, LivePreviewBubble, WordHint } from './cue-card';
 import type { SidePanelTranscriptState } from './use-sidepanel-transcript';
+import type { WordLookupState } from './use-word-lookup';
 
 export type FilterTab = 'all' | 'bookmarks';
 type EmptyVariant = 'search' | 'bookmarks' | 'idle';
@@ -94,6 +95,7 @@ interface TranscriptViewportProps {
   readonly onOpenHistory: () => void;
   readonly practising: boolean;
   readonly onPractice: (cue: TranscriptCue) => void;
+  readonly lookup: WordLookupState | undefined;
 }
 
 /** Nằm ngoài danh sách tự cuộn để không bị trôi khỏi tầm nhìn. */
@@ -124,10 +126,14 @@ export function TranscriptViewport(props: TranscriptViewportProps): ReactElement
   const { locale, status, liveLine, liveTranslatedLine } = session;
   const messages = getMessages(locale);
 
+  // Đang đọc nghĩa thì câu mới không được đẩy từ đang tra trôi đi.
+  const openCueId = props.lookup?.word?.cueId;
+  const isReadingWord = openCueId !== undefined && cues.some((cue) => cue.id === openCueId);
+
   useEffect(() => {
-    if (!autoScroll || !listRef.current) return;
+    if (!autoScroll || isReadingWord || !listRef.current) return;
     listRef.current.scrollTop = listRef.current.scrollHeight;
-  }, [cues.length, liveLine, liveTranslatedLine, autoScroll]);
+  }, [cues.length, liveLine, liveTranslatedLine, autoScroll, isReadingWord]);
 
   const handleScroll = (): void => {
     const el = listRef.current;
@@ -158,8 +164,9 @@ export function TranscriptViewport(props: TranscriptViewportProps): ReactElement
             )}
           />
         )}
+        {cues.length > 0 && <WordHint locale={locale} lookup={props.lookup} />}
         {cues.map((cue) => (
-          <CueCard key={cue.id} cue={cue} locale={locale} onSeek={(item) => void session.seekToCue(item)} onPractice={props.onPractice} onToggleBookmark={(id) => void session.toggleBookmark(id)} />
+          <CueCard key={cue.id} cue={cue} locale={locale} onSeek={(item) => void session.seekToCue(item)} onPractice={props.onPractice} onToggleBookmark={(id) => void session.toggleBookmark(id)} lookup={props.lookup} />
         ))}
         {showLive && <LivePreviewBubble liveLine={liveLine} translatedLine={liveTranslatedLine} />}
       </div>

@@ -1,10 +1,14 @@
 import { Bookmark, Mic, Play } from 'lucide-react';
-import type { ReactElement } from 'react';
+import { useCallback, type ReactElement } from 'react';
 import { getMessages } from '../../domain/i18n';
 import { formatDisplayTimestamp } from '../../domain/subtitle-exporter';
 import type { AppLocale, TranscriptCue } from '../../domain/tinyasr.types';
+import type { LinePiece } from '../../domain/word-lookup';
 import { Button } from '../components/button';
+import { WordLine } from '../components/word-line';
 import { cn } from '../lib/cn';
+import type { WordLookupState } from './use-word-lookup';
+import { WordMeaning } from './word-meaning';
 
 export interface CueCardProps {
   readonly cue: TranscriptCue;
@@ -13,6 +17,8 @@ export interface CueCardProps {
   readonly onSeek?: (cue: TranscriptCue) => void;
   readonly onPractice?: (cue: TranscriptCue) => void;
   readonly onToggleBookmark: (cueId: string) => void;
+  /** Bỏ trống khi câu không tra từ được: lúc đó bấm đâu trên thẻ cũng là nghe lại. */
+  readonly lookup?: WordLookupState;
 }
 
 function CueActions({ cue, locale, onPractice, onToggleBookmark }: CueCardProps): ReactElement {
@@ -38,8 +44,46 @@ function CueActions({ cue, locale, onPractice, onToggleBookmark }: CueCardProps)
   );
 }
 
-/** Nút nằm trên hàng mốc giờ, để câu chữ dùng hết bề ngang. */
+function Translation({ text }: { readonly text: string }): ReactElement {
+  return <p className="m-0 text-xs leading-relaxed font-medium text-accent-ink break-words">{text}</p>;
+}
+
+/** Từng từ bấm được để xem nghĩa, nên nghe lại chuyển về nút mốc giờ. */
+function WordCueCard(props: CueCardProps & { readonly lookup: WordLookupState }): ReactElement {
+  const { cue, locale, onSeek, lookup } = props;
+  const { sidepanel, words } = getMessages(locale);
+  const timestamp = formatDisplayTimestamp(cue.startSec);
+  const word = lookup.word?.cueId === cue.id ? lookup.word : null;
+  const { toggle } = lookup;
+  const handlePress = useCallback((piece: LinePiece) => toggle(cue.id, cue.text, piece), [toggle, cue.id, cue.text]);
+  const tone = cue.bookmarked ? 'border-accent-border bg-accent-soft/45' : 'border-border-subtle bg-surface-card';
+  return (
+    <article className={cn('relative flex shrink-0 flex-col rounded-xl border', tone)}>
+      <div className="flex flex-col items-start gap-1 p-2.5 pt-1.5">
+        {cue.seekable && onSeek ? (
+          <Button variant="soft" size="none" className="h-7 gap-1 px-2 text-[11px] tabular-nums" aria-label={words.replay(timestamp)} title={sidepanel.seekTooltip(timestamp)} onClick={() => onSeek(cue)}>
+            <Play className="h-2.5 w-2.5 fill-current" aria-hidden="true" />
+            {timestamp}
+          </Button>
+        ) : (
+          <span className="inline-flex h-7 items-center text-[11px] font-semibold text-ink-muted tabular-nums">{timestamp}</span>
+        )}
+        <WordLine line={cue.text} label={words.lineLabel} openStart={word?.piece.start ?? null} onPress={handlePress} />
+        {cue.translatedText && <Translation text={cue.translatedText} />}
+      </div>
+      {word && <WordMeaning key={word.piece.start} word={word} locale={locale} onDownload={lookup.download} onClose={lookup.close} />}
+      <CueActions {...props} />
+    </article>
+  );
+}
+
 export function CueCard(props: CueCardProps): ReactElement {
+  const { lookup } = props;
+  return lookup ? <WordCueCard {...props} lookup={lookup} /> : <PlainCueCard {...props} />;
+}
+
+/** Nút nằm trên hàng mốc giờ, để câu chữ dùng hết bề ngang. */
+function PlainCueCard(props: CueCardProps): ReactElement {
   const { cue, locale, onSeek } = props;
   const copy = getMessages(locale).sidepanel;
   const timestamp = formatDisplayTimestamp(cue.startSec);
@@ -75,16 +119,18 @@ export function CueCard(props: CueCardProps): ReactElement {
           <span>{timestamp}</span>
         </span>
         <p className="m-0 text-[13px] leading-relaxed text-ink-primary break-words">{cue.text}</p>
-        {cue.translatedText && (
-          <p className="m-0 text-xs leading-relaxed font-medium text-accent-ink break-words">
-            {cue.translatedText}
-          </p>
-        )}
+        {cue.translatedText && <Translation text={cue.translatedText} />}
       </Button>
 
       <CueActions {...props} />
     </article>
   );
+}
+
+/** Chỉ hiện khi người dùng chưa từng bấm từ nào. */
+export function WordHint(props: { readonly locale: AppLocale; readonly lookup: WordLookupState | undefined }): ReactElement | null {
+  if (!props.lookup?.showHint) return null;
+  return <p className="m-0 shrink-0 text-center text-[11px] text-ink-secondary">{getMessages(props.locale).words.hint}</p>;
 }
 
 /** Không dùng aria-live: chữ đổi liên tục sẽ làm trình đọc màn hình đọc dồn dập. */

@@ -15,10 +15,11 @@
 
 ### 2. Side Panel Transcript, Click-to-Seek & Bookmarks
 - Live searchable transcript history in the Chrome Side Panel, kept on this device across browser restarts (`chrome.storage.local`; incognito sessions are never saved).
-- **Click-to-Seek:** Click any timestamped line to jump the active tab's `<video>` / `<audio>` directly to that second.
+- **Click-to-Seek:** Press the time on any line to jump the active tab's `<video>` / `<audio>` directly to that second.
 - **On/Off Shortcut (`Alt+Shift+S`):** Turn subtitles on or off without opening the Popup; change the key in Chrome's shortcut settings.
 - **Quick Bookmarks (`Alt+B`):** Save the line you are watching, even while it is still being spoken, with non-intrusive Shadow DOM toast confirmations and a dedicated `Saved` filter tab.
 - **Speaking Practice:** Press **Practice** on a line, record yourself saying it, then play the line or your own voice whenever you like, at `0.75x` or normal speed, line by line or part by part. Nothing plays by itself, and the video returns to where you were when you exit. The microphone is on only from Record to Stop; only the latest take is kept, in memory, never saved or sent.
+- **Word Lookup (English → Vietnamese):** Press a word in an English line to see what it means in that sentence, plus its entries from a dictionary that ships with the extension. Works offline once Chrome's translation pack is downloaded; no word ever leaves the device.
 - **Study Sheet & Offline Exporters:** Download a printable page with the original and translation side by side, or export all or only saved lines to `.SRT`, `.VTT`, or `.MD` (Markdown).
 
 ### 3. On-Device Bilingual Subtitles & Auto Language Detection
@@ -128,4 +129,5 @@ pnpm build
 ## Credits
 
 - Speech recognition & language identification powered by [`dkaraush/tinyasr`](https://github.com/dkaraush/tinyasr) (WebAssembly SIMD + Silero VAD + TinyLID).
+- English–Vietnamese dictionary from [Vietnamese Wiktionary](https://vi.wiktionary.org), extracted with Wiktextract by [kaikki.org](https://kaikki.org/viwiktionary/), condensed for this extension and shared under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 - On-device translation powered by Chrome Built-in AI (`LanguageModel` & `Translator` APIs).
