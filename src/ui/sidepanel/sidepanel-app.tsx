@@ -107,7 +107,7 @@ function LiveWorkspaceBody(props: {
 
   return (
     <>
-      {/* Đang luyện thì nhường chỗ cho khung luyện và danh sách câu. */}
+      {/* Đang luyện thì chỉ còn khung luyện. */}
       {!practising && (
         <SidePanelFilters
           locale={session.locale}

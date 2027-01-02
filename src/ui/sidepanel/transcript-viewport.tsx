@@ -142,7 +142,8 @@ export function TranscriptViewport(props: TranscriptViewportProps): ReactElement
   const showLive = Boolean(liveLine && props.tab === 'all' && !props.query.trim());
 
   return (
-    <div className={cn('relative flex flex-1 flex-col', props.practising ? 'min-h-12 border-t border-border-subtle' : 'min-h-0')}>
+    // Đang luyện thì chỉ làm vô hình chứ không gỡ ra, để thoát là về đúng chỗ đang cuộn.
+    <div className={cn('relative flex min-h-0 flex-1 flex-col', props.practising && 'invisible')}>
       {!props.practising && <SessionNotices session={session} />}
       <div ref={listRef} onScroll={handleScroll} className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-3.5 py-3">
         {cues.length === 0 && !isWaiting && (

@@ -162,6 +162,16 @@ Cách chạy phía sau:
 - **Micro** chỉ bật từ lúc bấm Thu âm tới lúc bấm Dừng thu. Chưa có quyền thì mở một tab TinySub nói rõ micro dùng để làm gì rồi mới hỏi. Chọn “Cho phép lần này” thì Chrome quên quyền ngay khi tab đó đóng, nên TinySub nhắc chọn “Cho phép mỗi khi truy cập trang web”.
 - **Chỉ giữ bản thu gần nhất, trong bộ nhớ.** Thu lại, sang câu khác, thoát hoặc đóng Side Panel là mất. Không ghi ra ổ đĩa, không gửi đi đâu.
 
+**Giọng từ micro được xử lý như sau**, tất cả ngay trên máy:
+
+1. **Chrome lọc trước.** TinySub bật hai bộ xử lý có sẵn của Chrome: lọc ồn (`noiseSuppression`) và tự chỉnh to nhỏ (`autoGainControl`). Đo ngày 2027-01-02 với tiếng nói trộn tiếng ồn đều: tiếng nền giảm khoảng 18 dB, giọng nói gần như giữ nguyên. Chưa đo với nhạc hay tiếng người khác nói gần đó.
+2. **Không khử tiếng vọng** (`echoCancellation` tắt), vì video đang dừng lúc thu nên không có tiếng loa lọt vào.
+3. **Tìm đoạn có giọng.** Chia bản thu thành khung 30 ms rồi đo độ to (RMS) từng khung. Mức nền là độ to của nhóm 20% khung nhỏ tiếng nhất. Khung nào to gấp 3 lần nền thì tính là có giọng; ngưỡng luôn nằm trong khoảng 0,01–0,03 để phòng quá im hoặc nói liền cả lượt không bị tính sai.
+4. **Im lặng hay không.** Tổng thời gian có giọng dưới 0,25 giây thì coi là chưa nói, và nhắc thu lại.
+5. **Cắt và tăng tiếng.** Bỏ khoảng lặng ở hai đầu, chừa 0,2 giây trước và 0,3 giây sau. Nói nhỏ thì lúc phát lại tăng tối đa 4 lần.
+
+Bước 3 tới 5 chỉ tính toán đơn giản, không dùng mô hình nào. Giọng từ micro hiện không đưa vào TinyASR và không được so tự động với câu gốc.
+
 Phần điều khiển video chạy ngay trong khung có video nên dừng đúng lúc hết câu, kể cả khi khung đó thuộc trang khác.
 
 Code: `src/domain/practice.ts`, `src/domain/line-splitter.ts`, `src/domain/voice-clip.ts`, `src/engine/voice-recorder.ts`, `src/extension/practice-player.ts`, `src/extension/practice-mute.ts`, `src/ui/sidepanel/use-practice.ts`, `src/ui/sidepanel/voice-take.ts`
@@ -176,6 +186,7 @@ Code: `src/domain/practice.ts`, `src/domain/line-splitter.ts`, `src/domain/voice
 | **Đoán hết lượt nói** (end-of-turn) | Phần của TinyASR đoán người nói đã xong ý hay chỉ ngừng lấy hơi |
 | **kHz** | Nghìn mẫu âm thanh mỗi giây. 16 kHz là đủ cho giọng nói |
 | **dB** | Đơn vị đo to nhỏ. Kém 25 dB là nhỏ hơn rất rõ |
+| **RMS** | Độ to trung bình của một đoạn âm thanh ngắn |
 | **Giải mã** (decode) | Một lần mô hình nghe một đoạn rồi viết ra chữ |
 | **Beam** | Số phương án giữ lại khi giải mã. Beam 1 nhanh nhất; beam 4 kỹ hơn và chậm hơn |
 | **Chốt** (commit) | Câu đã xong, không sửa nữa |
@@ -201,6 +212,8 @@ Lệnh `pnpm bench`. Từng mục đo gì, đọc kết quả ra sao và dữ li
 | Dòng dịch ở lại bao lâu, giấu mấy từ cuối | Các hằng số đầu file `src/domain/translation-pacer.ts` |
 | Mỗi trang bản dịch dài bao nhiêu | `src/domain/translation-pages.ts` |
 | Cắt câu tiếng Nhật | `SPEECH_WINDOW_RULES` trong `src/domain/speech-window.ts` |
+| Lọc ồn micro | `MIC_OPTIONS` trong `src/engine/voice-recorder.ts` |
+| Nói nhỏ tới đâu thì coi là im lặng, cắt hai đầu bao nhiêu | Các hằng số đầu file `src/domain/voice-clip.ts` |
 | Đoán ngôn ngữ nhanh hay chắc | `src/engine/lid-audio-buffer.ts` |
 
 Đổi con số nào cũng nên chạy `pnpm bench` trước và sau.
