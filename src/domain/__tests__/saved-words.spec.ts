@@ -13,7 +13,7 @@ import {
   type SavedWord,
   type WordToSave,
 } from '../saved-words';
-import { exportWordsToCsv, exportWordsToSheet, type SavedWordLabels } from '../saved-words-export';
+import { exportWordsToAnki, exportWordsToCsv, exportWordsToSheet, type SavedWordLabels } from '../saved-words-export';
 
 const toSave = (headword: string, line: string, meaning = 'nghĩa'): WordToSave => ({
   headword,
@@ -27,7 +27,7 @@ const save = (words: readonly SavedWord[], word: WordToSave, now: number): reado
 };
 const LABELS: SavedWordLabels = {
   title: 'Từ đã lưu', count: '1 từ', word: 'Từ', meaning: 'Nghĩa', dictionary: 'Từ điển',
-  line: 'Câu gốc', translation: 'Bản dịch', video: 'Video', source: 'Wiktionary, CC BY-SA 4.0',
+  line: 'Câu gốc', translation: 'Bản dịch', video: 'Video', source: 'Wiktionary, CC BY-SA 4.0', credit: 'Wiktionary, CC BY-SA 4.0',
 };
 
 describe('domain/saved-words', () => {
@@ -102,6 +102,17 @@ describe('domain/saved-words-export', () => {
     expect(page).not.toMatch(/<script|https?:/);
     expect(page).toContain('&lt;/script&gt; <b>dam</b>');
     expect(page).toContain('CC BY-SA 4.0');
+  });
+
+  it('writes an Anki file that needs no setup: deck, pronunciation and example lines', () => {
+    const file = exportWordsToAnki(words, LABELS);
+    const [separator, html, deck, row] = file.split('\n');
+    expect([separator, html, deck]).toEqual(['#separator:Tab', '#html:true', '#deck column:3']);
+    expect(row?.split('\t')).toHaveLength(3);
+    expect(row).toContain('"dam [anki:tts lang=en_US]dam[/anki:tts]"');
+    expect(row).toContain('a <b>dam</b><br><i>dịch a dam</i>');
+    expect(row).toContain('The &quot;<b>dam</b>&quot;, b');
+    expect(file).not.toContain('#columns');
   });
 
   it('keeps meanings distinct', () => {

@@ -2,7 +2,7 @@ import { Bookmark, Download, Eye, EyeOff, NotebookText, Search, Trash2, Undo2 } 
 import { useMemo, useState, type ReactElement } from 'react';
 import { getMessages } from '../../domain/i18n';
 import { listMeanings, searchSavedWords, splitAtWord, type SavedWord, type WordExample } from '../../domain/saved-words';
-import { exportWordsToCsv, exportWordsToSheet, type SavedWordLabels } from '../../domain/saved-words-export';
+import { exportWordsToAnki, exportWordsToCsv, exportWordsToSheet, type SavedWordLabels } from '../../domain/saved-words-export';
 import { formatDisplayTimestamp } from '../../domain/subtitle-exporter';
 import type { AppLocale } from '../../domain/tinyasr.types';
 import { Button } from '../components/button';
@@ -10,6 +10,7 @@ import { EmptyState } from '../components/empty-state';
 import { InlineAlert } from '../components/inline-alert';
 import { SearchInput } from '../components/search-input';
 import { buildFilename, downloadTextFile } from '../lib/download-file';
+import { SpeakButton, useCanSpeak } from './speak-button';
 import type { SavedWordsState, SaveProblem } from './use-saved-words';
 
 function ExampleLine({ example, masked }: { readonly example: WordExample; readonly masked: boolean }): ReactElement {
@@ -33,6 +34,7 @@ function SavedWordRow(props: {
   readonly word: SavedWord;
   readonly locale: AppLocale;
   readonly masked: boolean;
+  readonly canSpeak: boolean;
   readonly onReveal: () => void;
   readonly onDelete: () => void;
 }): ReactElement {
@@ -42,7 +44,10 @@ function SavedWordRow(props: {
   const meanings = listMeanings(word).join('; ');
   return (
     <li className="relative flex shrink-0 flex-col gap-1.5 rounded-xl border border-border-strong bg-surface-card p-2.5 [contain-intrinsic-size:auto_140px] [content-visibility:auto]">
-      <p lang="en" className="m-0 pr-9 text-sm leading-snug font-bold break-words text-ink-primary">{headword}</p>
+      <div className="flex min-h-7 items-center gap-1 pr-9">
+        <p lang="en" className="m-0 min-w-0 text-sm leading-snug font-bold break-words text-ink-primary">{headword}</p>
+        {props.canSpeak && <SpeakButton word={headword} locale={props.locale} />}
+      </div>
       <Button variant="ghost" size="icon" className="absolute top-1.5 right-1.5" aria-label={copy.deleteWord(headword)} title={copy.deleteWord(headword)} onClick={props.onDelete}>
         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
       </Button>
@@ -78,16 +83,21 @@ function SavedWordsExport({ words, locale }: { readonly words: readonly SavedWor
     translation: copy.columnTranslation,
     video: copy.columnVideo,
     source: copy.source,
+    credit: 'Wiktionary, CC BY-SA 4.0',
   };
   return (
-    <footer className="grid grid-cols-[1fr_auto] gap-1.5 border-t border-border-subtle bg-surface-card px-3.5 py-2.5">
-      <Button variant="soft" size="sm" title={copy.sheetHint} disabled={words.length === 0} onClick={() => downloadTextFile(exportWordsToSheet(words, locale, labels), buildFilename(copy.title, 'html'), 'text/html')}>
+    <footer className="grid grid-cols-[1fr_auto_auto] gap-1.5 border-t border-border-subtle bg-surface-card px-3.5 py-2.5">
+      <Button variant="soft" size="sm" className="min-w-0 px-2" title={copy.sheetHint} disabled={words.length === 0} onClick={() => downloadTextFile(exportWordsToSheet(words, locale, labels), buildFilename(copy.title, 'html'), 'text/html')}>
         <NotebookText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span>{copy.sheet}</span>
       </Button>
-      <Button variant="secondary" size="sm" title={copy.csvHint} disabled={words.length === 0} onClick={() => downloadTextFile(exportWordsToCsv(words, labels), buildFilename(copy.title, 'csv'), 'text/csv')}>
+      <Button variant="secondary" size="sm" className="px-2" title={copy.csvHint} disabled={words.length === 0} onClick={() => downloadTextFile(exportWordsToCsv(words, labels), buildFilename(copy.title, 'csv'), 'text/csv')}>
         <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span translate="no">.CSV</span>
+      </Button>
+      <Button variant="secondary" size="sm" className="px-2" title={copy.ankiHint} disabled={words.length === 0} onClick={() => downloadTextFile(exportWordsToAnki(words, labels), buildFilename(`${copy.title} anki`, 'txt'), 'text/plain')}>
+        <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <span translate="no">Anki</span>
       </Button>
     </footer>
   );
@@ -138,6 +148,7 @@ export function SavedWordsView(props: {
   const [hidden, setHidden] = useState(false);
   const [revealed, setRevealed] = useState(NOTHING_REVEALED);
   const [problem, setProblem] = useState<SaveProblem | null>(null);
+  const canSpeak = useCanSpeak();
   const shown = useMemo(() => searchSavedWords(words, query), [words, query]);
   const toggleHidden = (): void => {
     setRevealed(NOTHING_REVEALED);
@@ -168,6 +179,7 @@ export function SavedWordsView(props: {
                 key={word.headword}
                 word={word}
                 locale={locale}
+                canSpeak={canSpeak}
                 masked={hidden && !revealed.has(word.headword)}
                 onReveal={() => setRevealed(new Set([...revealed, word.headword]))}
                 onDelete={() => void saved.remove(word).then(setProblem)}

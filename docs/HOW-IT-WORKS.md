@@ -206,11 +206,14 @@ Mới có cho câu tiếng Anh, nghĩa tiếng Việt. Bấm vào từ thì mộ
 - Kho từ tách riêng khỏi lịch sử phiên, nên xóa phiên không mất từ. Gỡ TinySub thì mất, vì mọi thứ nằm trên máy.
 - Tối đa 1.000 từ. Đầy thì báo, không tự xóa từ cũ. Cửa sổ ẩn danh thì không lưu.
 - Xem lại ở tab Phiên trước, mục Từ đã lưu. Bấm Che nghĩa để tự nhớ rồi mở từng từ. Xóa nhầm thì có 10 giây để hoàn tác.
-- Tải về được trang HTML để in, hoặc CSV: mỗi từ một dòng, dòng đầu là tên cột.
+- Tải về được trang HTML để in, CSV cho Excel, hoặc tệp cho Anki.
+- Tệp Anki: trong Anki chọn File, rồi Import. Anki tự tạo bộ thẻ TinySub, mặt trước là từ kèm phát âm, mặt sau là nghĩa và câu ví dụ. Nhập lại thì cập nhật, không trùng thẻ. Cần Anki 2.1.54 trở lên.
+
+**Phát âm.** Nút loa đọc từ bằng giọng tiếng Anh cài sẵn trong máy, ưu tiên giọng Mỹ, chậm hơn nói thường một chút. Giọng chạy trên mạng bị bỏ qua vì nó gửi chữ ra ngoài; máy không có giọng nào thì không hiện nút loa.
 
 Bộ dịch để tra từ tách riêng với bộ dịch phụ đề. Không có từ nào được gửi ra ngoài.
 
-Code: `src/domain/word-lookup.ts`, `src/engine/dictionary.ts`, `src/engine/word-translator.ts`, `src/ui/sidepanel/word-lookup.ts`, `src/ui/sidepanel/use-word-popup.ts`, `src/domain/saved-words.ts`, `src/domain/saved-words-export.ts`, `src/ui/sidepanel/use-saved-words.ts`, `scripts/build-dictionary.mjs`
+Code: `src/domain/word-lookup.ts`, `src/engine/dictionary.ts`, `src/engine/word-translator.ts`, `src/ui/sidepanel/word-lookup.ts`, `src/ui/sidepanel/use-word-popup.ts`, `src/domain/saved-words.ts`, `src/domain/saved-words-export.ts`, `src/ui/sidepanel/use-saved-words.ts`, `src/engine/word-speaker.ts`, `scripts/build-dictionary.mjs`
 
 ## Thuật ngữ
 

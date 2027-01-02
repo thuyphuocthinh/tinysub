@@ -41,5 +41,6 @@
 
 Đợt 2:
 
+- [x] Nút phát âm, tệp Anki, nhập thử bằng thư viện Anki thật
 - [x] Test kho từ, cửa sổ ẩn danh, tệp tải về
 - [ ] Người dùng thử

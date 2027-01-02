@@ -13,6 +13,7 @@ export interface WordMessages {
   readonly close: string;
   readonly source: string;
   readonly replay: (time: string) => string;
+  readonly speak: (word: string) => string;
   /** Loại từ ít gặp thì không ghi nhãn. */
   readonly kinds: Readonly<Record<string, string>>;
 }
@@ -32,6 +33,7 @@ export const VI_WORD_MESSAGES: WordMessages = {
   close: 'Đóng nghĩa của từ',
   source: 'Nguồn: Wiktionary',
   replay: (time) => `Nghe lại từ ${time}`,
+  speak: (word) => `Nghe phát âm ${word}`,
   kinds: {
     noun: 'danh từ',
     verb: 'động từ',
@@ -61,6 +63,7 @@ export const EN_WORD_MESSAGES: WordMessages = {
   close: 'Close the meaning',
   source: 'Source: Wiktionary',
   replay: (time) => `Replay from ${time}`,
+  speak: (word) => `Hear ${word}`,
   kinds: {
     noun: 'noun',
     verb: 'verb',

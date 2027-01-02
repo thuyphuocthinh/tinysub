@@ -16,6 +16,8 @@
 9. **Kho từ** ở `chrome.storage.local`, tách khỏi lịch sử phiên, nên xóa phiên không mất từ. Mỗi mục giữ từ, nghĩa trong câu, câu gốc, câu dịch, tên video, mốc giờ.
 10. **Xem lại** ở phần "Từ đã lưu" trong tab Phiên trước, không thêm tab thứ tư vì Side Panel hẹp 320px không đủ chỗ.
 11. **Tải về** dùng lại cách làm của trang ôn: một tệp HTML mở bằng trình duyệt, và một tệp CSV để nhập vào ứng dụng học thẻ.
+12. **Phát âm** bằng giọng có sẵn của máy (Web Speech), chỉ chọn giọng báo là chạy trên máy. Không thêm quyền, không thêm tệp âm thanh.
+13. **Tệp Anki** là tệp văn bản có dòng chỉ dẫn cho Anki 2.1.54 trở lên: cột, bộ thẻ, và thẻ phát âm nằm ngay trong mặt trước. Thử bằng thư viện Anki 26.11: có dòng `#columns` thì mặt sau bị trống, nên không ghi dòng đó.
 
 ## Alternatives
 

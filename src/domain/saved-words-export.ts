@@ -12,12 +12,16 @@ export interface SavedWordLabels {
   readonly translation: string;
   readonly video: string;
   readonly source: string;
+  /** Ghi nguồn ngắn, đi kèm từng thẻ. */
+  readonly credit: string;
 }
 
 /** Excel chỉ đọc đúng tiếng Việt khi tệp mở đầu bằng dấu này. */
 const BYTE_ORDER_MARK = '\uFEFF';
 /** Ô mở đầu bằng các dấu này bị Excel coi là công thức và chạy nó. */
 const FORMULA_START = /^[=+\-@\t\r]/;
+/** Anki tự tạo bộ thẻ này khi nhập. */
+const ANKI_DECK = 'TinySub';
 const STYLES = `
 th:first-child { width: 20%; }
 th:nth-child(2) { width: 32%; }
@@ -76,4 +80,33 @@ export function exportWordsToCsv(words: readonly SavedWord[], labels: SavedWordL
     word.examples.map(describeSource).join('\n'),
   ]);
   return BYTE_ORDER_MARK + [header, ...rows].map((row) => `${row.map(buildCsvCell).join(',')}\r\n`).join('');
+}
+
+/** Anki đọc từ bằng giọng của máy khi gặp thẻ này, người dùng không phải sửa mẫu thẻ. */
+function buildAnkiFront({ headword }: SavedWord): string {
+  const word = escapeHtml(headword);
+  return `${word} [anki:tts lang=en_US]${word}[/anki:tts]`;
+}
+
+function buildAnkiBack(word: SavedWord, credit: string): string {
+  const meanings = escapeHtml(listMeanings(word).join('; '));
+  const senses = word.senses.length > 0 && `<small>${word.senses.map(escapeHtml).join('<br>')}<br><i>${escapeHtml(credit)}</i></small>`;
+  const examples = word.examples.map((example) => {
+    const [before, marked, after] = splitAtWord(example);
+    const line = `${escapeHtml(before)}${marked && `<b>${escapeHtml(marked)}</b>`}${escapeHtml(after)}`;
+    return [line, example.translation && `<i>${escapeHtml(example.translation)}</i>`].filter(Boolean).join('<br>');
+  });
+  return [meanings && `<b>${meanings}</b>`, ...examples, senses].filter(Boolean).join('<br><br>');
+}
+
+/**
+ * Nhập vào Anki là dùng được: mặt trước là từ, mặt sau là nghĩa và câu.
+ * Không ghi dòng `#columns`: có nó thì Anki ghép cột theo tên và bỏ trống mặt sau.
+ */
+export function exportWordsToAnki(words: readonly SavedWord[], labels: SavedWordLabels): string {
+  const headers = ['#separator:Tab', '#html:true', '#deck column:3'];
+  const rows = words.map((word) =>
+    [buildAnkiFront(word), buildAnkiBack(word, labels.credit), ANKI_DECK].map((cell) => `"${cell.replaceAll('"', '""')}"`).join('\t'),
+  );
+  return `${[...headers, ...rows].join('\n')}\n`;
 }

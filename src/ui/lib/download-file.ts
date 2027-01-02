@@ -1,4 +1,4 @@
-export function buildFilename(title: string, ext: 'srt' | 'vtt' | 'md' | 'html' | 'csv'): string {
+export function buildFilename(title: string, ext: 'srt' | 'vtt' | 'md' | 'html' | 'csv' | 'txt'): string {
   const slug = title
     .toLowerCase()
     .replace(/[^a-z0-9\u00c0-\u1ef9]+/gi, '-')

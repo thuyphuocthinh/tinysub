@@ -83,6 +83,16 @@ Given có ít nhất một từ đã lưu
 When người dùng bấm tải về
 Then nhận được trang HTML in được, hoặc tệp CSV mở đúng tiếng Việt trong Excel và nhập được vào ứng dụng học thẻ.
 
+### AC-13: Hear a word (Đợt 2)
+Given máy có giọng đọc tiếng Anh cài sẵn
+When người dùng bấm nút loa trong khung nghĩa hoặc ở Từ đã lưu
+Then từ được đọc bằng giọng trên máy, không bao giờ dùng giọng trên mạng và không tự đọc. Máy không có giọng nào thì không hiện nút loa.
+
+### AC-14: Straight into Anki (Đợt 2)
+Given có ít nhất một từ đã lưu
+When người dùng tải tệp Anki rồi nhập vào Anki với loại thẻ Basic
+Then Anki tự tạo bộ thẻ TinySub, mặt trước là từ kèm phát âm, mặt sau là nghĩa và câu ví dụ, không phải sửa mẫu thẻ. Nhập lại lần nữa thì không sinh thẻ trùng.
+
 ## Technical Constraints
 
 - Phần tính toán ở `src/domain` không dùng Chrome API; `src/ui` không gọi `src/extension`.
@@ -95,7 +105,7 @@ Then nhận được trang HTML in được, hoặc tệp CSV mở đúng tiến
 - Tiếng Nhật, Hàn, Trung và các tiếng khác: từ điển gần như không có và dịch hay lạc nghĩa.
 - Cụm từ như "give up": từ điển không có. Nghĩa trong câu có thể vẫn giúp được, nhưng không hứa.
 - Tra từ trên khung phụ đề của video, trong khung Luyện nói và ở câu còn đang nói dở.
-- Phiên âm, đọc mẫu, nhắc ôn hằng ngày, đồng bộ giữa các máy.
+- Phiên âm, nhắc ôn hằng ngày, đồng bộ giữa các máy.
 
 ## Open Questions
 

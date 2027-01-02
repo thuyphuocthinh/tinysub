@@ -4,6 +4,7 @@ import { getMessages, type AppMessages } from '../../domain/i18n';
 import type { AppLocale, TranscriptCue } from '../../domain/tinyasr.types';
 import type { WordSense } from '../../domain/word-lookup';
 import { Button } from '../components/button';
+import { SpeakButton, useCanSpeak } from './speak-button';
 import { useWordPopup } from './use-word-popup';
 import { listSenses, type MeaningState, type OpenWord } from './word-lookup';
 import { WordSaveBar, type WordSaving } from './word-save';
@@ -78,6 +79,7 @@ export function WordMeaning(props: {
   const copy = getMessages(locale).words;
   const popup = useWordPopup(word.piece.start, props.onClose);
   const { entry, meaning } = word;
+  const canSpeak = useCanSpeak();
   const senses = listSenses(word);
   const settled = entry !== undefined && meaning.state !== 'searching';
   const hasMeaning = meaning.state === 'ready' && meaning.text !== null;
@@ -92,10 +94,13 @@ export function WordMeaning(props: {
       aria-label={word.piece.text}
       className="fixed inset-auto m-0 flex flex-col overflow-hidden rounded-xl border border-border-strong bg-surface-elevated p-0 text-ink-primary shadow-lg"
     >
-      <p lang="en" className="m-0 shrink-0 pt-2.5 pr-10 pb-1.5 pl-3 text-[13px] font-bold break-words text-ink-primary">
-        {word.piece.text}
-        {headword && <span className="font-medium text-ink-secondary">{` → ${headword}`}</span>}
-      </p>
+      <div className="flex min-h-9 shrink-0 items-center gap-1 pt-1 pr-10 pl-3">
+        <p lang="en" className="m-0 min-w-0 text-[13px] font-bold break-words text-ink-primary">
+          {word.piece.text}
+          {headword && <span className="font-medium text-ink-secondary">{` → ${headword}`}</span>}
+        </p>
+        {canSpeak && <SpeakButton word={word.piece.text} locale={locale} />}
+      </div>
       <Button variant="ghost" size="icon" className="absolute top-1 right-1" aria-label={copy.close} title={copy.close} onClick={props.onClose}>
         <X className="h-3.5 w-3.5" aria-hidden="true" />
       </Button>

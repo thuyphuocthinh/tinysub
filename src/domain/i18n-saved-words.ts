@@ -24,6 +24,7 @@ export interface SavedWordMessages {
   readonly sheet: string;
   readonly sheetHint: string;
   readonly csvHint: string;
+  readonly ankiHint: string;
   readonly columnWord: string;
   readonly columnMeaning: string;
   readonly columnDictionary: string;
@@ -58,7 +59,8 @@ export const VI_SAVED_WORD_MESSAGES: SavedWordMessages = {
   undo: 'Hoàn tác',
   sheet: 'Tải trang ôn',
   sheetHint: 'Từ, nghĩa và câu chứa từ. Mở bằng trình duyệt và in được',
-  csvHint: 'Mở bằng Excel hoặc nhập vào ứng dụng học thẻ',
+  csvHint: 'Mở bằng Excel',
+  ankiHint: 'Tệp thẻ học cho Anki: có câu ví dụ và phát âm. Trong Anki chọn File, rồi Import',
   columnWord: 'Từ',
   columnMeaning: 'Nghĩa',
   columnDictionary: 'Từ điển (Wiktionary, CC BY-SA 4.0)',
@@ -93,7 +95,8 @@ export const EN_SAVED_WORD_MESSAGES: SavedWordMessages = {
   undo: 'Undo',
   sheet: 'Download study sheet',
   sheetHint: 'Words, meanings and the lines they came from. Opens in any browser and prints well',
-  csvHint: 'Open in Excel or import into a flashcard app',
+  csvHint: 'Open in Excel',
+  ankiHint: 'Flashcards for Anki, with example lines and pronunciation. In Anki choose File, then Import',
   columnWord: 'Word',
   columnMeaning: 'Meaning',
   columnDictionary: 'Dictionary (Wiktionary, CC BY-SA 4.0)',
