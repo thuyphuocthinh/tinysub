@@ -55,6 +55,30 @@ describe('domain/file-cue-builder', () => {
     }
   });
 
+  it('splits a long sentence evenly instead of leaving a word or two behind', () => {
+    const text = 'which was to foreigners after a glowing account of its splendours recorded there by Lord Byron.';
+    const words = text.split(' ').map((word, at) => ({ text: word, start: at * 0.35, end: at * 0.35 + 0.34 }));
+    const cues = buildCuesFromTimedWords(words);
+    expect(cues.map((cue) => cue.text).join(' ')).toBe(text);
+    expect(cues).toHaveLength(2);
+    for (const cue of cues) expect(cue.text.length).toBeGreaterThan(30);
+  });
+
+  it('prefers to split after a comma', () => {
+    const text = 'The hospital has followed protocol for infection control, including separating the patient from others to be safe.';
+    const words = text.split(' ').map((word, at) => ({ text: word, start: at * 0.4, end: at * 0.4 + 0.39 }));
+    expect(buildCuesFromTimedWords(words)[0]?.text).toBe('The hospital has followed protocol for infection control,');
+  });
+
+  it('keeps a very short line on screen long enough to read, without covering the next one', () => {
+    const cues = buildCuesFromTimedWords([
+      { text: 'Yes', start: 1, end: 1.2 },
+      { text: '\n' },
+      { text: 'No', start: 1.6, end: 1.8 },
+    ]);
+    expect(cues.map((cue) => [cue.startSec, cue.endSec])).toEqual([[1, 1.6], [1.6, 2.433]]);
+  });
+
   it('edits original and translated cue text immutably (TC-F3)', () => {
     const cues = buildCuesFromTimedWords([
       { text: 'Helo', start: 0, end: 0.5 },

@@ -196,7 +196,7 @@ export type RuntimeMessage =
       readonly target: 'background';
       readonly type: 'START_TAB_SUBTITLES';
       readonly tabId: number;
-      readonly lang: TinyAsrInputLanguage;
+      readonly lang?: TinyAsrInputLanguage;
       readonly translateTo?: TranslationTargetLanguage;
       readonly translationMode?: TranslationMode;
       readonly title?: string;
@@ -205,7 +205,6 @@ export type RuntimeMessage =
   | { readonly target: 'background'; readonly type: 'UPDATE_SETTINGS'; readonly settings: TinySubSettings }
   | { readonly target: 'background'; readonly type: 'SET_SESSION_LANGUAGE'; readonly lang: TinyAsrInputLanguage }
   | { readonly target: 'background'; readonly type: 'RETRY_TRANSLATION' }
-  | { readonly target: 'background'; readonly type: 'SEEK_TAB_VIDEO'; readonly tabId: number; readonly seconds: number }
   | { readonly target: 'background'; readonly type: 'FIND_BLOCKED_PLAYER'; readonly tabId: number }
   | { readonly target: 'background'; readonly type: 'FIND_PLAYER_FRAME'; readonly tabId: number }
   | { readonly target: 'background'; readonly type: 'TOGGLE_CUE_BOOKMARK'; readonly cueId: string }
@@ -232,6 +231,7 @@ export type RuntimeMessage =
   | ({ readonly target: 'offscreen'; readonly type: 'OFFSCREEN_PREPARE_PACK' } & PackRequest)
   | { readonly target: 'background'; readonly type: 'OPEN_OFFSCREEN' }
   | { readonly target: 'offscreen'; readonly type: 'OFFSCREEN_SET_LANGUAGE'; readonly lang: TinyAsrInputLanguage }
+  | { readonly target: 'offscreen'; readonly type: 'OFFSCREEN_NEW_VIDEO' }
   | { readonly target: 'offscreen'; readonly type: 'OFFSCREEN_STOP' }
   | {
       readonly target: 'background';
@@ -263,7 +263,6 @@ export type RuntimeMessage =
     }
   | { readonly target: 'overlay'; readonly type: 'OVERLAY_HIDE' }
   | { readonly target: 'overlay'; readonly type: 'OVERLAY_GET_VIDEO_TIMES'; readonly moments: readonly number[] }
-  | { readonly target: 'overlay'; readonly type: 'OVERLAY_SEEK'; readonly seconds: number }
   | { readonly target: 'overlay'; readonly type: 'OVERLAY_TOAST'; readonly message: string; readonly durationMs?: number }
   | {
       readonly target: 'sidepanel';

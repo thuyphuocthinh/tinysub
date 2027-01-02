@@ -10,6 +10,8 @@ export const MAX_HISTORY_SESSIONS = 10;
 const IGNORED_URL_PARAMS = ['t', 'start', 'time_continue', 'si', 'pp'] as const;
 const REPLAY_OVERLAP_RATIO = 0.5;
 const REPLAY_TEXT_RATIO = 0.5;
+const HEARD_TIME_RATIO = 0.7;
+const HEARD_TEXT_RATIO = 0.6;
 /** Ngắn hơn mức này so với mục cũ thì chỉ là nghe lại một phần của mục đó. */
 const PARTIAL_REPLAY_RATIO = 0.75;
 /** Chữ viết không dùng khoảng trắng được so theo từng ký tự, còn lại so theo từ. */
@@ -62,12 +64,23 @@ export function toVideoUrl(videoKey: string | null): string | null {
   }
 }
 
-/** Bù trường còn thiếu của bản ghi do phiên bản cũ lưu. */
+/** Bản đến 0.3.6 có thể lưu nhiều câu chung một mã, khiến Side Panel không gỡ được câu cũ. */
+function withUniqueIds(cues: readonly TranscriptCue[]): readonly TranscriptCue[] {
+  const used = new Set<string>();
+  return cues.map((cue) => {
+    let id = cue.id;
+    for (let copy = 2; used.has(id); copy += 1) id = `${cue.id}-${copy}`;
+    used.add(id);
+    return id === cue.id ? cue : { ...cue, id };
+  });
+}
+
+/** Bù trường còn thiếu và sửa mã trùng của bản ghi do phiên bản cũ lưu. */
 export function normalizeRecord(value: unknown): SessionTranscriptRecord {
   if (typeof value !== 'object' || value === null) return EMPTY_SESSION_TRANSCRIPT;
   const candidate = value as Partial<SessionTranscriptRecord>;
   if (!Array.isArray(candidate.cues)) return EMPTY_SESSION_TRANSCRIPT;
-  return { ...EMPTY_SESSION_TRANSCRIPT, ...candidate };
+  return { ...EMPTY_SESSION_TRANSCRIPT, ...candidate, cues: withUniqueIds(candidate.cues) };
 }
 
 export function normalizeHistory(value: unknown): readonly SessionTranscriptRecord[] {
@@ -135,6 +148,25 @@ function isReplayOf(old: TranscriptCue, latest: TranscriptCue): boolean {
   const latestTokens = new Set(tokenize(latest.text));
   const shared = oldTokens.filter((token) => latestTokens.has(token)).length;
   return shared / oldTokens.length >= REPLAY_TEXT_RATIO;
+}
+
+type HeardSpan = Pick<TranscriptCue, 'text' | 'startSec' | 'endSec' | 'seekable'>;
+
+/**
+ * Đoạn video này đã có trong lịch sử thì không ghi thêm. Câu có thể bị ngắt khác lần trước nên so với
+ * tất cả câu cũ nằm trong khoảng đó. Phải giống cả chữ vì quảng cáo giữa video cũng chạy từ giây 0.
+ */
+export function isAlreadyHeard(cues: readonly TranscriptCue[], incoming: HeardSpan): boolean {
+  const { text, startSec, endSec, seekable } = incoming;
+  const tokens = tokenize(text);
+  if (!seekable || tokens.length === 0) return false;
+  const overlapOf = (cue: TranscriptCue): number =>
+    Math.min(cue.endSec, endSec) - Math.max(cue.startSec, startSec);
+  const nearby = cues.filter((cue) => cue.seekable && overlapOf(cue) > 0);
+  const coveredSec = nearby.reduce((sum, cue) => sum + overlapOf(cue), 0);
+  if (coveredSec < (endSec - startSec) * HEARD_TIME_RATIO) return false;
+  const known = new Set(nearby.flatMap((cue) => tokenize(cue.text)));
+  return tokens.filter((token) => known.has(token)).length >= tokens.length * HEARD_TEXT_RATIO;
 }
 
 /** Nghe lại một phần của mục dài: mục cũ đầy đủ hơn nên không được thay. */

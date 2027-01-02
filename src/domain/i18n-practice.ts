@@ -19,6 +19,8 @@ export interface PracticeMessages {
   readonly heardNote: string;
   readonly heardFailed: string;
   readonly leave: string;
+  readonly replaying: (time: string) => string;
+  readonly continueFrom: (time: string) => string;
   readonly previous: string;
   readonly next: string;
   readonly speed: string;
@@ -62,6 +64,8 @@ export const VI_PRACTICE_MESSAGES: PracticeMessages = {
   heardNote: 'Chỉ để tham khảo: bạn nói đúng thì máy vẫn có lúc nghe nhầm.',
   heardFailed: 'Máy chưa nghe được bản thu này. Hãy thử lại.',
   leave: 'Thoát',
+  replaying: (time) => `Đang nghe lại câu ở ${time}`,
+  continueFrom: (time) => `Tiếp tục từ ${time}`,
   previous: 'Câu trước',
   next: 'Câu sau',
   speed: 'Tốc độ',
@@ -110,6 +114,8 @@ export const EN_PRACTICE_MESSAGES: PracticeMessages = {
   heardNote: 'For reference only: the app can mishear you even when you say it right.',
   heardFailed: 'The app could not read this recording. Try again.',
   leave: 'Exit',
+  replaying: (time) => `Replaying the line at ${time}`,
+  continueFrom: (time) => `Continue from ${time}`,
   previous: 'Previous line',
   next: 'Next line',
   speed: 'Speed',

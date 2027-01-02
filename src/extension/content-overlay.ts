@@ -1,5 +1,4 @@
 import { detectDefaultLocale, getMessages } from '../domain/i18n';
-import { formatDisplayTimestamp } from '../domain/subtitle-exporter';
 import type {
   AppLocale,
   RuntimeMessage,
@@ -134,15 +133,6 @@ class SubtitleOverlayController {
       this.idle.restart();
       this.renderPayload(this.lastPayload);
     } else if (this.lastStatus) this.renderStatus(this.lastStatus, this.hintShown);
-  }
-
-  seekTo(seconds: number): boolean {
-    const media = findActiveMedia();
-    if (!media) return false;
-    const clamped = Math.max(0, seconds);
-    media.currentTime = clamped;
-    this.showToast(getMessages(this.locale).overlay.jumpedTo(formatDisplayTimestamp(clamped)));
-    return true;
   }
 
   showToast(message: string, durationMs = TOAST_DURATION_MS): void {
@@ -325,9 +315,6 @@ if (!typedWindow.__TINYSUB_OVERLAY_ACTIVE__) {
     } else if (message.type === 'OVERLAY_HIDE') overlay.hide();
     else if (message.type === 'OVERLAY_GET_VIDEO_TIMES') {
       sendResponse(videoClock.timesAt(message.moments));
-      return false;
-    } else if (message.type === 'OVERLAY_SEEK') {
-      sendResponse({ ok: overlay.seekTo(message.seconds) });
       return false;
     } else if (message.type === 'OVERLAY_TOAST') {
       overlay.showToast(message.message, message.durationMs);

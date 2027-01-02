@@ -1,6 +1,5 @@
-import { getMessages, resolveLocale } from '../domain/i18n';
+import { resolveLocale } from '../domain/i18n';
 import { SessionError } from '../domain/session-error';
-import { formatDisplayTimestamp } from '../domain/subtitle-exporter';
 import {
   DEFAULT_SETTINGS,
   isRunningStatus,
@@ -15,7 +14,7 @@ import {
   resolveTranslationMode,
 } from '../domain/translation-policy';
 import type { VideoTimes } from '../domain/video-timeline';
-import { injectPlayerBridge, queryFrameVideoTimes, seekFrameVideo } from './player-frames';
+import { injectPlayerBridge, queryFrameVideoTimes } from './player-frames';
 
 const OFFSCREEN_PATH = 'offscreen.html';
 const SETTINGS_STORAGE_KEY = 'tinysub_settings';
@@ -116,28 +115,6 @@ export async function queryTabVideoTimes(
     console.warn('TinySub video time fallback:', error);
   }
   return queryFrameVideoTimes(tabId, moments);
-}
-
-async function seekEmbeddedVideo(tabId: number, seconds: number): Promise<boolean> {
-  if (!(await seekFrameVideo(tabId, seconds))) return false;
-  const { overlay } = getMessages((await loadSavedSettings()).locale);
-  const message = overlay.jumpedTo(formatDisplayTimestamp(seconds));
-  await sendToOverlay(tabId, { target: 'overlay', type: 'OVERLAY_TOAST', message });
-  return true;
-}
-
-export async function seekTabVideo(tabId: number, seconds: number): Promise<{ readonly ok: boolean }> {
-  try {
-    const response = (await chrome.tabs.sendMessage(tabId, {
-      target: 'overlay',
-      type: 'OVERLAY_SEEK',
-      seconds,
-    } satisfies RuntimeMessage)) as { ok?: boolean } | undefined;
-    return { ok: response?.ok === true || (await seekEmbeddedVideo(tabId, seconds)) };
-  } catch (error: unknown) {
-    console.warn('TinySub seek failed:', error);
-    return { ok: false };
-  }
 }
 
 export async function sendToSidePanel(

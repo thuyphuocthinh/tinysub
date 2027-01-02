@@ -1,337 +1,288 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+} from 'react';
 import {
   updateCueText,
   updateCueTranslationText,
   validateStudioFile,
   type StudioFileValidationError,
 } from '../../../domain/file-cue-builder';
-import { getMessages, type AppMessages } from '../../../domain/i18n';
+import { getMessages } from '../../../domain/i18n';
+import {
+  isSameFile,
+  removeTranslations,
+  type StudioDraft,
+  type StudioOptions,
+  type StudioSource,
+} from '../../../domain/studio-draft';
 import {
   DEFAULT_SETTINGS,
   type AppLocale,
   type TinyAsrInputLanguage,
-  type TinyAsrLanguageCode,
-  type TranscriptCue,
-  type TranslationMode,
-  type TranslationState,
-  type TranslationTargetLanguage,
 } from '../../../domain/tinyasr.types';
-import { AudioDecodeError } from '../../../engine/audio-file-decoder';
-import {
-  transcribeLocalMediaFile,
-  translateStudioCuesBatch,
-  type FileJobProgress,
-} from '../../../engine/file-transcriber.client';
-import { prepareTranslationPack } from '../../../engine/translator.service';
-
-export type StudioPhase = 'idle' | 'processing' | 'ready' | 'error';
+import { readSavedSettings } from '../../lib/saved-settings';
+import { EMPTY_JOB, runTranscription, runTranslation, type StudioJob } from './studio-job';
+import { readStudioDraft, removeStudioDraft, useStudioDraftSaving } from './use-studio-draft';
 
 const VIDEO_EXTENSIONS = ['.mp4', '.webm', '.mov', '.mkv'] as const;
 
-interface StudioJobState {
-  readonly phase: StudioPhase;
-  readonly progress: FileJobProgress | null;
-  readonly detectedLang: TinyAsrLanguageCode | null;
-  readonly translationState: TranslationState;
-  readonly cues: readonly TranscriptCue[];
-  readonly speedLabel: string | null;
-  readonly errorMessage: string | null;
-  readonly noticeMessage: string | null;
-}
-
-const INITIAL_JOB_STATE: StudioJobState = {
-  phase: 'idle',
-  progress: null,
-  detectedLang: null,
-  translationState: 'off',
-  cues: [],
-  speedLabel: null,
-  errorMessage: null,
-  noticeMessage: null,
+const INITIAL_OPTIONS: StudioOptions = {
+  lang: 'auto',
+  translateTo: 'off',
+  translationMode: DEFAULT_SETTINGS.translationMode,
 };
 
-function isVideoFile(file: File): boolean {
-  if (file.type.toLowerCase().startsWith('video/')) return true;
-  const lower = file.name.toLowerCase();
-  return VIDEO_EXTENSIONS.some((ext) => lower.endsWith(ext));
+type TranslationPatch = Partial<Pick<StudioOptions, 'translateTo' | 'translationMode'>>;
+
+export interface FileStudio {
+  readonly source: StudioSource | null;
+  /** `null` khi phụ đề được khôi phục mà chưa chọn lại tệp: vẫn sửa, dịch, tải về được nhưng chưa nghe được. */
+  readonly mediaUrl: string | null;
+  readonly options: StudioOptions;
+  readonly job: StudioJob;
+  readonly mediaRef: RefObject<HTMLMediaElement | null>;
+  readonly needsConfirm: boolean;
+  readonly confirm: () => void;
+  readonly keepEdits: () => void;
+  readonly setLang: (lang: TinyAsrInputLanguage) => void;
+  readonly changeTranslation: (patch: TranslationPatch) => void;
+  readonly selectFile: (picked: File) => void;
+  readonly resetFile: () => void;
+  readonly transcribe: () => void;
+  readonly translateExisting: () => void;
+  readonly cancel: () => void;
+  readonly playFrom: (seconds: number) => void;
+  readonly editCue: (cueId: string, text: string, translated?: string) => void;
+  readonly dismissNotice: () => void;
 }
 
-function mapValidationError(reason: StudioFileValidationError, copy: AppMessages['studio']): string {
+function toSource(file: File): StudioSource {
+  const lower = file.name.toLowerCase();
+  const isVideo =
+    file.type.toLowerCase().startsWith('video/') || VIDEO_EXTENSIONS.some((ext) => lower.endsWith(ext));
+  return { name: file.name, size: file.size, lastModified: file.lastModified, isVideo };
+}
+
+function describeInvalidFile(reason: StudioFileValidationError, locale: AppLocale): string {
+  const copy = getMessages(locale).studio;
   if (reason === 'empty_file') return copy.errorEmptyFile;
   if (reason === 'file_too_large') return copy.errorFileTooLarge;
   return copy.errorUnsupportedFormat;
 }
 
-function mapJobError(error: unknown, copy: AppMessages['studio']): string {
-  if (error instanceof AudioDecodeError) {
-    return error.code === 'empty_audio' ? copy.errorEmptyAudio : copy.errorDecodeFailed;
-  }
-  return copy.errorGeneric;
+function useObjectUrl(file: File | null): string | null {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!file) return undefined;
+    const next = URL.createObjectURL(file);
+    setUrl(next);
+    return () => {
+      URL.revokeObjectURL(next);
+      setUrl(null);
+    };
+  }, [file]);
+  return url;
 }
 
-function formatSpeedMultiplier(durationSec: number, elapsedSec: number): string {
-  if (durationSec <= 0 || elapsedSec <= 0) return `${elapsedSec.toFixed(1)}s`;
-  const ratio = durationSec / elapsedSec;
-  if (ratio >= 1.5) return `${Math.round(ratio)}× · ${elapsedSec.toFixed(1)}s`;
-  return `${elapsedSec.toFixed(1)}s`;
+function editJob(job: StudioJob, cueId: string, text: string, translated?: string): StudioJob {
+  const before = job.cues.find((cue) => cue.id === cueId);
+  if (!before) return job;
+  const withText = updateCueText(job.cues, cueId, text);
+  const cues = translated === undefined ? withText : updateCueTranslationText(withText, cueId, translated);
+  const after = cues.find((cue) => cue.id === cueId);
+  const edits = {
+    text: job.edits.text || after?.text !== before.text,
+    translation: job.edits.translation || after?.translatedText !== before.translatedText,
+  };
+  return { ...job, cues, edits };
 }
 
-export interface FileStudioState {
-  readonly file: File | null;
-  readonly mediaUrl: string | null;
-  readonly isVideo: boolean;
-  readonly lang: TinyAsrInputLanguage;
-  readonly detectedLang: TinyAsrLanguageCode | null;
-  readonly translateTo: TranslationTargetLanguage;
-  readonly translationMode: TranslationMode;
-  readonly translationState: TranslationState;
-  readonly phase: StudioPhase;
-  readonly progress: FileJobProgress | null;
-  readonly cues: readonly TranscriptCue[];
-  readonly speedLabel: string | null;
-  readonly errorMessage: string | null;
-  readonly noticeMessage: string | null;
-  readonly currentTime: number;
-  readonly mediaRef: RefObject<HTMLMediaElement | null>;
-  readonly setLang: (lang: TinyAsrInputLanguage) => void;
-  readonly setTranslateTo: (target: TranslationTargetLanguage) => void;
-  readonly setTranslationMode: (mode: TranslationMode) => void;
-  readonly selectFile: (picked: File) => void;
-  readonly resetFile: () => void;
-  readonly startTranscription: () => Promise<void>;
-  readonly downloadAndTranslateExisting: () => Promise<void>;
-  readonly retranslateWithMode: (mode: TranslationMode) => Promise<void>;
-  readonly cancelTranscription: () => void;
-  readonly playFrom: (seconds: number) => void;
-  readonly syncMediaTime: (seconds: number) => void;
-  readonly editCue: (cueId: string, nextText: string, nextTranslated?: string) => void;
-  readonly dismissNotice: () => void;
+interface JobRunner {
+  readonly job: StudioJob;
+  readonly patch: (change: (job: StudioJob) => Partial<StudioJob>) => void;
+  /** Hủy việc đang chạy và trả về đồ nghề cho việc mới; việc cũ không còn ghi đè được nữa. */
+  readonly begin: () => Pick<Parameters<typeof runTranscription>[1], 'signal' | 'update'>;
+  readonly cancel: () => void;
 }
 
-function useStudioMediaSelection(params: {
-  readonly locale: AppLocale;
-  readonly abortRef: RefObject<AbortController | null>;
-  readonly onResetJob: (errorMessage?: string) => void;
-}) {
-  const { locale, abortRef, onResetJob } = params;
-  const [file, setFile] = useState<File | null>(null);
-  const [mediaUrl, setMediaUrl] = useState<string | null>(null);
-  const urlRef = useRef<string | null>(null);
-  urlRef.current = mediaUrl;
+function useJobRunner(): JobRunner {
+  const [job, setJob] = useState<StudioJob>(EMPTY_JOB);
+  const running = useRef<AbortController | null>(null);
+  useEffect(() => () => running.current?.abort(), []);
 
-  useEffect(() => () => { if (urlRef.current) URL.revokeObjectURL(urlRef.current); }, []);
-
-  const replaceMediaUrl = useCallback((nextUrl: string | null) => {
-    if (urlRef.current) URL.revokeObjectURL(urlRef.current);
-    urlRef.current = nextUrl;
-    setMediaUrl(nextUrl);
-  }, []);
-
-  const selectFile = useCallback((picked: File): void => {
-    const check = validateStudioFile(picked.name, picked.type, picked.size);
-    if (!check.ok) {
-      onResetJob(mapValidationError(check.reason, getMessages(locale).studio));
-      return;
-    }
-    abortRef.current?.abort();
-    replaceMediaUrl(URL.createObjectURL(picked));
-    setFile(picked);
-    onResetJob();
-  }, [locale, abortRef, replaceMediaUrl, onResetJob]);
-
-  const resetFile = useCallback((): void => {
-    abortRef.current?.abort();
-    replaceMediaUrl(null);
-    setFile(null);
-    onResetJob();
-  }, [abortRef, replaceMediaUrl, onResetJob]);
-
-  return { file, mediaUrl, selectFile, resetFile };
-}
-
-async function executeStudioJob(params: {
-  readonly file: File;
-  readonly lang: TinyAsrInputLanguage;
-  readonly translateTo: TranslationTargetLanguage;
-  readonly translationMode: TranslationMode;
-  readonly locale: AppLocale;
-  readonly abortRef: RefObject<AbortController | null>;
-  readonly setJob: (updater: (cur: StudioJobState) => StudioJobState) => void;
-}): Promise<void> {
-  const { file, lang, translateTo, translationMode, locale, abortRef, setJob } = params;
-  abortRef.current?.abort();
-  const controller = new AbortController();
-  abortRef.current = controller;
-
-  setJob(() => ({
-    ...INITIAL_JOB_STATE,
-    phase: 'processing',
-    detectedLang: lang === 'auto' ? null : lang,
-    progress: { stage: 'decoding', percent: 0 },
-  }));
-
-  if (lang !== 'auto' && translateTo !== 'off') {
-    await prepareTranslationPack(lang, translateTo, { mode: translationMode });
-  }
-
-  try {
-    const result = await transcribeLocalMediaFile({
-      file, lang, translateTo, translationMode, signal: controller.signal,
-      onProgress: (progress) => setJob((cur) => ({ ...cur, progress })),
-      onDetectedLang: (detectedLang) => setJob((cur) => ({ ...cur, detectedLang })),
-      onCuesUpdate: (cues) => setJob((cur) => ({ ...cur, cues })),
-    });
-    if (controller.signal.aborted) return;
-    setJob((cur) => ({
-      ...cur,
-      phase: 'ready',
-      progress: null,
-      cues: result.cues,
-      translationState: result.translationState,
-      speedLabel: formatSpeedMultiplier(result.durationSec, result.elapsedSec),
-      noticeMessage:
-        result.translationState === 'unavailable' ? getMessages(locale).popup.translationUnavailable : null,
-    }));
-  } catch (error: unknown) {
-    if (controller.signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) {
-      setJob((cur) => ({ ...cur, phase: 'idle', progress: null }));
-      return;
-    }
-    setJob((cur) => ({ ...cur, phase: 'error', progress: null, errorMessage: mapJobError(error, getMessages(locale).studio) }));
-  } finally {
-    if (abortRef.current === controller) abortRef.current = null;
-  }
-}
-
-async function executeExistingCueTranslation(params: {
-  readonly cues: readonly TranscriptCue[];
-  readonly sourceLang: TinyAsrLanguageCode;
-  readonly targetLang: TranslationTargetLanguage;
-  readonly mode: TranslationMode;
-  readonly locale: AppLocale;
-  readonly abortRef: RefObject<AbortController | null>;
-  readonly setJob: (updater: (cur: StudioJobState) => StudioJobState) => void;
-}): Promise<void> {
-  const { cues, sourceLang, targetLang, mode, locale, abortRef, setJob } = params;
-  abortRef.current?.abort();
-  const controller = new AbortController();
-  abortRef.current = controller;
-
-  setJob((cur) => ({
-    ...cur,
-    phase: 'processing',
-    noticeMessage: null,
-    progress: { stage: 'translating', percent: 0, translatedDone: 0, translatedTotal: cues.length },
-  }));
-
-  try {
-    const prepState = await prepareTranslationPack(sourceLang, targetLang, { mode });
-    if (controller.signal.aborted) return;
-    if (prepState !== 'ready') {
-      setJob((cur) => ({
-        ...cur,
-        phase: 'ready',
-        progress: null,
-        translationState: 'unavailable',
-        noticeMessage: getMessages(locale).popup.translationUnavailable,
-      }));
-      return;
-    }
-    const res = await translateStudioCuesBatch({
-      cues, sourceLang, targetLang, mode, signal: controller.signal,
-      onProgress: (progress) => setJob((cur) => ({ ...cur, progress })),
-      onCuesUpdate: (next) => setJob((cur) => ({ ...cur, cues: next })),
-    });
-    if (controller.signal.aborted) return;
-    setJob((cur) => ({ ...cur, phase: 'ready', progress: null, cues: res.cues, translationState: res.state }));
-  } catch (error: unknown) {
-    if (controller.signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) {
-      setJob((cur) => ({ ...cur, phase: 'ready', progress: null }));
-      return;
-    }
-    setJob((cur) => ({ ...cur, phase: 'ready', progress: null, noticeMessage: getMessages(locale).popup.translationUnavailable }));
-  } finally {
-    if (abortRef.current === controller) abortRef.current = null;
-  }
-}
-
-function seekAndPlayMedia(mediaRef: RefObject<HTMLMediaElement | null>, seconds: number): void {
-  const media = mediaRef.current;
-  if (!media) return;
-  media.currentTime = Math.max(0, seconds);
-  void media.play().catch((err: unknown) => console.warn('TinySub studio playback skipped:', err));
-}
-
-function applyCueEdit(
-  cues: readonly TranscriptCue[],
-  cueId: string,
-  nextText: string,
-  nextTranslated?: string,
-): readonly TranscriptCue[] {
-  const withText = updateCueText(cues, cueId, nextText);
-  return nextTranslated === undefined ? withText : updateCueTranslationText(withText, cueId, nextTranslated);
-}
-
-function canRetranslateJob(job: StudioJobState, targetLang: TranslationTargetLanguage): boolean {
-  return (
-    job.phase !== 'processing' &&
-    job.detectedLang !== null &&
-    targetLang !== 'off' &&
-    targetLang !== job.detectedLang &&
-    job.cues.length > 0
+  const patch = useCallback(
+    (change: (job: StudioJob) => Partial<StudioJob>): void => setJob((cur) => ({ ...cur, ...change(cur) })),
+    [],
   );
+  const begin: JobRunner['begin'] = () => {
+    running.current?.abort();
+    const controller = new AbortController();
+    running.current = controller;
+    const { signal } = controller;
+    return { signal, update: (change) => !signal.aborted && patch(change) };
+  };
+  const cancel = (): void => {
+    running.current?.abort();
+    // Đã nhận diện xong, chỉ dừng phần dịch thì phụ đề vẫn dùng được.
+    patch(({ progress }) => ({ progress: null, phase: progress?.stage === 'translating' ? 'ready' : 'idle' }));
+  };
+  return { job, patch, begin, cancel };
 }
 
-export function useFileStudio(locale: AppLocale): FileStudioState {
-  const [lang, setLang] = useState<TinyAsrInputLanguage>('auto');
-  const [translateTo, setTranslateTo] = useState<TranslationTargetLanguage>('off');
-  const [translationMode, setTranslationMode] = useState<TranslationMode>(DEFAULT_SETTINGS.translationMode);
-  const [job, setJob] = useState<StudioJobState>(INITIAL_JOB_STATE);
-  const [currentTime, setCurrentTime] = useState(0);
-  const mediaRef = useRef<HTMLMediaElement | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
-  useEffect(() => () => abortRef.current?.abort(), []);
+function toDraft(source: StudioSource | null, options: StudioOptions, job: StudioJob): StudioDraft | null {
+  const { phase, detectedLang, translationState, cues, edits } = job;
+  if (!source || !detectedLang || phase !== 'ready' || cues.length === 0) return null;
+  return { source, options, detectedLang, translationState, cues, edits };
+}
 
-  const handleMediaReset = useCallback((errorMessage?: string): void => {
-    if (errorMessage) {
-      setJob((cur) => ({ ...cur, errorMessage }));
+interface ConfirmGate {
+  readonly needsConfirm: boolean;
+  readonly confirm: () => void;
+  readonly keepEdits: () => void;
+  /** Sắp ghi đè lên câu người dùng đã sửa thì hỏi trước. */
+  readonly guard: (overwrites: boolean, action: () => void) => void;
+}
+
+function useConfirmGate(): ConfirmGate {
+  const [pending, setPending] = useState<(() => void) | null>(null);
+  return {
+    needsConfirm: pending !== null,
+    confirm: () => {
+      setPending(null);
+      pending?.();
+    },
+    keepEdits: () => setPending(null),
+    guard: (overwrites, action) => {
+      if (overwrites) setPending(() => action);
+      else action();
+    },
+  };
+}
+
+interface StudioState extends JobRunner {
+  readonly source: StudioSource | null;
+  readonly file: File | null;
+  readonly options: StudioOptions;
+  readonly setOptions: Dispatch<SetStateAction<StudioOptions>>;
+  /** Chọn lại đúng tệp của phụ đề đang có: giữ nguyên phụ đề, chỉ nối lại âm thanh. */
+  readonly attachFile: (file: File) => void;
+  readonly open: (next: File | null) => void;
+}
+
+/** Tệp, lựa chọn và phụ đề đang làm; tự khôi phục và tự lưu bản nháp. */
+function useStudioState(): StudioState {
+  const [source, setSource] = useState<StudioSource | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [options, setOptions] = useState<StudioOptions>(INITIAL_OPTIONS);
+  const runner = useJobRunner();
+  const { job, patch, begin } = runner;
+  useStudioDraftSaving(useMemo(() => toDraft(source, options, job), [source, options, job]));
+
+  useEffect(() => {
+    void Promise.all([readSavedSettings(), readStudioDraft()]).then(([saved, draft]) => {
+      const { translateTo, translationMode } = saved;
+      setOptions(draft?.options ?? { lang: 'auto', translateTo, translationMode });
+      if (!draft) return;
+      const { detectedLang, translationState, cues, edits } = draft;
+      setSource(draft.source);
+      patch(() => ({ phase: 'ready', detectedLang, translationState, cues, edits }));
+    });
+  }, [patch]);
+
+  const open = (next: File | null): void => {
+    begin();
+    setFile(next);
+    setSource(next && toSource(next));
+    patch(() => EMPTY_JOB);
+  };
+  const attachFile = (picked: File): void => {
+    setFile(picked);
+    patch(() => ({ errorMessage: null }));
+  };
+  return { ...runner, source, file, options, setOptions, open, attachFile };
+}
+
+type StudioActions = Pick<
+  FileStudio,
+  'changeTranslation' | 'selectFile' | 'resetFile' | 'transcribe' | 'translateExisting'
+>;
+
+function createStudioActions(state: StudioState, guard: ConfirmGate['guard'], locale: AppLocale): StudioActions {
+  const { source, file, options, setOptions, job, patch, begin, open } = state;
+  const hasEdits = job.edits.text || job.edits.translation;
+
+  const translateWith = (next: StudioOptions): void => {
+    setOptions(next);
+    const { detectedLang } = job;
+    if (!detectedLang) return;
+    const cues = next.translateTo === options.translateTo ? job.cues : removeTranslations(job.cues);
+    if (next.translateTo === 'off' || next.translateTo === detectedLang) {
+      patch(() => ({ cues, translationState: 'off', edits: { ...job.edits, translation: false } }));
       return;
     }
-    setJob(INITIAL_JOB_STATE);
-    setCurrentTime(0);
-  }, []);
-
-  const { file, mediaUrl, selectFile, resetFile } = useStudioMediaSelection({
-    locale, abortRef, onResetJob: handleMediaReset,
-  });
-
-  const startTranscription = useCallback(async (): Promise<void> => {
-    if (file && job.phase !== 'processing') {
-      await executeStudioJob({ file, lang, translateTo, translationMode, locale, abortRef, setJob });
-    }
-  }, [file, job.phase, lang, translateTo, translationMode, locale]);
-
-  const runExistingTranslation = useCallback(async (mode: TranslationMode): Promise<void> => {
-    if (!canRetranslateJob(job, translateTo) || !job.detectedLang) return;
-    await executeExistingCueTranslation({ cues: job.cues, sourceLang: job.detectedLang, targetLang: translateTo, mode, locale, abortRef, setJob });
-  }, [job, translateTo, locale]);
-
-  const retranslateWithMode = useCallback(async (nextMode: TranslationMode): Promise<void> => {
-    setTranslationMode(nextMode);
-    if (nextMode === translationMode && job.translationState === 'ready') return;
-    await runExistingTranslation(nextMode);
-  }, [translationMode, job.translationState, runExistingTranslation]);
+    void runTranslation(cues, detectedLang, { options: next, locale, ...begin() });
+  };
 
   return {
-    file, mediaUrl, isVideo: file ? isVideoFile(file) : false,
-    lang, translateTo, translationMode, ...job, currentTime, mediaRef,
-    setLang, setTranslateTo, setTranslationMode, selectFile, resetFile,
-    startTranscription, retranslateWithMode,
-    downloadAndTranslateExisting: () => runExistingTranslation(translationMode),
-    cancelTranscription: () => abortRef.current?.abort(),
-    playFrom: (seconds: number) => seekAndPlayMedia(mediaRef, seconds),
-    syncMediaTime: setCurrentTime,
-    editCue: (id, text, trans) => setJob((cur) => ({ ...cur, cues: applyCueEdit(cur.cues, id, text, trans) })),
-    dismissNotice: () => setJob((cur) => ({ ...cur, noticeMessage: null })),
+    changeTranslation: (change) => {
+      const next = { ...options, ...change };
+      if (job.phase === 'ready') guard(job.edits.translation, () => translateWith(next));
+      else setOptions(next);
+    },
+    selectFile: (picked) => {
+      const check = validateStudioFile(picked.name, picked.type, picked.size);
+      if (!check.ok) patch(() => ({ errorMessage: describeInvalidFile(check.reason, locale) }));
+      else if (source && isSameFile(source, picked) && job.phase === 'ready') state.attachFile(picked);
+      else guard(hasEdits, () => open(picked));
+    },
+    resetFile: () =>
+      guard(hasEdits, () => {
+        open(null);
+        removeStudioDraft();
+      }),
+    transcribe: () => {
+      if (file) guard(hasEdits, () => void runTranscription(file, { options, locale, ...begin() }));
+    },
+    translateExisting: () => guard(job.edits.translation, () => translateWith(options)),
+  };
+}
+
+export function useFileStudio(locale: AppLocale): FileStudio {
+  const state = useStudioState();
+  const { guard, ...gate } = useConfirmGate();
+  const { source, options, setOptions, job, patch, cancel } = state;
+  const mediaRef = useRef<HTMLMediaElement | null>(null);
+
+  const playFrom = useCallback((seconds: number): void => {
+    const media = mediaRef.current;
+    if (!media) return;
+    media.currentTime = Math.max(0, seconds);
+    media.play().catch((error: unknown) => console.warn('TinySub studio playback skipped:', error));
+  }, []);
+  const editCue = useCallback(
+    (cueId: string, text: string, translated?: string): void => patch((cur) => editJob(cur, cueId, text, translated)),
+    [patch],
+  );
+
+  return {
+    ...gate,
+    ...createStudioActions(state, guard, locale),
+    source,
+    mediaUrl: useObjectUrl(state.file),
+    options,
+    job,
+    mediaRef,
+    setLang: (lang) => setOptions((cur) => ({ ...cur, lang })),
+    cancel,
+    playFrom,
+    editCue,
+    dismissNotice: () => patch(() => ({ noticeMessage: null })),
   };
 }

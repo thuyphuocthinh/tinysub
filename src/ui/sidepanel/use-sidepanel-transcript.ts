@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { detectDefaultLocale, getMessages, resolveLocale } from '../../domain/i18n';
+import type { SessionErrorCode } from '../../domain/session-error';
 import {
   DEFAULT_SETTINGS,
   EMPTY_SESSION_TRANSCRIPT,
@@ -13,21 +14,16 @@ import {
   type TabSessionSnapshot,
   type TinyAsrLanguageCode,
   type TinySubSettings,
-  type TranscriptCue,
   type TranslationEngine,
   type TranslationMode,
   type TranslationState,
   type TranslationTargetLanguage,
 } from '../../domain/tinyasr.types';
+import { SETTINGS_STORAGE_KEY, readSavedSettings } from '../lib/saved-settings';
 import { normalizeRecord } from '../../domain/transcript-history';
-import {
-  resolveSubtitleDisplayMode,
-  resolveTranslateTo,
-  resolveTranslationMode,
-} from '../../domain/translation-policy';
+import { resolveSubtitleDisplayMode } from '../../domain/translation-policy';
 import { prepareTranslationPack } from '../../engine/translator.service';
 
-const SETTINGS_STORAGE_KEY = 'tinysub_settings';
 const STATUS_SYNC_MS = 1_000;
 
 interface LivePreviewState {
@@ -67,21 +63,6 @@ async function readStoredTranscript(): Promise<SessionTranscriptRecord> {
   return normalizeRecord(stored[SESSION_TRANSCRIPT_STORAGE_KEY]);
 }
 
-async function readSavedSettings(): Promise<TinySubSettings> {
-  const stored = await chrome.storage.local.get(SETTINGS_STORAGE_KEY);
-  const saved = stored[SETTINGS_STORAGE_KEY] as Partial<TinySubSettings> | undefined;
-  const locale = resolveLocale(saved?.locale);
-  return {
-    locale,
-    lang: saved?.lang ?? DEFAULT_SETTINGS.lang,
-    translateTo: resolveTranslateTo(saved, locale),
-    translationMode: resolveTranslationMode(saved?.translationMode),
-    displayMode: resolveSubtitleDisplayMode(saved?.displayMode),
-    fontSizePx: saved?.fontSizePx ?? DEFAULT_SETTINGS.fontSizePx,
-    backdrop: saved?.backdrop ?? DEFAULT_SETTINGS.backdrop,
-  };
-}
-
 async function persistSettingsPatch(patch: Partial<TinySubSettings>): Promise<void> {
   const saved = await readSavedSettings();
   await sendBackground({
@@ -89,16 +70,6 @@ async function persistSettingsPatch(patch: Partial<TinySubSettings>): Promise<vo
     type: 'UPDATE_SETTINGS',
     settings: { ...saved, ...patch },
   });
-}
-
-async function requestTabSeek(tabId: number, seconds: number): Promise<boolean> {
-  const res = await sendBackground<{ readonly ok: boolean }>({
-    target: 'background',
-    type: 'SEEK_TAB_VIDEO',
-    tabId,
-    seconds,
-  });
-  return res.ok;
 }
 
 function attachTranscriptListeners(
@@ -202,14 +173,15 @@ export interface SidePanelTranscriptState {
   readonly actionError: string | null;
   readonly toggleLocale: () => Promise<void>;
   readonly setDisplayMode: (mode: SubtitleDisplayMode) => Promise<void>;
-  readonly seekToCue: (cue: TranscriptCue) => Promise<void>;
+  readonly reportReplayBlocked: () => void;
+  /** Trạng thái vừa nhận được, khỏi chờ lần hỏi kế tiếp. */
+  readonly syncStatus: (snapshot: TabSessionSnapshot) => void;
   readonly toggleBookmark: (cueId: string) => Promise<void>;
   readonly downloadTranslationPack: () => Promise<void>;
   readonly clearError: () => void;
 }
 
 interface TranscriptActionParams {
-  readonly tabId: number | null;
   readonly locale: AppLocale;
   readonly detectedLang: TinyAsrLanguageCode | null;
   readonly translateTo: TranslationTargetLanguage;
@@ -219,7 +191,7 @@ interface TranscriptActionParams {
 }
 
 function useTranscriptActions(params: TranscriptActionParams) {
-  const { tabId, locale, detectedLang, translateTo, translationMode } = params;
+  const { locale, detectedLang, translateTo, translationMode } = params;
   const { setPrefs, setActionError } = params;
   const [downloadingPack, setDownloadingPack] = useState(false);
 
@@ -235,17 +207,6 @@ function useTranscriptActions(params: TranscriptActionParams) {
       await persistSettingsPatch({ displayMode: mode });
     },
     [setPrefs],
-  );
-
-  const seekToCue = useCallback(
-    async (cue: TranscriptCue): Promise<void> => {
-      if (!cue.seekable || tabId === null) return;
-      setActionError(null);
-      if (!(await requestTabSeek(tabId, cue.startSec))) {
-        setActionError(getMessages(locale).sidepanel.seekFailedError);
-      }
-    },
-    [tabId, locale, setActionError],
   );
 
   const toggleBookmark = useCallback(
@@ -266,13 +227,16 @@ function useTranscriptActions(params: TranscriptActionParams) {
     }
   }, [detectedLang, translateTo, translationMode, locale, setActionError]);
 
-  return { downloadingPack, toggleLocale, setDisplayMode, seekToCue, toggleBookmark, downloadTranslationPack };
+  return { downloadingPack, toggleLocale, setDisplayMode, toggleBookmark, downloadTranslationPack };
 }
+
+/** Chrome chỉ cho thu âm tab mà người dùng đã mở TinySub từ thanh công cụ. */
+const NEEDS_TOOLBAR: readonly SessionErrorCode[] = ['unsupported_page', 'capture_failed'];
 
 function describeSessionError(snapshot: TabSessionSnapshot, locale: AppLocale): string | null {
   if (snapshot.status !== 'error' || !snapshot.errorCode) return null;
   const copy = getMessages(locale).session;
-  return `${copy.errors[snapshot.errorCode]} ${copy.retryFromPopup}`;
+  return NEEDS_TOOLBAR.includes(snapshot.errorCode) ? copy.retryFromPopup : copy.errors[snapshot.errorCode];
 }
 
 export function useSidePanelTranscript(): SidePanelTranscriptState {
@@ -299,7 +263,6 @@ export function useSidePanelTranscript(): SidePanelTranscriptState {
   });
 
   const actions = useTranscriptActions({
-    tabId: record.tabId,
     locale: prefs.locale,
     detectedLang: snapshot.detectedLang,
     translateTo: snapshot.translateTo,
@@ -321,6 +284,12 @@ export function useSidePanelTranscript(): SidePanelTranscriptState {
     liveLine: preview.liveLine,
     liveTranslatedLine: preview.translatedLine,
     actionError: actionError ?? (errorDismissed ? null : describeSessionError(snapshot, prefs.locale)),
+    reportReplayBlocked: () => setActionError(getMessages(prefs.locale).sidepanel.replayBlockedError),
+    syncStatus: (next) => {
+      handleSnapshot(next);
+      // Lỗi của lần bấm vừa rồi luôn phải hiện, dù người dùng đã đóng lỗi trước đó.
+      setErrorDismissed(false);
+    },
     clearError: () => {
       setActionError(null);
       setErrorDismissed(true);

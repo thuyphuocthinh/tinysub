@@ -123,6 +123,12 @@ export class OffscreenSubtitleRunner {
     this.practiceMute.set(practising, Date.now());
   }
 
+  /** Chốt ngay câu dở của video cũ rồi nghe lại từ đầu, kẻo lời của hai video dính thành một câu. */
+  startNewVideo(): void {
+    if (this.phase !== 'listening' || !this.concreteLang || !this.capture) return;
+    this.postStart(this.concreteLang, this.capture.sampleRate, false);
+  }
+
   async translateText(text: string): Promise<string> {
     return this.translator.translateCommitted(text);
   }
@@ -195,19 +201,17 @@ export class OffscreenSubtitleRunner {
     signal: AbortSignal,
     replayBuffered: boolean,
   ): Promise<void> {
-    const pack = getLanguagePack(lang);
     this.captions.setLanguage(lang);
     await this.workerClient.ensureModel(lang, signal, this.trackDownload(signal, 1));
     if (signal.aborted || !this.capture) return;
-    this.workerClient.post({
-      type: 'start',
-      file: pack.file,
-      lang: pack.code,
-      inputSampleRate: this.capture.sampleRate,
-      replayBuffered,
-    });
+    this.postStart(lang, this.capture.sampleRate, replayBuffered);
     this.enterPhase('listening');
     this.configureTranslator(lang, signal);
+  }
+
+  private postStart(lang: TinyAsrLanguageCode, inputSampleRate: number, replayBuffered: boolean): void {
+    const { file } = getLanguagePack(lang);
+    this.workerClient.post({ type: 'start', file, lang, inputSampleRate, replayBuffered });
   }
 
   private configureTranslator(

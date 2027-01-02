@@ -1,3 +1,4 @@
+import { packLines } from './subtitle-line-packer';
 import type { TinyAsrWord, TranscriptCue } from './tinyasr.types';
 import { joinWords } from './transcript.store';
 
@@ -19,6 +20,8 @@ const MAX_LATIN_CUE_CHARS = 84;
 const MAX_CJK_CUE_CHARS = 50;
 const MAX_CUE_DURATION_SEC = 6.5;
 const MIN_CUE_DURATION_SEC = 0.5;
+/** Mức tối thiểu hay dùng cho phụ đề phim: 5/6 giây. */
+const MIN_READ_SEC = 5 / 6;
 const MIN_LATIN_SENTENCE_CHARS = 18;
 const MIN_CJK_SENTENCE_CHARS = 8;
 const SILENCE_GAP_SPLIT_SEC = 1.2;
@@ -170,81 +173,70 @@ function extractBounds(words: readonly TinyAsrWord[], fallbackStart: number): {
   return { startSec, endSec };
 }
 
-function shouldBreakBeforeWord(
-  bucket: readonly TinyAsrWord[],
-  nextWord: TinyAsrWord,
-  bucketStartSec: number,
-): boolean {
-  if (bucket.length === 0) return false;
-  const prevWord = bucket[bucket.length - 1];
-  const currentText = joinWords(bucket);
-  const { maxChars, minSentence } = getCharLimits(`${currentText}${nextWord.text}`);
-
-  if (
-    prevWord &&
-    typeof prevWord.end === 'number' &&
-    typeof nextWord.start === 'number' &&
-    nextWord.start - prevWord.end > SILENCE_GAP_SPLIT_SEC
-  ) {
-    return true;
+/** Gom từ thành câu: ngắt ở dấu câu, chỗ xuống dòng và chỗ im lặng. */
+function groupSentences(words: readonly TinyAsrWord[]): readonly (readonly TinyAsrWord[])[] {
+  const sentences: TinyAsrWord[][] = [];
+  let current: TinyAsrWord[] = [];
+  let chars = 0;
+  const flush = (): void => {
+    if (current.length > 0) sentences.push(current);
+    current = [];
+    chars = 0;
+  };
+  for (const word of words) {
+    if (word.text === '\n' || word.text === '\n\n') {
+      flush();
+      continue;
+    }
+    const previous = current.at(-1);
+    if (previous && endsSentence(previous, word, chars)) flush();
+    current.push(word);
+    chars += word.text.length + 1;
   }
+  flush();
+  return sentences;
+}
 
-  if (currentText.length >= minSentence && SENTENCE_END_REGEX.test(currentText)) {
-    return true;
+function endsSentence(previous: TinyAsrWord, next: TinyAsrWord, chars: number): boolean {
+  if (previous.end !== undefined && next.start !== undefined) {
+    if (next.start - previous.end > SILENCE_GAP_SPLIT_SEC) return true;
   }
+  return chars > getCharLimits(previous.text).minSentence && SENTENCE_END_REGEX.test(previous.text);
+}
 
-  const candidateText = joinWords([...bucket, nextWord]);
-  if (candidateText.length > maxChars) return true;
-
-  const nextEnd = nextWord.end ?? nextWord.start;
-  if (typeof nextEnd === 'number' && nextEnd - bucketStartSec > MAX_CUE_DURATION_SEC) {
-    return true;
-  }
-  return false;
+/** Câu quá ngắn thì giữ trên màn hình thêm một chút cho kịp đọc, miễn là không lấn câu sau. */
+function holdShortCues(cues: readonly TranscriptCue[]): readonly TranscriptCue[] {
+  return cues.map((cue, index) => {
+    const latest = cues[index + 1]?.startSec ?? Infinity;
+    const endSec = Math.min(latest, Math.max(cue.endSec, cue.startSec + MIN_READ_SEC));
+    return endSec > cue.endSec ? { ...cue, endSec: roundMs(endSec) } : cue;
+  });
 }
 
 export function buildCuesFromTimedWords(
   words: readonly TinyAsrWord[],
 ): readonly TranscriptCue[] {
-  const normalizedWords = words.flatMap(expandOversizedWord);
   const cues: TranscriptCue[] = [];
-  let bucket: TinyAsrWord[] = [];
   let cursorSec = 0;
-
-  const flushBucket = (): void => {
-    if (bucket.length === 0) return;
-    const text = joinWords(bucket);
-    if (!text) {
-      bucket = [];
-      return;
+  for (const sentence of groupSentences(words.flatMap(expandOversizedWord))) {
+    const { maxChars } = getCharLimits(joinWords(sentence));
+    for (const line of packLines(sentence, { maxChars, maxSec: MAX_CUE_DURATION_SEC })) {
+      const text = joinWords(line);
+      if (!text) continue;
+      const { startSec, endSec } = extractBounds(line, cursorSec);
+      cursorSec = endSec;
+      cues.push({
+        id: `file-cue-${cues.length + 1}`,
+        text,
+        startSec,
+        endSec,
+        seekable: true,
+        bookmarked: false,
+        createdAt: Math.round(startSec * 1_000),
+      });
     }
-    const bounds = extractBounds(bucket, cursorSec);
-    cursorSec = bounds.endSec;
-    cues.push({
-      id: `file-cue-${cues.length + 1}`,
-      text,
-      startSec: bounds.startSec,
-      endSec: bounds.endSec,
-      seekable: true,
-      bookmarked: false,
-      createdAt: Math.round(bounds.startSec * 1_000),
-    });
-    bucket = [];
-  };
-
-  for (const word of normalizedWords) {
-    if (word.text === '\n' || word.text === '\n\n') {
-      flushBucket();
-      continue;
-    }
-    const bucketStart = bucket[0]?.start ?? cursorSec;
-    if (shouldBreakBeforeWord(bucket, word, bucketStart)) {
-      flushBucket();
-    }
-    bucket.push(word);
   }
-  flushBucket();
-  return cues;
+  return holdShortCues(cues);
 }
 
 export function updateCueText(

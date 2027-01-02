@@ -328,7 +328,10 @@ export async function handleTabUpdated(
   if (changeInfo.title) activeTabTitle = changeInfo.title;
   if (changeInfo.url) {
     const lang = detectedLang ?? currentLang;
-    const beforeSwitch = (): Promise<void> => savePendingPins(tabId, lang);
+    const beforeSwitch = async (): Promise<void> => {
+      await savePendingPins(tabId, lang);
+      await sendToOffscreen({ target: 'offscreen', type: 'OFFSCREEN_NEW_VIDEO' });
+    };
     void followVideoChange({ tabId, lang, url: changeInfo.url, beforeSwitch });
   }
   if (changeInfo.status !== 'complete') return;

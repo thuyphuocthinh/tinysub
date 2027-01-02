@@ -32,6 +32,9 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, _sender, sendResp
     case 'OFFSCREEN_SET_TRANSLATION':
       runner.setTranslationConfig(message.translateTo, message.translationMode);
       break;
+    case 'OFFSCREEN_NEW_VIDEO':
+      runner.startNewVideo();
+      break;
     case 'OFFSCREEN_STOP':
       runner.stop();
       break;

@@ -3,9 +3,7 @@ import { useMemo, useState, type ReactElement } from 'react';
 import { getMessages } from '../../domain/i18n';
 import {
   getLanguagePack,
-  type AppLocale,
   type SessionTranscriptRecord,
-  type SubtitleDisplayMode,
   type TinyAsrInputLanguage,
   type TinyAsrLanguageCode,
   type TranscriptCue,
@@ -24,12 +22,15 @@ import type { WordTools } from './cue-card';
 import { ReviewWorkspace } from './review-workspace';
 import { HistoryNotices } from './session-history';
 import { SidePanelHeader, useSyncedWorkspace } from './sidepanel-header';
+import { SubtitleSwitchButton } from './subtitle-switch-button';
 import { StudioPanel } from './studio/studio-panel';
 import { TranscriptViewport, type FilterTab } from './transcript-viewport';
 import { usePlayerAccess } from './use-player-access';
 import { usePractice } from './use-practice';
+import { useReplay } from './use-replay';
 import { usePrivateWindow, useSavedWords } from './use-saved-words';
 import { useSidePanelTranscript, type SidePanelTranscriptState } from './use-sidepanel-transcript';
+import { useSubtitleSwitch } from './use-subtitle-switch';
 import { useTranscriptHistory } from './use-transcript-history';
 import { useWordLookup } from './use-word-lookup';
 
@@ -40,6 +41,10 @@ function filterCues(
 ): readonly TranscriptCue[] {
   const byTab = tab === 'bookmarks' ? cues.filter((cue) => cue.bookmarked) : cues;
   return searchCues(byTab, query);
+}
+
+function countBookmarks(cues: readonly TranscriptCue[]): number {
+  return cues.filter((cue) => cue.bookmarked).length;
 }
 
 function formatLanguageChip(
@@ -55,21 +60,20 @@ function formatLanguageChip(
 }
 
 interface SidePanelFiltersProps {
-  readonly locale: AppLocale;
+  readonly session: SidePanelTranscriptState;
   readonly query: string;
   readonly tab: FilterTab;
   readonly hasCues: boolean;
   readonly bookmarkCount: number;
-  readonly displayMode: SubtitleDisplayMode;
-  readonly bilingual: boolean;
   readonly onQueryChange: (value: string) => void;
   readonly onTabChange: (tab: FilterTab) => void;
-  readonly onDisplayModeChange: (mode: SubtitleDisplayMode) => void;
 }
 
 /** Tối đa hai hàng để dành chỗ cho lịch sử; chưa có câu nào thì ẩn phần tìm kiếm. */
 function SidePanelFilters(props: SidePanelFiltersProps): ReactElement {
-  const copy = getMessages(props.locale).sidepanel;
+  const { session } = props;
+  const copy = getMessages(session.locale).sidepanel;
+  const control = useSubtitleSwitch(session);
   const onlyBookmarks = props.tab === 'bookmarks';
   return (
     <div className="flex flex-col gap-2 border-b border-border-subtle bg-surface-page px-3.5 py-2.5">
@@ -88,7 +92,14 @@ function SidePanelFilters(props: SidePanelFiltersProps): ReactElement {
           </Button>
         </div>
       )}
-      <DisplayModeControl locale={props.locale} value={props.displayMode} bilingual={props.bilingual} compact onChange={props.onDisplayModeChange} />
+      <div className="flex items-center gap-2">
+        <SubtitleSwitchButton session={session} control={control} />
+        {control.running && (
+          <div className="min-w-0 flex-1">
+            <DisplayModeControl locale={session.locale} value={session.displayMode} bilingual={session.translateTo !== 'off'} compact onChange={(mode) => void session.setDisplayMode(mode)} />
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -116,26 +127,23 @@ function LiveWorkspaceBody(props: {
   const hasCues = cues.length > 0;
   // Bộ lọc bị ẩn khi chưa có câu nào, nên không được tiếp tục lọc ngầm.
   const tab = hasCues ? selectedTab : 'all';
-  const bookmarkCount = useMemo(() => cues.filter((cue) => cue.bookmarked).length, [cues]);
   const visibleCues = useMemo(() => filterCues(cues, tab, query), [cues, tab, query]);
   const practice = usePractice(session.record.tabId, resolveSpokenLang(session.detectedLang, session.record.lang), visibleCues);
   const practising = practice.target !== null;
+  const replay = useReplay(session.record.tabId, session.reportReplayBlocked);
 
   return (
     <>
       {/* Đang luyện thì chỉ còn khung luyện. */}
       {!practising && (
         <SidePanelFilters
-          locale={session.locale}
+          session={session}
           query={query}
           tab={tab}
           hasCues={hasCues}
-          bookmarkCount={bookmarkCount}
-          displayMode={session.displayMode}
-          bilingual={session.translateTo !== 'off'}
+          bookmarkCount={countBookmarks(cues)}
           onQueryChange={setQuery}
           onTabChange={setSelectedTab}
-          onDisplayModeChange={(mode) => void session.setDisplayMode(mode)}
         />
       )}
       <PlayerAccessNotice locale={session.locale} access={access} />
@@ -148,7 +156,11 @@ function LiveWorkspaceBody(props: {
         historyCount={props.historyCount}
         onOpenHistory={props.onOpenHistory}
         practising={practising}
-        onPractice={practice.start}
+        onPractice={(cue) => {
+          replay.cancel();
+          practice.start(cue);
+        }}
+        replay={replay}
         tools={props.tools}
       />
       {hasCues && !practising && (

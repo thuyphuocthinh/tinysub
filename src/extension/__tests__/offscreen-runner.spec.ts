@@ -80,6 +80,17 @@ describe('extension/offscreen-runner', () => {
     runner.stop();
   });
 
+  it('starts a fresh listening turn when the video changes, without reopening the audio', async () => {
+    const runner = new OffscreenSubtitleRunner();
+    runner.startNewVideo();
+    await runner.start(START);
+    runner.startNewVideo();
+    expect(started()).toEqual(['en', 'en']);
+    expect(fake.openCapture).toHaveBeenCalledTimes(1);
+    expect(statuses()).toEqual(['loading:en', 'listening:en']);
+    runner.stop();
+  });
+
   it('only the last of several quick language changes takes effect', async () => {
     const runner = new OffscreenSubtitleRunner();
     await runner.start(START);

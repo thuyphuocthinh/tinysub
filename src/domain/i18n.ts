@@ -85,13 +85,15 @@ export interface AppMessages {
     readonly emptyBookmarksDesc: string;
     readonly emptyIdleTitle: string;
     readonly emptyIdleDesc: string;
+    readonly emptyListeningTitle: string;
+    readonly emptyListeningDesc: string;
     readonly dismissNoticeLabel: string;
     readonly latestButton: string;
     readonly seekTooltip: (time: string) => string;
     readonly nonSeekableTooltip: string;
     readonly addBookmarkLabel: string;
     readonly removeBookmarkLabel: string;
-    readonly seekFailedError: string;
+    readonly replayBlockedError: string;
     readonly shortcutPrefix: string;
     readonly shortcutSuffix: string;
     readonly cueCount: (count: number) => string;
@@ -106,7 +108,6 @@ export interface AppMessages {
     readonly regionAriaLabel: string;
     readonly status: Readonly<Record<SubtitleSessionStatus, string>>;
     readonly resetPositionLabel: string;
-    readonly jumpedTo: (time: string) => string;
     readonly bookmarkedToast: (line: string) => string;
     readonly alreadyBookmarkedToast: (line: string) => string;
     readonly noCueToBookmarkToast: string;
@@ -182,14 +183,16 @@ const VI_MESSAGES: AppMessages = {
     emptyBookmarksTitle: 'Chưa có câu nào được ghim',
     emptyBookmarksDesc: 'Bấm biểu tượng ghim hoặc nhấn Alt+B khi xem video.',
     emptyIdleTitle: 'Chưa có lịch sử phụ đề',
-    emptyIdleDesc: 'Mở biểu tượng TinySub trên thanh công cụ và bấm Bật phụ đề trực tiếp.',
+    emptyIdleDesc: 'Mở video rồi bấm Bật phụ đề trực tiếp ở trên.',
+    emptyListeningTitle: 'Đang nghe video này',
+    emptyListeningDesc: 'Mỗi câu nói xong sẽ hiện ở đây.',
     dismissNoticeLabel: 'Đóng thông báo',
     latestButton: 'Mới nhất',
-    seekTooltip: (time) => `Tua video tới ${time}`,
+    seekTooltip: (time) => `Nghe lại câu ở ${time}`,
     nonSeekableTooltip: 'Không tua được: lúc ghi câu này TinySub chưa với tới video',
     addBookmarkLabel: 'Ghim câu này',
     removeBookmarkLabel: 'Bỏ ghim câu này',
-    seekFailedError: 'Không thể tua video trên tab này (tab có thể đã đóng hoặc tải lại).',
+    replayBlockedError: 'Chưa phát lại được câu này. Hãy bấm phát video một lần hoặc tải lại trang rồi thử lại.',
     shortcutPrefix: 'Nhấn',
     shortcutSuffix: 'để ghim nhanh',
     cueCount: (count) => `${count} câu`,
@@ -210,7 +213,6 @@ const VI_MESSAGES: AppMessages = {
       error: '',
     },
     resetPositionLabel: 'Căn giữa lại phụ đề',
-    jumpedTo: (time) => `Tua tới ${time}`,
     bookmarkedToast: (line) => `Đã ghim: “${line}”`,
     alreadyBookmarkedToast: (line) => `Câu này đã ghim rồi: “${line}”`,
     noCueToBookmarkToast: 'Chưa có câu phụ đề để ghim',
@@ -286,14 +288,16 @@ const EN_MESSAGES: AppMessages = {
     emptyBookmarksTitle: 'No bookmarked lines yet',
     emptyBookmarksDesc: 'Click the bookmark icon or press Alt+B while watching.',
     emptyIdleTitle: 'No transcript yet',
-    emptyIdleDesc: 'Open TinySub from the toolbar and click Start live subtitles.',
+    emptyIdleDesc: 'Open a video, then press Start live subtitles above.',
+    emptyListeningTitle: 'Listening to this video',
+    emptyListeningDesc: 'Each finished line will appear here.',
     dismissNoticeLabel: 'Dismiss notice',
     latestButton: 'Latest',
-    seekTooltip: (time) => `Jump to ${time}`,
+    seekTooltip: (time) => `Replay the line at ${time}`,
     nonSeekableTooltip: 'Cannot seek: TinySub could not reach the video when this line was saved',
     addBookmarkLabel: 'Bookmark cue',
     removeBookmarkLabel: 'Remove bookmark',
-    seekFailedError: 'Could not seek video on this tab (tab may have closed or reloaded).',
+    replayBlockedError: 'Could not replay this line. Play the video once or reload the page, then try again.',
     shortcutPrefix: 'Press',
     shortcutSuffix: 'to quick bookmark',
     cueCount: (count) => (count === 1 ? '1 cue' : `${count} cues`),
@@ -314,7 +318,6 @@ const EN_MESSAGES: AppMessages = {
       error: '',
     },
     resetPositionLabel: 'Reset subtitle position',
-    jumpedTo: (time) => `Jumped to ${time}`,
     bookmarkedToast: (line) => `Saved: “${line}”`,
     alreadyBookmarkedToast: (line) => `Already saved: “${line}”`,
     noCueToBookmarkToast: 'No subtitle cue to bookmark yet',

@@ -1,5 +1,5 @@
 import { Check, Pencil, Play, X } from 'lucide-react';
-import { useState, type KeyboardEvent, type ReactElement } from 'react';
+import { memo, useState, type KeyboardEvent, type ReactElement } from 'react';
 import { getMessages } from '../../../domain/i18n';
 import { formatDisplayTimestamp } from '../../../domain/subtitle-exporter';
 import type { AppLocale, TranscriptCue } from '../../../domain/tinyasr.types';
@@ -11,6 +11,7 @@ export interface StudioCueCardProps {
   readonly cue: TranscriptCue;
   readonly locale: AppLocale;
   readonly isActive: boolean;
+  readonly playable: boolean;
   readonly editable: boolean;
   readonly onPlay: (seconds: number) => void;
   readonly onSave: (cueId: string, nextText: string, nextTranslated?: string) => void;
@@ -64,6 +65,7 @@ function CueEditForm(props: {
 function CueReadBody(props: {
   readonly cue: TranscriptCue;
   readonly locale: AppLocale;
+  readonly playable: boolean;
   readonly editable: boolean;
   readonly onPlay: (seconds: number) => void;
   readonly onEdit: () => void;
@@ -77,12 +79,13 @@ function CueReadBody(props: {
       <Button
         variant="plain"
         size="none"
+        disabled={!props.playable}
         onClick={() => props.onPlay(props.cue.startSec)}
         title={copy.playAtTooltip(startLabel)}
-        className="min-w-0 flex-1 flex-col items-start justify-start gap-1 rounded-xl p-2.5 pr-1 text-left whitespace-normal"
+        className="min-w-0 flex-1 flex-col items-start justify-start gap-1 rounded-xl p-2.5 pr-1 text-left whitespace-normal disabled:cursor-default disabled:opacity-100"
       >
         <span className="inline-flex items-center gap-1 rounded-md border border-accent-border bg-accent-soft px-1.5 py-0.5 text-[11px] font-semibold text-accent-ink tabular-nums transition-colors duration-150 group-hover:bg-accent-border/40">
-          <Play className="h-2.5 w-2.5 fill-current" aria-hidden="true" />
+          {props.playable && <Play className="h-2.5 w-2.5 fill-current" aria-hidden="true" />}
           <span>{`${startLabel} – ${endLabel}`}</span>
         </span>
         <p className="m-0 w-full min-w-0 text-[13px] leading-relaxed text-ink-primary [overflow-wrap:anywhere]">
@@ -105,20 +108,22 @@ function CueReadBody(props: {
   );
 }
 
-export function StudioCueCard({ cue, locale, isActive, editable, onPlay, onSave }: StudioCueCardProps): ReactElement {
+/** Tệp dài có hàng nghìn câu: câu nào không đổi thì không vẽ lại. */
+export const StudioCueCard = memo(function StudioCueCard(props: StudioCueCardProps): ReactElement {
+  const { cue, locale, isActive, playable, editable, onPlay, onSave } = props;
   const [editing, setEditing] = useState(false);
   const cardTone = isActive
     ? 'border-accent-ring bg-accent-soft/60 hover:bg-accent-soft/80'
     : 'border-border-subtle bg-surface-card hover:bg-surface-subtle/75 hover:border-accent-border';
   const cardClass = cn(
-    'group flex min-w-0 shrink-0 items-start gap-1 rounded-xl border transition-[background-color,border-color] duration-150 ease-out',
+    'group flex min-w-0 shrink-0 scroll-my-16 items-start gap-1 rounded-xl border transition-[background-color,border-color] duration-150 ease-out',
     editing ? 'p-2.5' : 'p-0',
     cardTone,
   );
 
   if (editing) {
     return (
-      <article className={cardClass}>
+      <article className={cardClass} data-cue={cue.id}>
         <CueEditForm
           locale={locale}
           initialText={cue.text}
@@ -134,8 +139,8 @@ export function StudioCueCard({ cue, locale, isActive, editable, onPlay, onSave 
   }
 
   return (
-    <article className={cardClass}>
-      <CueReadBody cue={cue} locale={locale} editable={editable} onPlay={onPlay} onEdit={() => setEditing(true)} />
+    <article className={cardClass} data-cue={cue.id}>
+      <CueReadBody cue={cue} locale={locale} playable={playable} editable={editable} onPlay={onPlay} onEdit={() => setEditing(true)} />
     </article>
   );
-}
+});

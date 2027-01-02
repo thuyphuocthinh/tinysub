@@ -8,6 +8,8 @@ export interface SessionMessages {
   readonly downloadLabel: string;
   readonly retryButton: string;
   readonly retryFromPopup: string;
+  readonly stopShort: string;
+  readonly continueSubtitles: string;
   readonly hiddenNotice: string;
   readonly showAgain: string;
   readonly runningElsewhere: (tabTitle: string) => string;
@@ -42,7 +44,9 @@ export const VI_SESSION_MESSAGES: SessionMessages = {
   firstDownload: 'Lần đầu cần tải gói ngôn ngữ, lần sau sẽ nhanh hơn.',
   downloadLabel: 'Tiến độ tải gói ngôn ngữ',
   retryButton: 'Thử lại',
-  retryFromPopup: 'Nút Thử lại nằm trong biểu tượng TinySub trên thanh công cụ.',
+  retryFromPopup: 'Chưa bật được phụ đề trên trang này. Với trang mới mở, Chrome cần bạn bấm biểu tượng TinySub trên thanh công cụ một lần, rồi bật phụ đề ở đó.',
+  stopShort: 'Dừng',
+  continueSubtitles: 'Tiếp tục phụ đề',
   hiddenNotice: 'Phụ đề đang ẩn trên video, lịch sử vẫn được ghi.',
   showAgain: 'Hiện lại',
   runningElsewhere: (tabTitle) => `Đang chạy ở: ${tabTitle}`,
@@ -79,7 +83,9 @@ export const EN_SESSION_MESSAGES: SessionMessages = {
   firstDownload: 'The language pack downloads the first time. Next time will be faster.',
   downloadLabel: 'Language pack download progress',
   retryButton: 'Try again',
-  retryFromPopup: 'Try again is in the TinySub icon on the toolbar.',
+  retryFromPopup: 'Subtitles could not start on this page. For a newly opened page, Chrome needs you to press the TinySub icon on the toolbar once and start there.',
+  stopShort: 'Stop',
+  continueSubtitles: 'Continue subtitles',
   hiddenNotice: 'Subtitles are hidden on the video, but the transcript is still recorded.',
   showAgain: 'Show',
   runningElsewhere: (tabTitle) => `Running in: ${tabTitle}`,

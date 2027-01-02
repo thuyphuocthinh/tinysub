@@ -119,6 +119,14 @@ function combineOptionalTranslation(prev: string | undefined, next: string | und
   return `${cleanPrev} ${cleanNext}`;
 }
 
+/** Nghe lại làm danh sách ngắn đi nên số câu có thể lặp lại; mã trùng thì bản dịch ghi nhầm câu. */
+function nextCueId(cues: readonly TranscriptCue[], createdAt: number): string {
+  const used = new Set(cues.map((cue) => cue.id));
+  let order = cues.length + 1;
+  while (used.has(`cue-${createdAt}-${order}`)) order += 1;
+  return `cue-${createdAt}-${order}`;
+}
+
 function withOptionalTranslation(cue: TranscriptCue, text: string | undefined): TranscriptCue {
   const clean = text?.trim();
   if (!clean) return cue;
@@ -158,7 +166,7 @@ export function mergeCommittedCue(
   }
 
   const baseCue: TranscriptCue = {
-    id: `cue-${incoming.createdAt}-${cues.length + 1}`,
+    id: nextCueId(cues, incoming.createdAt),
     text: cleanText,
     startSec: normalizedStart,
     endSec: normalizedEnd,

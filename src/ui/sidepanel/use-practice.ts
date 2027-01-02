@@ -72,7 +72,7 @@ function usePracticeLink(onEnded: () => void): PracticeLink {
   const handleEvent = useCallback((event: PracticeEvent): void => {
     if (event.type === 'phase') {
       setLinePlaying(event.phase === 'line');
-    } else {
+    } else if (event.type === 'ended') {
       setUnavailable(event.reason === 'blocked');
       onEnded();
     }

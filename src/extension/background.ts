@@ -26,7 +26,7 @@ import {
   restoreClearedTranscript,
   toggleSessionCueBookmark,
 } from './session-store';
-import { ensureOffscreenDocument, loadSavedSettings, seekTabVideo } from './tab-bridge';
+import { ensureOffscreenDocument, loadSavedSettings } from './tab-bridge';
 
 const BOOKMARK_COMMAND = 'bookmark-current-cue';
 const TOGGLE_COMMAND = 'toggle-subtitles';
@@ -57,8 +57,6 @@ async function handleBackgroundMessage(
       return startTabSubtitles(message);
     case 'STOP_TAB_SUBTITLES':
       return stopTabSubtitles();
-    case 'SEEK_TAB_VIDEO':
-      return seekTabVideo(message.tabId, message.seconds);
     case 'FIND_BLOCKED_PLAYER':
       return { origin: await findBlockedPlayer(message.tabId) };
     case 'FIND_PLAYER_FRAME':

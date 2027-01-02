@@ -9,6 +9,7 @@ import {
   MAX_HISTORY_SESSIONS,
   beginSession,
   getElapsedOffsetSec,
+  isAlreadyHeard,
   normalizeRecord,
   replaceReplayedCues,
   toVideoKey,
@@ -34,6 +35,12 @@ function record(id: string, extra?: Partial<SessionTranscriptRecord>): SessionTr
 const INCOMING = { tabId: 3, lang: 'en', title: 'New', isPrivate: false, now: 99 } as const;
 
 describe('domain/transcript-history', () => {
+  it('repairs lines that an older version saved under one id', () => {
+    const saved = record('a', { cues: [cue('x', 0, 'one'), cue('x', 5, 'two'), cue('y', 9, 'three')] });
+    const ids = normalizeRecord(saved).cues.map((item) => item.id);
+    expect(ids).toEqual(['x', 'x-2', 'y']);
+  });
+
   it('recognises the same video regardless of start time or playlist', () => {
     const plain = toVideoKey('https://www.youtube.com/watch?v=abc');
     expect(toVideoKey('https://www.youtube.com/watch?v=abc&t=90s')).toBe(plain);
@@ -106,6 +113,17 @@ describe('domain/transcript-history', () => {
     const other = cue('2', 11, 'something else');
     const part = cue('3', 4.5, 'styles in the West could lag', { endSec: 9 });
     expect(replaceReplayedCues([long, other, part]).map((item) => item.id)).toEqual(['1', '2']);
+  });
+
+  it('knows a passage was heard before, however it is split the second time', () => {
+    const heard = [cue('1', 0, 'We tend to repeat habits'), cue('2', 4, 'because they feel easy')];
+    const again = (startSec: number, endSec: number, text: string, seekable = true) =>
+      isAlreadyHeard(heard, { startSec, endSec, text, seekable });
+    expect(again(0.3, 7.8, 'we tend to repeat habits because they feel easy')).toBe(true);
+    expect(again(2, 6, 'repeat habits because they')).toBe(true);
+    expect(again(0, 4, 'Buy one get one free today')).toBe(false);
+    expect(again(6, 14, 'feel easy but changing them takes a plan')).toBe(false);
+    expect(again(0, 4, 'We tend to repeat habits', false)).toBe(false);
   });
 
   it('keeps a line when an advert covers the same seconds with other words', () => {

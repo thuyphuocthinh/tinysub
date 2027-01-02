@@ -15,6 +15,7 @@ import {
 } from '../domain/tinyasr.types';
 import {
   beginSession,
+  isAlreadyHeard,
   normalizeHistory,
   normalizeRecord,
   replaceReplayedCues,
@@ -119,6 +120,9 @@ export interface AppendCueResult {
 export function appendSessionCue(params: AppendCueParams): Promise<AppendCueResult> {
   return enqueue(async () => {
     const current = await readSessionTranscript();
+    if (isAlreadyHeard(current.cues, { text: params.text, ...params.timing })) {
+      return { record: current, cue: null };
+    }
     const merged = mergeCommittedCue(current.cues, {
       text: params.text,
       translatedText: params.translatedText,
@@ -138,6 +142,41 @@ export function appendSessionCue(params: AppendCueParams): Promise<AppendCueResu
     // Nghe lại một phần câu đã có thì không có mục mới nào để dịch.
     const added = nextCues.at(-1);
     return { record: next, cue: added && added.id === merged.at(-1)?.id ? added : null };
+  });
+}
+
+export interface LateCueParams {
+  readonly sessionId: string;
+  readonly text: string;
+  readonly parts?: readonly LinePart[];
+  readonly spokenSec: number;
+  readonly now: number;
+}
+
+/**
+ * Câu nói trước khi đổi video nhưng nhận diện xong sau đó: ghi vào phiên cũ. Trình phát đã nạp video
+ * mới nên không hỏi được vị trí cũ, xếp câu ngay sau câu cuối.
+ */
+export function appendLateCue(params: LateCueParams): Promise<TranscriptCue | null> {
+  const { sessionId, text, parts, spokenSec, now } = params;
+  return enqueue(async () => {
+    const current = await readSessionTranscript();
+    const history = await readHistory();
+    const target = [current, ...history].find((item) => item.id === sessionId);
+    const last = target?.cues.at(-1);
+    if (!target || !last) return null;
+    const cues = mergeCommittedCue(target.cues, {
+      text,
+      startSec: last.endSec,
+      endSec: last.endSec + spokenSec,
+      seekable: last.seekable,
+      createdAt: now,
+      ...(parts ? { parts } : {}),
+    });
+    const next = { ...target, cues };
+    if (target === current) await writeSessionTranscript(next);
+    else await writeHistory(history.map((item) => (item === target ? next : item)));
+    return cues.at(-1) ?? null;
   });
 }
 

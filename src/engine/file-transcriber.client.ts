@@ -17,6 +17,9 @@ import { createRecognizerWorker, loadRecognizerLanguage, startRecognizer, waitFo
 import { OnDeviceTranslatorService } from './translator.service';
 
 const MAX_LID_SAMPLE_LENGTH = 640_000;
+/** Tệp càng dài thì dựng lại danh sách càng lâu: chỉ cập nhật màn hình theo nhịp, và nghỉ gấp nhiều lần lúc làm. */
+const MIN_PREVIEW_GAP_MS = 800;
+const PREVIEW_REST_RATIO = 10;
 
 export type FileJobStage =
   | 'decoding'
@@ -123,6 +126,20 @@ export async function translateStudioCuesBatch(params: {
   }
 }
 
+function createPreview(
+  words: readonly TinyAsrWord[],
+  onCuesUpdate: (cues: readonly TranscriptCue[]) => void,
+): () => void {
+  let nextAt = 0;
+  return () => {
+    const startedAt = performance.now();
+    if (startedAt < nextAt) return;
+    onCuesUpdate(buildCuesFromTimedWords(words));
+    const spentMs = performance.now() - startedAt;
+    nextAt = startedAt + Math.max(MIN_PREVIEW_GAP_MS, spentMs * PREVIEW_REST_RATIO);
+  };
+}
+
 async function runWorkerFileJob(params: {
   readonly worker: Worker;
   readonly pcm16k: Float32Array;
@@ -155,11 +172,12 @@ async function runWorkerFileJob(params: {
 
   onProgress({ stage: 'transcribing', percent: 0 });
   const accumulatedWords: TinyAsrWord[] = [];
+  const showPreview = createPreview(accumulatedWords, onCuesUpdate);
   const donePromise = waitForWorkerEvent(worker, 'file_done', signal, (interim) => {
     if (interim.type !== 'file_words') return;
     accumulatedWords.push(...interim.words);
     onProgress({ stage: 'transcribing', percent: Math.round(interim.progress * 100) });
-    onCuesUpdate(buildCuesFromTimedWords(accumulatedWords));
+    showPreview();
   });
   worker.postMessage(
     { type: 'transcribe_file', file: pack.file, lang: pack.code, samples: pcm16k } satisfies WorkerCommand,
@@ -178,7 +196,16 @@ export async function transcribeLocalMediaFile(
   const { onProgress, onDetectedLang, onCuesUpdate } = options;
 
   onProgress({ stage: 'decoding', percent: 0 });
-  const { pcm16k } = await decodeAudioFileToPcm16k(file, signal);
+  let shownPercent = 0;
+  const { pcm16k } = await decodeAudioFileToPcm16k(file, {
+    signal,
+    onProgress: (ratio) => {
+      const percent = Math.round(ratio * 100);
+      if (percent === shownPercent) return;
+      shownPercent = percent;
+      onProgress({ stage: 'decoding', percent });
+    },
+  });
 
   onProgress({ stage: 'loading', percent: 0 });
   const worker = createRecognizerWorker();

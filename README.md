@@ -15,7 +15,8 @@
 
 ### 2. Side Panel Transcript, Click-to-Seek & Bookmarks
 - Live searchable transcript history in the Chrome Side Panel, kept on this device across browser restarts (`chrome.storage.local`; incognito sessions are never saved).
-- **Click-to-Seek:** Press the time on any line to jump the active tab's `<video>` / `<audio>` directly to that second.
+- **Click-to-Replay:** Press the time on any line to hear just that line again. Press play, or **Continue from**, to go back to where you were. A passage you hear again, by replaying a line or by dragging the video back, is never recorded twice.
+- **Stop & Continue:** Stop subtitles or pick them up again from the Live tab, without opening the Popup.
 - **On/Off Shortcut (`Alt+Shift+S`):** Turn subtitles on or off without opening the Popup; change the key in Chrome's shortcut settings.
 - **Quick Bookmarks (`Alt+B`):** Save the line you are watching, even while it is still being spoken, with non-intrusive Shadow DOM toast confirmations and a dedicated `Saved` filter tab.
 - **Speaking Practice:** Press **Practice** on a line, record yourself saying it, then play the line or your own voice whenever you like, at `0.75x` or normal speed, line by line or part by part. Nothing plays by itself, and the video returns to where you were when you exit. The microphone is on only from Record to Stop; only the latest take is kept, in memory, never saved or sent.
@@ -33,8 +34,10 @@
 
 ### 4. Offline File-to-SRT Studio
 - Drag and drop local `.mp4`, `.webm`, `.mov`, `.mkv`, `.mp3`, `.m4a`, `.wav`, `.ogg`, `.flac`, or `.aac` files (up to 250 MB) directly in the Side Panel (`File → SRT` tab or Popup shortcut).
-- Decodes audio offline via Web Audio (`AudioContext` + `OfflineAudioContext` 16 kHz mono) and transcribes in an isolated cancellable WASM Worker (`tinyasr_file_*`, multi-times real-time).
-- Built-in audio/video preview player synced with active-cue highlighting, click-to-play timestamps, inline editing for both original and translated text, and 1-click `Fast | AI` re-translation without re-transcribing the audio.
+- Reads audio piece by piece on your device (16 kHz mono, files up to 4 hours) and transcribes in an isolated cancellable WASM Worker (`tinyasr_file_*`, multi-times real-time).
+- Built-in audio/video preview player synced with active-cue highlighting, click-to-play timestamps, inline editing for both original and translated text, and a translation language you can change, or switch off, without re-transcribing the audio.
+- Long sentences are split into lines of even length, preferably after a comma or a pause. The player stays in view and the list follows it.
+- Your subtitles and edits are still there after you close the Side Panel; only text and the file name are kept, never the file.
 
 ---
 
@@ -129,6 +132,7 @@ pnpm build
 
 ## Credits
 
+- Media files are read with [Mediabunny](https://mediabunny.dev) (MPL-2.0).
 - Speech recognition & language identification powered by [`dkaraush/tinyasr`](https://github.com/dkaraush/tinyasr) (WebAssembly SIMD + Silero VAD + TinyLID).
 - English–Vietnamese dictionary from [Vietnamese Wiktionary](https://vi.wiktionary.org), extracted with Wiktextract by [kaikki.org](https://kaikki.org/viwiktionary/), condensed for this extension and shared under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 - On-device translation powered by Chrome Built-in AI (`LanguageModel` & `Translator` APIs).

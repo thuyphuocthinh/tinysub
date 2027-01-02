@@ -160,8 +160,6 @@ describe('domain/translation-policy & bilingual export', () => {
     expect(en.popup.translationModeFast).toBe('Fast & Light');
     expect(vi.popup.displayModeTranslated).toBe('Chỉ dịch');
     expect(en.popup.displayModeTranslated).toBe('Trans.');
-    expect(vi.overlay.jumpedTo('01:20')).toBe('Tua tới 01:20');
-    expect(en.overlay.jumpedTo('01:20')).toBe('Jumped to 01:20');
     expect(en.sidepanel.tabBookmarks(3)).toBe('Saved (3)');
   });
 

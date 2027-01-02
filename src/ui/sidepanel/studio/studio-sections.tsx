@@ -1,7 +1,8 @@
-import { FileAudio, FileVideo, RotateCcw, X } from 'lucide-react';
+import { FileAudio, FileVideo, X } from 'lucide-react';
 import type { ReactElement, RefObject } from 'react';
 import { formatFileSize } from '../../../domain/file-cue-builder';
 import type { AppMessages } from '../../../domain/i18n';
+import type { StudioSource } from '../../../domain/studio-draft';
 import { getLanguagePack, type TinyAsrLanguageCode } from '../../../domain/tinyasr.types';
 import type { FileJobProgress } from '../../../engine/file-transcriber.client';
 import { Button } from '../../components/button';
@@ -10,7 +11,7 @@ import { InlineAlert } from '../../components/inline-alert';
 function formatStageLabel(progress: FileJobProgress, copy: AppMessages['studio']): string {
   switch (progress.stage) {
     case 'decoding':
-      return copy.stageDecoding;
+      return copy.stageDecoding(progress.percent);
     case 'loading':
       return copy.stageLoading;
     case 'detecting':
@@ -23,23 +24,22 @@ function formatStageLabel(progress: FileJobProgress, copy: AppMessages['studio']
 }
 
 export function StudioFileBanner(props: {
-  readonly file: File;
-  readonly isVideo: boolean;
+  readonly source: StudioSource;
   readonly detectedLang: TinyAsrLanguageCode | null;
   readonly changeLabel: string;
   readonly disabled: boolean;
   readonly onReset: () => void;
 }): ReactElement {
-  const Icon = props.isVideo ? FileVideo : FileAudio;
+  const Icon = props.source.isVideo ? FileVideo : FileAudio;
   return (
     <div className="flex min-w-0 shrink-0 items-center gap-2 rounded-xl border border-border-subtle bg-surface-card px-2.5 py-2">
       <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-accent-border bg-accent-soft text-accent-ink">
         <Icon className="h-4 w-4" aria-hidden="true" />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="m-0 truncate text-xs font-semibold text-ink-primary">{props.file.name}</p>
+        <p className="m-0 truncate text-xs font-semibold text-ink-primary">{props.source.name}</p>
         <div className="flex items-center gap-1.5 text-[11px] text-ink-muted tabular-nums">
-          <span>{formatFileSize(props.file.size)}</span>
+          <span>{formatFileSize(props.source.size)}</span>
           {props.detectedLang && (
             <span
               translate="no"
@@ -97,8 +97,7 @@ export function StudioProgressCard(props: {
   readonly copy: AppMessages['studio'];
   readonly onCancel: () => void;
 }): ReactElement {
-  const determinate =
-    props.progress.stage === 'transcribing' || props.progress.stage === 'translating';
+  const determinate = props.progress.stage !== 'loading' && props.progress.stage !== 'detecting';
   const widthPct = determinate ? Math.max(4, Math.min(100, props.progress.percent)) : 35;
 
   return (
@@ -125,28 +124,33 @@ export function StudioProgressCard(props: {
   );
 }
 
+export function StudioConfirm(props: {
+  readonly copy: AppMessages['studio'];
+  readonly onProceed: () => void;
+  readonly onKeep: () => void;
+}): ReactElement {
+  return (
+    <InlineAlert tone="warning">
+      <span className="block">{props.copy.confirmOverwrite}</span>
+      <span className="mt-2 flex gap-2">
+        <Button variant="secondary" size="sm" onClick={props.onKeep}>{props.copy.confirmKeep}</Button>
+        <Button variant="ghost" size="sm" onClick={props.onProceed}>{props.copy.confirmProceed}</Button>
+      </span>
+    </InlineAlert>
+  );
+}
+
 export function StudioAlerts(props: {
   readonly errorMessage: string | null;
   readonly noticeMessage: string | null;
-  readonly canRetry: boolean;
-  readonly retryLabel: string;
   readonly dismissLabel: string;
-  readonly onRetry: () => void;
   readonly onDismissNotice: () => void;
 }): ReactElement | null {
   if (!props.errorMessage && !props.noticeMessage) return null;
   return (
     <>
       {props.errorMessage && (
-        <div className="flex shrink-0 flex-col gap-2">
-          <InlineAlert tone="error">{props.errorMessage}</InlineAlert>
-          {props.canRetry && (
-            <Button variant="secondary" size="sm" onClick={props.onRetry}>
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{props.retryLabel}</span>
-            </Button>
-          )}
-        </div>
+        <InlineAlert tone="error">{props.errorMessage}</InlineAlert>
       )}
       {props.noticeMessage && (
         <div className="flex shrink-0 items-center gap-1.5">

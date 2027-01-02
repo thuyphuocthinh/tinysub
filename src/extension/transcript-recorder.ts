@@ -5,7 +5,12 @@ import type {
 } from '../domain/tinyasr.types';
 import { getElapsedOffsetSec, toVideoKey } from '../domain/transcript-history';
 import { resolveCueTiming, type CueTiming } from '../domain/video-timeline';
-import { appendSessionCue, beginSessionTranscript, readSessionTranscript } from './session-store';
+import {
+  appendLateCue,
+  appendSessionCue,
+  beginSessionTranscript,
+  readSessionTranscript,
+} from './session-store';
 import { queryTabVideoTimes } from './tab-bridge';
 
 interface TabMeta {
@@ -14,7 +19,13 @@ interface TabMeta {
   readonly isPrivate: boolean;
 }
 
+interface LeftSession {
+  readonly id: string;
+  readonly leftAt: number;
+}
+
 let clockStartedAt = 0;
+let leftSession: LeftSession | null = null;
 
 /** Chỉ đọc được địa chỉ và tiêu đề của tab mà người dùng đã mở TinySub (activeTab). */
 async function describeTab(tabId: number): Promise<TabMeta> {
@@ -45,6 +56,7 @@ export async function openTranscript(
   lang: TinyAsrInputLanguage,
   title: string,
 ): Promise<void> {
+  leftSession = null;
   const meta = await describeTab(tabId);
   await openSession(tabId, lang, title || meta.title, meta);
 }
@@ -63,6 +75,7 @@ export async function followVideoChange(change: VideoChange): Promise<void> {
   const videoKey = toVideoKey(url);
   const current = await readSessionTranscript();
   if (videoKey === null || videoKey === current.videoKey) return;
+  leftSession = { id: current.id, leftAt: Date.now() };
   await beforeSwitch();
   // Tiêu đề lúc này vẫn là của video cũ; sẽ điền khi có câu đầu tiên.
   await openSession(tabId, lang, '', { title: '', videoKey, isPrivate: current.isPrivate });
@@ -84,19 +97,40 @@ async function resolveTimings(
   });
 }
 
+function isFromLeftSession(chunk: CommittedSpeechChunk): boolean {
+  return leftSession !== null && (chunk.startAt + chunk.endAt) / 2 < leftSession.leftAt;
+}
+
+async function recordLateChunks(
+  chunks: readonly CommittedSpeechChunk[],
+): Promise<readonly TranscriptCue[]> {
+  const cues: TranscriptCue[] = [];
+  const sessionId = leftSession?.id;
+  if (!sessionId) return cues;
+  for (const { text, parts, startAt, endAt } of chunks) {
+    const spokenSec = (endAt - startAt) / 1_000;
+    const cue = await appendLateCue({ sessionId, text, parts, spokenSec, now: Date.now() });
+    if (cue) cues.push(cue);
+  }
+  return cues;
+}
+
 /** Trả về các mục đã ghi; hai mảnh gộp thành một mục thì chỉ trả bản mới nhất. */
 export async function recordCommittedChunks(
   tabId: number,
   lang: TinyAsrInputLanguage,
-  chunks: readonly CommittedSpeechChunk[],
+  allChunks: readonly CommittedSpeechChunk[],
 ): Promise<readonly TranscriptCue[]> {
+  const late = await recordLateChunks(allChunks.filter(isFromLeftSession));
+  const chunks = allChunks.filter((chunk) => !isFromLeftSession(chunk));
+  if (chunks.length === 0) return late;
   const [timings, current] = await Promise.all([
     resolveTimings(tabId, chunks),
     readSessionTranscript(),
   ]);
   const now = Date.now();
   const fallbackTitle = current.title ? undefined : (await describeTab(tabId)).title;
-  const recorded = new Map<string, TranscriptCue>();
+  const recorded = new Map(late.map((cue) => [cue.id, cue]));
   for (const [index, timing] of timings.entries()) {
     const { text = '', parts } = chunks[index] ?? {};
     const { cue } = await appendSessionCue({ tabId, lang, text, parts, timing, now, fallbackTitle });

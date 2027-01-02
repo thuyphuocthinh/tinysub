@@ -16,10 +16,12 @@ import { InlineAlert } from '../components/inline-alert';
 import { WaitingSpeechNotice } from '../components/waiting-speech-notice';
 import { cn } from '../lib/cn';
 import { CueCard, LivePreviewBubble, WordHint, type WordTools } from './cue-card';
+import { ReplayBar } from './replay-bar';
+import type { ReplayState } from './use-replay';
 import type { SidePanelTranscriptState } from './use-sidepanel-transcript';
 
 export type FilterTab = 'all' | 'bookmarks';
-type EmptyVariant = 'search' | 'bookmarks' | 'idle';
+type EmptyVariant = 'search' | 'bookmarks' | 'listening' | 'idle';
 
 function renderEmptyIcon(variant: EmptyVariant): ReactElement {
   if (variant === 'search') return <Search className="h-6 w-6" />;
@@ -31,9 +33,11 @@ function resolveEmptyCopy(
   copy: AppMessages['sidepanel'],
   query: string,
   tab: FilterTab,
+  isRunning: boolean,
 ): { readonly variant: EmptyVariant; readonly title: string; readonly description: string } {
   if (query.trim()) return { variant: 'search', title: copy.emptySearchTitle, description: copy.emptySearchDesc };
   if (tab === 'bookmarks') return { variant: 'bookmarks', title: copy.emptyBookmarksTitle, description: copy.emptyBookmarksDesc };
+  if (isRunning) return { variant: 'listening', title: copy.emptyListeningTitle, description: copy.emptyListeningDesc };
   return { variant: 'idle', title: copy.emptyIdleTitle, description: copy.emptyIdleDesc };
 }
 
@@ -95,6 +99,7 @@ interface TranscriptViewportProps {
   readonly practising: boolean;
   readonly onPractice: (cue: TranscriptCue) => void;
   readonly tools: WordTools | undefined;
+  readonly replay: ReplayState;
 }
 
 /** Nằm ngoài danh sách tự cuộn để không bị trôi khỏi tầm nhìn. */
@@ -118,12 +123,22 @@ function SessionNotices({ session }: { readonly session: SidePanelTranscriptStat
   );
 }
 
+function LatestButton(props: { readonly label: string; readonly onClick: () => void }): ReactElement {
+  return (
+    <Button variant="primary" size="sm" onClick={props.onClick} className="absolute right-4 bottom-3 shadow-md">
+      <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+      <span>{props.label}</span>
+    </Button>
+  );
+}
+
 export function TranscriptViewport(props: TranscriptViewportProps): ReactElement {
   const [autoScroll, setAutoScroll] = useState(true);
   const listRef = useRef<HTMLDivElement>(null);
   const { session, cues } = props;
   const { locale, status, liveLine, liveTranslatedLine } = session;
   const messages = getMessages(locale);
+  const replaying = props.replay.resumeSec !== null;
 
   // Đang đọc nghĩa thì câu mới không được đẩy từ đang tra trôi đi.
   const openCueId = props.tools?.lookup.word?.cueId;
@@ -140,18 +155,18 @@ export function TranscriptViewport(props: TranscriptViewportProps): ReactElement
     setAutoScroll(el.scrollHeight - el.scrollTop - el.clientHeight < 48);
   };
 
-  const empty = resolveEmptyCopy(messages.sidepanel, props.query, props.tab);
+  const empty = resolveEmptyCopy(messages.sidepanel, props.query, props.tab, isRunningStatus(status));
   const isWaiting =
     session.record.cues.length === 0 && (status === 'loading' || status === 'detecting');
-  const offerHistory = empty.variant === 'idle' && props.historyCount > 0;
+  const offerHistory = ['idle', 'listening'].includes(empty.variant) && props.historyCount > 0;
   const showLive = Boolean(liveLine && props.tab === 'all' && !props.query.trim());
 
   return (
     // Đang luyện thì chỉ làm vô hình chứ không gỡ ra, để thoát là về đúng chỗ đang cuộn.
     <div className={cn('relative flex min-h-0 flex-1 flex-col', props.practising && 'invisible overflow-hidden')}>
       {!props.practising && <SessionNotices session={session} />}
-      <div ref={listRef} onScroll={handleScroll} className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-3.5 py-3">
-        {cues.length === 0 && !isWaiting && (
+      <div ref={listRef} onScroll={handleScroll} className={cn('flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-3.5 pt-3', replaying ? 'pb-16' : 'pb-3')}>
+        {cues.length === 0 && !isWaiting && !showLive && (
           <EmptyState
             icon={renderEmptyIcon(empty.variant)}
             title={empty.title}
@@ -165,15 +180,13 @@ export function TranscriptViewport(props: TranscriptViewportProps): ReactElement
         )}
         {cues.length > 0 && <WordHint locale={locale} tools={props.tools} />}
         {cues.map((cue) => (
-          <CueCard key={cue.id} cue={cue} locale={locale} onSeek={(item) => void session.seekToCue(item)} onPractice={props.onPractice} onToggleBookmark={(id) => void session.toggleBookmark(id)} tools={props.tools} />
+          <CueCard key={cue.id} cue={cue} locale={locale} onSeek={props.replay.play} onPractice={props.onPractice} onToggleBookmark={(id) => void session.toggleBookmark(id)} tools={props.tools} />
         ))}
         {showLive && <LivePreviewBubble liveLine={liveLine} translatedLine={liveTranslatedLine} />}
       </div>
-      {!autoScroll && !props.practising && cues.length > 0 && (
-        <Button variant="primary" size="sm" onClick={() => setAutoScroll(true)} className="absolute right-4 bottom-3 shadow-md">
-          <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>{messages.sidepanel.latestButton}</span>
-        </Button>
+      <ReplayBar locale={locale} replay={props.replay} />
+      {!autoScroll && !replaying && !props.practising && cues.length > 0 && (
+        <LatestButton label={messages.sidepanel.latestButton} onClick={() => setAutoScroll(true)} />
       )}
     </div>
   );

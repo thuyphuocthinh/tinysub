@@ -7,15 +7,23 @@ export interface FileDropzoneProps {
   readonly title: string;
   readonly subtitle: string;
   readonly disabled?: boolean;
+  /** Một dòng, dùng khi phía dưới còn nội dung khác. */
+  readonly compact?: boolean;
   readonly onFileSelected: (file: File) => void;
 }
 
-function DropzoneBody(props: { readonly title: string; readonly subtitle: string }): ReactElement {
+function DropzoneBody(props: {
+  readonly title: string;
+  readonly subtitle: string;
+  readonly compact: boolean;
+}): ReactElement {
   return (
     <>
-      <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-accent-border bg-accent-soft text-accent-ink transition-colors duration-150 group-hover:bg-accent-border/45">
-        <Upload className="h-5 w-5" aria-hidden="true" />
-      </span>
+      {!props.compact && (
+        <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-accent-border bg-accent-soft text-accent-ink transition-colors duration-150 group-hover:bg-accent-border/45">
+          <Upload className="h-5 w-5" aria-hidden="true" />
+        </span>
+      )}
       <span className="text-[13px] font-semibold text-ink-primary">{props.title}</span>
       <span className="max-w-[260px] text-[11.5px] leading-relaxed text-ink-muted">
         {props.subtitle}
@@ -24,7 +32,7 @@ function DropzoneBody(props: { readonly title: string; readonly subtitle: string
   );
 }
 
-export function FileDropzone({ accept, title, subtitle, disabled = false, onFileSelected }: FileDropzoneProps): ReactElement {
+export function FileDropzone({ accept, title, subtitle, disabled = false, compact = false, onFileSelected }: FileDropzoneProps): ReactElement {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
 
@@ -59,13 +67,14 @@ export function FileDropzone({ accept, title, subtitle, disabled = false, onFile
         onDragLeave={() => setDragging(false)}
         onDrop={handleDrop}
         className={cn(
-          'group flex shrink-0 w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-4 py-7 text-center cursor-pointer',
+          'group flex shrink-0 w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-4 text-center cursor-pointer',
+          compact ? 'py-2.5' : 'py-7',
           'transition-[background-color,border-color,color] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring',
           'disabled:opacity-50 disabled:cursor-not-allowed',
           zoneTone,
         )}
       >
-        <DropzoneBody title={title} subtitle={subtitle} />
+        <DropzoneBody title={title} subtitle={subtitle} compact={compact} />
       </button>
     </>
   );

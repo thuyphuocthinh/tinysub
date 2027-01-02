@@ -82,8 +82,9 @@ export function DisplayModeControl({
 
   if (compact) {
     return (
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[11.5px] font-medium text-ink-secondary">{copy.displayModeLabel}</span>
+      <div role="group" aria-label={copy.displayModeLabel} className="flex items-center justify-end gap-2">
+        {/* Hẹp thì nhường chỗ cho nút; biểu tượng con mắt đã nói lên ý này. */}
+        <span className="max-[379px]:hidden text-[11.5px] font-medium text-ink-secondary">{copy.displayModeLabel}</span>
         <div className="flex items-center gap-1.5">
           <VisibilityChip label={origLabel} active={showOriginal} compact onToggle={toggleOriginal} />
           {bilingual && (

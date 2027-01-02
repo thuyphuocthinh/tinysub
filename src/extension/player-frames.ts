@@ -47,17 +47,6 @@ export async function queryFrameVideoTimes(
   return toVideoTimes(pickPlayer(await readReports(tabId, moments)), moments.length);
 }
 
-export async function seekFrameVideo(tabId: number, seconds: number): Promise<boolean> {
-  const player = pickPlayer(await readReports(tabId, []));
-  if (!player) return false;
-  const [frame] = await chrome.scripting.executeScript({
-    target: { tabId, frameIds: [player.frameId] },
-    func: (to: number) => (globalThis as PlayerBridgeScope).__TINYSUB_PLAYER__?.seek(to) ?? false,
-    args: [seconds],
-  });
-  return frame?.result === true;
-}
-
 /** Khung đang giữ video, để Side Panel nối thẳng tới đó; `null` là không với tới video nào. */
 export async function findPlayerFrame(tabId: number): Promise<number | null> {
   return pickPlayer(await readReports(tabId, []))?.frameId ?? null;

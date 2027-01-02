@@ -16,16 +16,21 @@ export type PracticePhase = 'idle' | 'line';
 export interface PracticePlan {
   readonly fromSec: number;
   readonly toSec: number;
-  readonly rate: PracticeRate;
+  /** `null`: giữ tốc độ đang xem. */
+  readonly rate: PracticeRate | null;
 }
 
 export type PracticeCommand =
   | { readonly type: 'play'; readonly plan: PracticePlan }
   | { readonly type: 'stop' }
+  /** Xem tiếp từ chỗ trước khi nghe lại. */
+  | { readonly type: 'resume' }
   | { readonly type: 'rate'; readonly rate: PracticeRate };
 
 /** `viewer`: người xem tự điều khiển video; `blocked`: trang không cho phát. */
 export type PracticeEvent =
+  /** Chỗ video sẽ trở về. */
+  | { readonly type: 'ready'; readonly resumeSec: number }
   | { readonly type: 'phase'; readonly phase: PracticePhase }
   | { readonly type: 'ended'; readonly reason: 'viewer' | 'blocked' };
 
@@ -54,7 +59,7 @@ export function listPracticeSpans(cue: TranscriptCue): readonly PracticeSpan[] {
 
 export function toPracticePlan(
   span: Pick<PracticeSpan, 'startSec' | 'endSec'>,
-  rate: PracticeRate,
+  rate: PracticeRate | null,
 ): PracticePlan {
   return { fromSec: Math.max(0, span.startSec - LEAD_IN_SEC), toSec: span.endSec + TAIL_SEC, rate };
 }

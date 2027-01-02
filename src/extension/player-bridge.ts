@@ -1,4 +1,4 @@
-/** Chạy trong mọi khung mà TinySub với tới: chỉ đọc vị trí video và tua, không đọc nội dung trang. */
+/** Chạy trong mọi khung mà TinySub với tới: chỉ đọc vị trí video và phát lại câu, không đọc nội dung trang. */
 import { toWebOrigin, type PlayerReport } from '../domain/embedded-player';
 import { PRACTICE_PORT, type PracticeCommand, type PracticeEvent } from '../domain/practice';
 import { findActiveAnchorElement, findActiveMedia } from './overlay-media';
@@ -7,7 +7,6 @@ import { PracticePlayer } from './practice-player';
 
 export interface PlayerBridge {
   readonly inspect: (moments: readonly number[]) => Omit<PlayerReport, 'frameId'>;
-  readonly seek: (seconds: number) => boolean;
 }
 
 export interface PlayerBridgeScope {
@@ -43,12 +42,6 @@ function createPlayerBridge(): PlayerBridge {
       const { seconds } = clock.timesAt(moments);
       return { score: scoreMedia(media), seconds, blockedOrigin: null, blockedArea: 0 };
     },
-    seek: (seconds) => {
-      const media = findActiveMedia();
-      if (!media) return false;
-      media.currentTime = Math.max(0, seconds);
-      return true;
-    },
   };
 }
 
@@ -70,8 +63,9 @@ function handlePracticePort(port: chrome.runtime.Port): void {
   port.onMessage.addListener((command: PracticeCommand) => {
     if (command.type === 'play') player.play(command.plan);
     else if (command.type === 'rate') player.setRate(command.rate);
-    else player.stop();
+    else player[command.type]();
   });
+  report({ type: 'ready', resumeSec: player.resumeSec });
   port.onDisconnect.addListener(() => player.leave());
 }
 

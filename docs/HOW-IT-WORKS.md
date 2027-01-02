@@ -60,6 +60,14 @@ Câu đã xong thì được **chốt** (`commit`) và không đổi nữa. Lư�
 
 Phụ đề trực tiếp dùng cách tìm nhanh (beam 1). Tệp → SRT không cần kịp giờ nên dùng cách tìm kỹ (beam 4).
 
+**Tệp → SRT** có thêm ba bước riêng:
+
+1. **Đọc tệp từng đoạn.** Thư viện Mediabunny đọc dần, mỗi khối 30 giây được đổi về 16 kHz rồi bỏ bản gốc. Đo ngày 2027-01-02 với tệp 1 giờ: đọc cả tệp một lần tốn thêm 5 tới 6 GB bộ nhớ, đọc từng đoạn khoảng 0,3 GB. Định dạng thư viện chưa đọc được thì quay về cách đọc cả tệp.
+2. **Chia dòng.** Gom chữ thành câu trước. Câu dài thì thử các cách chia và chọn cách có các dòng đều nhau nhất, ưu tiên cắt sau dấu phẩy hoặc chỗ nghỉ.
+3. **Giữ bản nháp.** Chỉ chữ và tên tệp được lưu trên máy, không lưu tệp. Cửa sổ ẩn danh thì không lưu gì.
+
+Code: `src/engine/audio-file-decoder.ts`, `src/domain/subtitle-line-packer.ts`, `src/domain/studio-draft.ts`
+
 Code: `src/engine/tinyasr-worker.controller.ts`, `src/engine/live-recognizer.ts`, `src/engine/tinyasr-wasm.bridge.ts`
 
 ### 4. Nhịp dừng: khi nào coi là hết câu
@@ -146,6 +154,8 @@ Trên web phim, video thường nằm trong khung nhúng. Khung cùng trang thì
 
 Code: `src/domain/cue-builder.ts`, `src/domain/audio-clock.ts`, `src/extension/transcript-recorder.ts`, `src/domain/embedded-player.ts`, `src/extension/player-frames.ts`
 
+**Nghe lại một câu.** Bấm mốc giờ ▶ thì video phát đúng câu đó rồi dừng. TinySub nhớ chỗ đang xem và ngưng nghe trong lúc này, nên câu cũ không bị ghi thêm lần nữa. Bấm phát trên video hoặc "Tiếp tục từ 04:05" trong Side Panel thì về chỗ cũ. Nếu bạn tự kéo video lùi lại thì phụ đề vẫn hiện trên video, nhưng đoạn đã có trong lịch sử không được ghi thêm. Phần này dùng chung bộ điều khiển với Luyện nói.
+
 ### 9. Luyện nói
 
 Bấm **Luyện nói** ở một câu trong tab Trực tiếp thì video dừng và khung luyện mở ra. Từ đó không có gì tự chạy, người học bấm gì thì chạy nấy:
@@ -159,7 +169,7 @@ Cách chạy phía sau:
 
 - **Câu dài hơn 6 giây** được chia đoạn lúc chốt câu, ưu tiên dấu phẩy rồi tới chỗ nghỉ hơi. Câu lưu từ bản cũ không có đoạn nên luyện cả câu.
 - **TinySub ngưng nghe** và ẩn phụ đề trên video, nên câu nghe lại không bị ghi thêm vào lịch sử. 3 giây đầu gửi im lặng để câu đang nghe dở được chốt.
-- **Thoát hoặc đóng Side Panel** thì video về chỗ cũ, tốc độ cũ. Người xem tự bấm phát, dừng hay tua thì việc luyện kết thúc và video ở nguyên chỗ họ chọn.
+- **Thoát hoặc đóng Side Panel** thì video về chỗ cũ, tốc độ cũ. Bấm phát trên video cũng về chỗ cũ. Chỉ khi người xem tự tua thì video mới ở chỗ họ chọn.
 - **Micro** chỉ bật từ lúc bấm Thu âm tới lúc bấm Dừng thu. Chưa có quyền thì mở một tab TinySub nói rõ micro dùng để làm gì rồi mới hỏi. Chọn “Cho phép lần này” thì Chrome quên quyền ngay khi tab đó đóng, nên TinySub nhắc chọn “Cho phép mỗi khi truy cập trang web”.
 - **Chỉ giữ bản thu gần nhất, trong bộ nhớ.** Thu lại, sang câu khác, thoát hoặc đóng Side Panel là mất. Không ghi ra ổ đĩa, không gửi đi đâu.
 
