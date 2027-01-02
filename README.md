@@ -21,6 +21,7 @@
 - **Quick Bookmarks (`Alt+B`):** Save the line you are watching, even while it is still being spoken, with non-intrusive Shadow DOM toast confirmations and a dedicated `Saved` filter tab.
 - **Speaking Practice:** Press **Practice** on a line, record yourself saying it, then play the line or your own voice whenever you like, at `0.75x` or normal speed, line by line or part by part. Nothing plays by itself, and the video returns to where you were when you exit. The microphone is on only from Record to Stop; only the latest take is kept, in memory, never saved or sent.
 - **Word Lookup (English → Vietnamese):** Press a word in an English line to see what it means in that sentence, plus its entries from a dictionary that ships with the extension. Works offline once Chrome's translation pack is downloaded; no word ever leaves the device.
+- **Word Lookup (Japanese → Vietnamese):** Press any part of a Japanese word, even a conjugated verb, to see its dictionary form, its reading in kana, a Vietnamese meaning chosen to fit the sentence, and the English dictionary meaning to check it against.
 - **Saved Words:** Save a word with the line it came from, review it under **Past sessions → Saved words** with meanings hidden or shown, and hear it in a voice installed on your computer, and download the list as a printable page, a `.CSV` for Excel, or a ready-made deck for Anki. Up to 1,000 words, stored on this device only.
 - **Study Sheet & Offline Exporters:** Download a printable page with the original and translation side by side, or export all or only saved lines to `.SRT`, `.VTT`, or `.MD` (Markdown).
 
@@ -84,6 +85,7 @@ flowchart LR
 git clone git@github.com:thuyphuocthinh/tinysub.git
 cd tinysub
 pnpm install
+pnpm dictionary:ja   # downloads the Japanese dictionary, not stored in Git
 pnpm build
 ```
 
@@ -108,6 +110,7 @@ pnpm build
 | `pnpm test` | Run Vitest unit test suite (domain, WASM bridges, file mode, translators) |
 | `pnpm bench` | Measure recognition, latency, timing and translation quality on fixed sentences ([details](bench/README.md)) |
 | `pnpm build` | Dual-pass Vite 6 production build into `dist/` |
+| `pnpm dictionary:ja` | Download the latest JMdict data and rebuild the Japanese dictionary. Run it before every release: the licence asks for up-to-date data |
 | `pnpm icons` | Regenerate extension icon PNGs (`16`, `48`, `128`) |
 
 ---
@@ -135,4 +138,5 @@ pnpm build
 - Media files are read with [Mediabunny](https://mediabunny.dev) (MPL-2.0).
 - Speech recognition & language identification powered by [`dkaraush/tinyasr`](https://github.com/dkaraush/tinyasr) (WebAssembly SIMD + Silero VAD + TinyLID).
 - English–Vietnamese dictionary from [Vietnamese Wiktionary](https://vi.wiktionary.org), extracted with Wiktextract by [kaikki.org](https://kaikki.org/viwiktionary/), condensed for this extension and shared under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- This extension uses the [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project) Japanese–English dictionary file. It is the property of the [Electronic Dictionary Research and Development Group](https://www.edrdg.org/), and is used in conformance with the Group's [licence](https://www.edrdg.org/edrdg/licence.html) (CC BY-SA 4.0). JSON edition by [jmdict-simplified](https://github.com/scriptin/jmdict-simplified), condensed for this extension.
 - On-device translation powered by Chrome Built-in AI (`LanguageModel` & `Translator` APIs).

@@ -11,7 +11,7 @@ import {
   type TranslationTargetLanguage,
 } from '../../domain/tinyasr.types';
 import { searchCues } from '../../domain/transcript-search';
-import { canLookUpWords } from '../../domain/word-lookup';
+import { resolveLookupLanguage } from '../../domain/word-lookup';
 import { Button } from '../components/button';
 import { DisplayModeControl } from '../components/display-mode-control';
 import { SearchInput } from '../components/search-input';
@@ -178,8 +178,9 @@ export function SidePanelApp(): ReactElement {
   const saved = useSavedWords();
   const inPrivateWindow = usePrivateWindow();
   const toolsFor = ({ lang, title, isPrivate }: SessionTranscriptRecord): WordTools | undefined => {
-    if (!canLookUpWords(lang, session.translateTo, session.locale)) return undefined;
-    return { lookup, saving: { store: saved, title, isPrivate: isPrivate || inPrivateWindow } };
+    const lookupLang = resolveLookupLanguage(lang, session.translateTo, session.locale);
+    if (!lookupLang) return undefined;
+    return { lang: lookupLang, lookup, saving: { store: saved, title, isPrivate: isPrivate || inPrivateWindow } };
   };
   const languageChip = formatLanguageChip(session.detectedLang, session.translateTo, session.translationEngine);
 
@@ -200,7 +201,7 @@ export function SidePanelApp(): ReactElement {
           locale={session.locale}
           history={history}
           saved={saved}
-          canSaveWords={canLookUpWords('en', session.translateTo, session.locale)}
+          canSaveWords={resolveLookupLanguage('en', session.translateTo, session.locale) !== null}
           onToggleBookmark={(id) => void session.toggleBookmark(id)}
           toolsFor={toolsFor}
         />

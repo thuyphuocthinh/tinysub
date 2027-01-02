@@ -7,7 +7,7 @@ import {
 } from './chrome-translator.adapter';
 
 export type LineMeaning =
-  | { readonly state: 'ready'; readonly text: string | null }
+  | { readonly state: 'ready'; readonly text: string | null; /** Nghĩa nào trong từ điển đã được chọn. */ readonly senseIndex?: number }
   | { readonly state: 'needs_download' | 'unavailable' };
 
 const PAIR = resolveTranslationPair('en', 'vi');

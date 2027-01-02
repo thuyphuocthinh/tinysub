@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
@@ -6,6 +7,18 @@ import { build } from 'vite';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(ROOT, 'dist');
+
+const JAPANESE_DICTIONARY = path.join(ROOT, 'public/dictionary/ja-en/info.json');
+const MAX_DICTIONARY_DAYS = 45;
+const DAY_MS = 86_400_000;
+
+/** Giấy phép của JMdict đòi dữ liệu được cập nhật đều, nên bản cũ quá thì nhắc. */
+function checkJapaneseDictionary() {
+  if (!existsSync(JAPANESE_DICTIONARY)) throw new Error('Chưa có từ điển tiếng Nhật. Chạy: pnpm dictionary:ja');
+  const { date } = JSON.parse(readFileSync(JAPANESE_DICTIONARY, 'utf8'));
+  const days = Math.floor((Date.now() - Date.parse(date)) / DAY_MS);
+  if (days > MAX_DICTIONARY_DAYS) console.warn(`⚠ Từ điển tiếng Nhật đã ${days} ngày tuổi. Chạy pnpm dictionary:ja trước khi đóng gói.`);
+}
 
 function buildInjectedScript(entry, name) {
   return build({
@@ -28,6 +41,7 @@ function buildInjectedScript(entry, name) {
 }
 
 async function buildExtension() {
+  checkJapaneseDictionary();
   // Pass 1: Extension pages (React + Tailwind v4), service worker, offscreen document, and WASM worker.
   await build({
     root: ROOT,

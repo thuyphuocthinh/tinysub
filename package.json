@@ -7,6 +7,7 @@
   "scripts": {
     "icons": "node scripts/generate-icons.mjs",
     "build": "node scripts/build.mjs",
+    "dictionary:ja": "node scripts/build-japanese-dictionary.mjs",
     "lint": "eslint src bench",
     "arch": "depcruise src --config .dependency-cruiser.cjs",
     "typecheck": "tsc --noEmit",

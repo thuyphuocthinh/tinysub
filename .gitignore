@@ -3,3 +3,5 @@ dist/
 .DS_Store
 *.tsbuildinfo
 .bench-cache/
+# Tạo lại bằng pnpm dictionary:ja
+public/dictionary/ja-en/

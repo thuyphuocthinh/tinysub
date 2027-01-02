@@ -1,19 +1,32 @@
 import { memo, useMemo, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
-import { splitLine, type LinePiece } from '../../domain/word-lookup';
+import { splitJapaneseLine } from '../../domain/japanese-words';
+import { splitLine, type LinePiece, type LookupLanguage } from '../../domain/word-lookup';
 
 export interface WordLineProps {
   readonly line: string;
+  readonly lang: LookupLanguage;
   readonly label: string;
-  /** Vị trí của từ đang mở nghĩa trong câu này. */
+  /** Từ đang mở nghĩa chiếm đoạn này của câu; một từ tiếng Nhật có thể gồm nhiều mảnh. */
   readonly openStart: number | null;
+  readonly openEnd: number | null;
   readonly onPress: (piece: LinePiece) => void;
 }
 
 const STEPS: Readonly<Record<string, number>> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 
 /** Cả câu chỉ chiếm một lần Tab; phím mũi tên đi qua từng từ. */
-export const WordLine = memo(function WordLine({ line, label, openStart, onPress }: WordLineProps): ReactElement {
-  const pieces = useMemo(() => splitLine(line), [line]);
+export const WordLine = memo(function WordLine(props: WordLineProps): ReactElement {
+  const { line, lang, label, openStart, openEnd, onPress } = props;
+  const pieces = useMemo(() => (lang === 'ja' ? splitJapaneseLine(line) : splitLine(line)), [line, lang]);
+  const isOpen = ({ start }: LinePiece): boolean =>
+    openStart !== null && openEnd !== null && start >= openStart && start < openEnd;
+  /** Chỉ bo góc ở hai đầu, để một từ gồm nhiều mảnh trông liền một khối. */
+  const cornersOf = (piece: LinePiece): string => {
+    if (!isOpen(piece)) return 'rounded-sm';
+    const left = piece.start === openStart ? 'rounded-l-sm' : '';
+    const right = piece.start + piece.text.length === openEnd ? 'rounded-r-sm' : '';
+    return `${left} ${right}`;
+  };
   const words = useMemo(() => pieces.filter((piece) => piece.isWord), [pieces]);
   const group = useRef<HTMLParagraphElement>(null);
   const [tabStart, setTabStart] = useState(0);
@@ -36,15 +49,15 @@ export const WordLine = memo(function WordLine({ line, label, openStart, onPress
           <button
             key={piece.start}
             type="button"
-            lang="en"
+            lang={lang}
             data-start={piece.start}
             tabIndex={piece.start === tabStop ? 0 : -1}
-            aria-expanded={piece.start === openStart}
+            aria-expanded={isOpen(piece)}
             onClick={() => {
               setTabStart(piece.start);
               onPress(piece);
             }}
-            className="rounded-sm decoration-accent-ring underline-offset-2 hover:bg-accent-border/40 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring aria-expanded:bg-accent-solid aria-expanded:text-accent-on-solid aria-expanded:no-underline"
+            className={`${cornersOf(piece)} decoration-accent-ring underline-offset-2 hover:bg-accent-border/40 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring aria-expanded:bg-accent-solid aria-expanded:text-accent-on-solid aria-expanded:no-underline`}
           >
             {piece.text}
           </button>

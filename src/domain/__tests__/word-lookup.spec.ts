@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canLookUpWords, guessHeadwords, markWord, orderSenses, pickMeaning, splitLine } from '../word-lookup';
+import { guessHeadwords, markWord, orderSenses, pickMeaning, resolveLookupLanguage, splitLine } from '../word-lookup';
 
 const words = (line: string): readonly string[] =>
   splitLine(line).filter((piece) => piece.isWord).map((piece) => piece.text);
@@ -11,12 +11,13 @@ describe('domain/word-lookup', () => {
     expect(orderSenses(senses, 'sự cho')).toEqual(senses);
   });
 
-  it('is offered only for English lines read by someone using Vietnamese', () => {
-    expect(canLookUpWords('en', 'vi', 'en')).toBe(true);
-    expect(canLookUpWords('en', 'off', 'vi')).toBe(true);
-    expect(canLookUpWords('en', 'off', 'en')).toBe(false);
-    expect(canLookUpWords('en', 'ja', 'vi')).toBe(false);
-    expect(canLookUpWords('ja', 'vi', 'vi')).toBe(false);
+  it('is offered only for English and Japanese lines read by someone using Vietnamese', () => {
+    expect(resolveLookupLanguage('en', 'vi', 'en')).toBe('en');
+    expect(resolveLookupLanguage('en', 'off', 'vi')).toBe('en');
+    expect(resolveLookupLanguage('ja', 'vi', 'vi')).toBe('ja');
+    expect(resolveLookupLanguage('en', 'off', 'en')).toBeNull();
+    expect(resolveLookupLanguage('en', 'ja', 'vi')).toBeNull();
+    expect(resolveLookupLanguage('ko', 'vi', 'vi')).toBeNull();
   });
 
   it('splits a line into words without losing a character', () => {

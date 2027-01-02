@@ -3,7 +3,7 @@ import { useCallback, type ReactElement } from 'react';
 import { getMessages } from '../../domain/i18n';
 import { formatDisplayTimestamp } from '../../domain/subtitle-exporter';
 import type { AppLocale, TranscriptCue } from '../../domain/tinyasr.types';
-import type { LinePiece } from '../../domain/word-lookup';
+import type { LinePiece, LookupLanguage } from '../../domain/word-lookup';
 import { Button } from '../components/button';
 import { WordLine } from '../components/word-line';
 import { cn } from '../lib/cn';
@@ -13,6 +13,7 @@ import type { WordSaving } from './word-save';
 
 /** Mọi thứ một câu tra từ được cần tới. */
 export interface WordTools {
+  readonly lang: LookupLanguage;
   readonly lookup: WordLookupState;
   readonly saving: WordSaving;
 }
@@ -58,12 +59,12 @@ function Translation({ text }: { readonly text: string }): ReactElement {
 /** Từng từ bấm được để xem nghĩa, nên nghe lại chuyển về nút mốc giờ. */
 function WordCueCard(props: CueCardProps & { readonly tools: WordTools }): ReactElement {
   const { cue, locale, onSeek, tools } = props;
-  const { lookup, saving } = tools;
+  const { lang, lookup, saving } = tools;
   const { sidepanel, words } = getMessages(locale);
   const timestamp = formatDisplayTimestamp(cue.startSec);
   const word = lookup.word?.cueId === cue.id ? lookup.word : null;
   const { toggle } = lookup;
-  const handlePress = useCallback((piece: LinePiece) => toggle(cue.id, cue.text, piece), [toggle, cue.id, cue.text]);
+  const handlePress = useCallback((piece: LinePiece) => toggle(cue.id, cue.text, piece, lang), [toggle, cue.id, cue.text, lang]);
   const tone = cue.bookmarked ? 'border-accent-border bg-accent-soft/45' : 'border-border-subtle bg-surface-card';
   return (
     <article className={cn('relative flex shrink-0 flex-col rounded-xl border', tone)}>
@@ -76,10 +77,17 @@ function WordCueCard(props: CueCardProps & { readonly tools: WordTools }): React
         ) : (
           <span className="inline-flex h-7 items-center text-[11px] font-semibold text-ink-muted tabular-nums">{timestamp}</span>
         )}
-        <WordLine line={cue.text} label={words.lineLabel} openStart={word?.piece.start ?? null} onPress={handlePress} />
+        <WordLine
+          line={cue.text}
+          lang={lang}
+          label={words.lineLabel}
+          openStart={word?.piece.start ?? null}
+          openEnd={word ? word.piece.start + word.piece.text.length : null}
+          onPress={handlePress}
+        />
         {cue.translatedText && <Translation text={cue.translatedText} />}
       </div>
-      {word && <WordMeaning key={word.piece.start} word={word} cue={cue} saving={saving} locale={locale} onDownload={lookup.download} onClose={lookup.close} />}
+      {word && <WordMeaning key={word.anchor} word={word} cue={cue} saving={saving} locale={locale} onDownload={lookup.download} onClose={lookup.close} />}
       <CueActions {...props} />
     </article>
   );

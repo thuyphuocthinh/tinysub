@@ -192,7 +192,7 @@ Code: `src/domain/practice.ts`, `src/domain/line-splitter.ts`, `src/domain/voice
 
 ### 10. Bấm vào từ xem nghĩa
 
-Mới có cho câu tiếng Anh, nghĩa tiếng Việt. Bấm vào từ thì một khung nghĩa nổi lên cạnh từ đó, không đẩy câu nào đi chỗ khác. Khung gồm hai phần lấy từ hai nguồn khác nhau.
+Có cho câu tiếng Anh và tiếng Nhật, nghĩa tiếng Việt. Phần dưới nói về tiếng Anh, tiếng Nhật ở mục 11. Bấm vào từ thì một khung nghĩa nổi lên cạnh từ đó, không đẩy câu nào đi chỗ khác. Khung gồm hai phần lấy từ hai nguồn khác nhau.
 
 **Nghĩa trong câu**, do bộ dịch có sẵn của Chrome đoán:
 
@@ -224,6 +224,25 @@ Mới có cho câu tiếng Anh, nghĩa tiếng Việt. Bấm vào từ thì mộ
 Bộ dịch để tra từ tách riêng với bộ dịch phụ đề. Không có từ nào được gửi ra ngoài.
 
 Code: `src/domain/word-lookup.ts`, `src/engine/dictionary.ts`, `src/engine/word-translator.ts`, `src/ui/sidepanel/word-lookup.ts`, `src/ui/sidepanel/use-word-popup.ts`, `src/domain/saved-words.ts`, `src/domain/saved-words-export.ts`, `src/ui/sidepanel/use-saved-words.ts`, `src/engine/word-speaker.ts`, `scripts/build-dictionary.mjs`
+
+### 11. Bấm vào từ tiếng Nhật
+
+Dùng chung khung nghĩa với tiếng Anh, nhưng cách tìm từ khác hẳn vì tiếng Nhật viết liền.
+
+1. **Cắt câu thành mảnh bấm được** bằng bộ tách từ có sẵn của Chrome. Dạng chia bị cắt vụn: 食 | べら | れ | なか | っ | た.
+2. **Ghép lại khi bấm.** Từ chỗ bấm lùi về trước 2 mảnh, gặp đuôi toàn hiragana thì lùi tiếp tới chữ Hán. Từ đó lấy đoạn dài nhất có trong từ điển, lặp lại cho tới chỗ được bấm.
+3. **Đưa về từ gốc.** Bỏ dần từng đuôi: 食べられなかった, 食べられない, 食べられる, 食べる. Mỗi bước có nhiều cách đoán, từ điển chỉ nhận cách đoán có thật và đúng kiểu chia.
+4. **Trùng chữ thì chọn** cách viết thông dụng hơn. 人 đứng sau số thì là từ đếm.
+5. **Nghĩa tiếng Việt.** Dịch cả câu sang tiếng Anh với từ được đánh dấu, chọn nghĩa trong từ điển có chữ xuất hiện trong bản dịch đó, không có thì lấy nghĩa đầu. Chữ tiếng Anh được đánh dấu mà khớp với nghĩa đó thì lấy bản dịch của nó trong câu, vì "sink" đứng một mình bị dịch thành "chìm xuống" thay vì "bồn rửa". Không khớp thì dịch hai cách nói đầu của nghĩa ấy.
+6. **Nghĩa tiếng Anh** của từ điển luôn hiện ở dưới để đối chiếu, vì bản dịch có lúc sai.
+
+**Từ điển** là JMdict, khoảng 220 nghìn mục, 9,9 MB, chia 128 phần theo chữ đầu. Mỗi lần bấm đọc vài phần rồi giữ lại. Gói không nằm trong git; tạo hoặc cập nhật bằng `pnpm dictionary:ja`. Giấy phép đòi dữ liệu phải được cập nhật đều, nên chạy lệnh đó trước mỗi lần đóng gói.
+
+**Chất lượng**, đo ngày 2027-01-02 trên 4.067 từ, so với bộ phân tích tiếng Nhật Sudachi: 98% có trong từ điển, 96% đúng từ gốc, 98% danh từ đúng cách đọc. Nghĩa trong câu chấm bằng tay trên 100 từ mới lấy từ phụ đề video YouTube: nghĩa tiếng Việt đúng 86 từ, nghĩa tiếng Anh đúng 96 từ. Một người chấm nên chỉ là ước lượng.
+
+**Chưa làm được:** tên riêng, từ bị nghe nhầm thì tra ra cũng sai, lưu từ và phát âm tiếng Nhật.
+
+Code: `src/domain/japanese-forms.ts`, `src/domain/japanese-words.ts`, `src/domain/japanese-meaning.ts`, `src/engine/japanese-dictionary.ts`, `src/engine/japanese-word-translator.ts`, `scripts/build-japanese-dictionary.mjs`
 
 ## Thuật ngữ
 

@@ -2,15 +2,27 @@ import { Download, X } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { getMessages, type AppMessages } from '../../domain/i18n';
 import type { AppLocale, TranscriptCue } from '../../domain/tinyasr.types';
-import type { WordSense } from '../../domain/word-lookup';
+import type { LookupLanguage, WordEntry, WordSense } from '../../domain/word-lookup';
 import { Button } from '../components/button';
+import { cn } from '../lib/cn';
 import { SpeakButton, useCanSpeak } from './speak-button';
 import { useWordPopup } from './use-word-popup';
 import { listSenses, type MeaningState, type OpenWord } from './word-lookup';
 import { WordSaveBar, type WordSaving } from './word-save';
 
 const FIRST_SENSES = 3;
-const DICTIONARY_PAGE = 'https://vi.wiktionary.org/';
+
+interface DictionarySource {
+  readonly name: string;
+  readonly page: string;
+  /** Tiếng dùng để giải nghĩa trong từ điển đó. */
+  readonly glossLang: 'vi' | 'en';
+}
+
+const SOURCES: Readonly<Record<LookupLanguage, DictionarySource>> = {
+  en: { name: 'Wiktionary', page: 'https://vi.wiktionary.org/', glossLang: 'vi' },
+  ja: { name: 'JMdict, EDRDG', page: 'https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project', glossLang: 'en' },
+};
 
 function MeaningInLine(props: {
   readonly meaning: MeaningState;
@@ -43,17 +55,22 @@ function MeaningInLine(props: {
   );
 }
 
-function SenseList({ senses, copy }: { readonly senses: readonly WordSense[]; readonly copy: AppMessages['words'] }): ReactElement {
+function SenseList(props: {
+  readonly senses: readonly WordSense[];
+  readonly glossLang: DictionarySource['glossLang'];
+  readonly copy: AppMessages['words'];
+}): ReactElement {
+  const { senses, glossLang, copy } = props;
   const [showAll, setShowAll] = useState(false);
   const shown = showAll ? senses : senses.slice(0, FIRST_SENSES);
   return (
     <div className="flex flex-col items-start gap-1">
-      <p className="m-0 text-[11px] font-medium text-ink-secondary">{copy.otherMeanings}</p>
+      <p className="m-0 text-[11px] font-medium text-ink-secondary">{glossLang === 'en' ? copy.englishMeanings : copy.otherMeanings}</p>
       <ul className="m-0 flex list-none flex-col gap-1 p-0 text-xs leading-snug text-ink-primary">
         {shown.map(({ pos, gloss }) => (
           <li key={`${pos}-${gloss}`}>
             {copy.kinds[pos] && <span className="mr-1 text-ink-muted">({copy.kinds[pos]})</span>}
-            <span lang="vi">{gloss}</span>
+            <span lang={glossLang}>{gloss}</span>
           </li>
         ))}
       </ul>
@@ -63,6 +80,27 @@ function SenseList({ senses, copy }: { readonly senses: readonly WordSense[]; re
         </Button>
       )}
     </div>
+  );
+}
+
+function SourceLink({ lang, copy }: { readonly lang: LookupLanguage; readonly copy: AppMessages['words'] }): ReactElement {
+  const { name, page } = SOURCES[lang];
+  return (
+    <a href={page} target="_blank" rel="noreferrer" title="CC BY-SA 4.0" className="self-start text-[10px] text-ink-muted underline underline-offset-2">
+      {`${copy.source(name)} (CC BY-SA 4.0)`}
+    </a>
+  );
+}
+
+/** Chữ trong câu, rồi từ gốc và cách đọc khi chúng khác với chữ đó. */
+function WordTitle({ word, entry }: { readonly word: OpenWord; readonly entry: WordEntry | null | undefined }): ReactElement {
+  const headword = entry && entry.headword !== word.piece.text.toLowerCase() ? entry.headword : null;
+  return (
+    <p lang={word.lang} className={cn('m-0 min-w-0 font-bold break-words text-ink-primary', word.lang === 'ja' ? 'text-[15px]' : 'text-[13px]')}>
+      {word.piece.text}
+      {headword && <span className="font-medium text-ink-secondary">{` → ${headword}`}</span>}
+      {entry?.reading && <span className="ml-2 text-[13px] font-medium whitespace-nowrap text-accent-ink">{entry.reading}</span>}
+    </p>
   );
 }
 
@@ -77,14 +115,15 @@ export function WordMeaning(props: {
 }): ReactElement {
   const { word, locale } = props;
   const copy = getMessages(locale).words;
-  const popup = useWordPopup(word.piece.start, props.onClose);
+  const popup = useWordPopup(word.anchor, props.onClose);
   const { entry, meaning } = word;
-  const canSpeak = useCanSpeak();
+  // Lưu và phát âm tiếng Nhật làm ở đợt sau.
+  const isEnglish = word.lang === 'en';
+  const canSpeak = useCanSpeak() && isEnglish;
   const senses = listSenses(word);
   const settled = entry !== undefined && meaning.state !== 'searching';
   const hasMeaning = meaning.state === 'ready' && meaning.text !== null;
   const canDownload = meaning.state !== 'ready' && meaning.state !== 'unavailable';
-  const headword = entry && entry.headword !== word.piece.text.toLowerCase() ? entry.headword : null;
 
   return (
     <div
@@ -95,10 +134,7 @@ export function WordMeaning(props: {
       className="fixed inset-auto m-0 flex flex-col overflow-hidden rounded-xl border border-border-strong bg-surface-elevated p-0 text-ink-primary shadow-lg"
     >
       <div className="flex min-h-9 shrink-0 items-center gap-1 pt-1 pr-10 pl-3">
-        <p lang="en" className="m-0 min-w-0 text-[13px] font-bold break-words text-ink-primary">
-          {word.piece.text}
-          {headword && <span className="font-medium text-ink-secondary">{` → ${headword}`}</span>}
-        </p>
+        <WordTitle word={word} entry={entry} />
         {canSpeak && <SpeakButton word={word.piece.text} locale={locale} />}
       </div>
       <Button variant="ghost" size="icon" className="absolute top-1 right-1" aria-label={copy.close} title={copy.close} onClick={props.onClose}>
@@ -113,14 +149,12 @@ export function WordMeaning(props: {
         </div>
         {senses.length > 0 && (
           <>
-            <SenseList senses={senses} copy={copy} />
-            <a href={DICTIONARY_PAGE} target="_blank" rel="noreferrer" title="CC BY-SA 4.0" className="self-start text-[10px] text-ink-muted underline underline-offset-2">
-              {`${copy.source} (CC BY-SA 4.0)`}
-            </a>
+            <SenseList senses={senses} glossLang={SOURCES[word.lang].glossLang} copy={copy} />
+            <SourceLink lang={word.lang} copy={copy} />
           </>
         )}
       </div>
-      <WordSaveBar word={word} cue={props.cue} saving={props.saving} locale={locale} />
+      {isEnglish && <WordSaveBar word={word} cue={props.cue} saving={props.saving} locale={locale} />}
     </div>
   );
 }

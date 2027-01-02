@@ -61,7 +61,7 @@ Then phím Tab chỉ dừng một lần cho cả dòng chữ, phím mũi tên đ
 ### AC-8: Private, free, no new permission (Đợt 1)
 Given người dùng tra bất kỳ từ nào
 When nghĩa được tìm
-Then không có từ hay câu nào rời khỏi máy, manifest không có quyền mới và gói cài không quá 4 MB. Chưa có gói dịch thì vẫn hiện nghĩa từ điển, và chỉ tải gói dịch khi người dùng bấm.
+Then không có từ hay câu nào rời khỏi máy, manifest không có quyền mới và gói cài không quá 4 MB, chưa tính từ điển tiếng Nhật của m11. Chưa có gói dịch thì vẫn hiện nghĩa từ điển, và chỉ tải gói dịch khi người dùng bấm.
 
 ### AC-9: Save a word (Đợt 2)
 Given khung nghĩa đang mở
@@ -102,7 +102,7 @@ Then Anki tự tạo bộ thẻ TinySub, mặt trước là từ kèm phát âm,
 
 ## Out of Scope
 
-- Tiếng Nhật, Hàn, Trung và các tiếng khác: từ điển gần như không có và dịch hay lạc nghĩa.
+- Tiếng Hàn, Trung và các tiếng khác: từ điển gần như không có và dịch hay lạc nghĩa. Tiếng Nhật làm riêng ở m11.
 - Cụm từ như "give up": từ điển không có. Nghĩa trong câu có thể vẫn giúp được, nhưng không hứa.
 - Tra từ trên khung phụ đề của video, trong khung Luyện nói và ở câu còn đang nói dở.
 - Phiên âm, nhắc ôn hằng ngày, đồng bộ giữa các máy.

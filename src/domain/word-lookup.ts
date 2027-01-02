@@ -17,6 +17,8 @@ export interface WordSense {
 
 export interface WordEntry {
   readonly headword: string;
+  /** Cách đọc bằng kana, chỉ có ở từ tiếng Nhật viết chữ Hán. */
+  readonly reading?: string;
   readonly senses: readonly WordSense[];
 }
 
@@ -41,13 +43,17 @@ const ENDINGS: readonly (readonly [string, string])[] = [
 /** Chữ đệm đầu nghĩa, bỏ đi khi so hai nghĩa với nhau: "sự trễ" và "trễ" là một. */
 const FILLER = /^(?:sự|cuộc|việc|tính|cái|con|những|các|một|đã|đang|được|bị|người) /;
 
-/** Mới chỉ có từ điển Anh - Việt. */
-export function canLookUpWords(
+/** Các tiếng có từ điển kèm sẵn. */
+export type LookupLanguage = 'en' | 'ja';
+
+/** Tiếng tra được của câu, hoặc `null` khi chưa có từ điển hay người xem không dùng tiếng Việt. */
+export function resolveLookupLanguage(
   lang: TinyAsrInputLanguage,
   translateTo: TranslationTargetLanguage,
   locale: AppLocale,
-): boolean {
-  return lang === 'en' && (translateTo === 'vi' || (translateTo === 'off' && locale === 'vi'));
+): LookupLanguage | null {
+  const readsVietnamese = translateTo === 'vi' || (translateTo === 'off' && locale === 'vi');
+  return readsVietnamese && (lang === 'en' || lang === 'ja') ? lang : null;
 }
 
 /** Cắt câu thành từ và phần ở giữa; ghép lại thì đúng nguyên câu. */
@@ -111,9 +117,15 @@ function countSyllables(text: string): number {
   return simplify(text).split(' ').length;
 }
 
+/** Viết thường chữ đầu câu dịch, trừ tên riêng và chữ viết tắt: "Trung Quốc", "TV". */
+export function lowerFirst(text: string): string {
+  const rest = text.slice(1);
+  return rest === rest.toLowerCase() ? text.charAt(0).toLowerCase() + rest : text;
+}
+
 function tidyMeaning(text: string): string {
   const trimmed = text.replace(QUOTES, '').replace(/^[\s.,;:!?]+|[\s.,;:!?]+$/g, '');
-  return trimmed.charAt(0).toLowerCase() + trimmed.slice(1);
+  return lowerFirst(trimmed);
 }
 
 /**
